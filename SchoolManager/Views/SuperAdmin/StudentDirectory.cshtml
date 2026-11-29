@@ -5,10 +5,19 @@
     var f = Model.Filter;
 }
 @Html.AntiForgeryToken()
+<link rel="stylesheet" href="~/css/superadmin-staff-pages.css" asp-append-version="true" />
 
-<div class="card card-outline card-primary shadow-sm mb-4">
+<div class="sm-staff-page">
+    <div class="sm-page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2><i class="fas fa-user-graduate text-primary me-2"></i>Directorio de estudiantes</h2>
+            <p class="sm-page-subtitle">Consulta transversal por escuela, grado, grupo, jornada y estado de carnet.</p>
+        </div>
+    </div>
+
+<div class="card sm-filter-card shadow-sm mb-4">
     <div class="card-header">
-        <h3 class="card-title mb-0"><i class="fas fa-filter me-2"></i>Filtros</h3>
+        <h3 class="card-title mb-0"><i class="fas fa-filter me-2 text-primary"></i>Filtros</h3>
     </div>
     <div class="card-body">
         <form asp-action="StudentDirectory" method="get" id="filterForm">
@@ -359,6 +368,7 @@
             </div>
         </div>
     </div>
+</div>
 </div>
 
 @section Scripts {

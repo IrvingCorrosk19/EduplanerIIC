@@ -5,23 +5,26 @@
     Layout = "_SuperAdminLayout";
 }
 
-<div class="container mt-4">
-    <h2 class="mb-4">@ViewData["Title"]</h2>
+<div class="container-fluid mt-2">
+    <div class="ep-page-hero d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <p class="text-uppercase mb-1" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ep-muted);font-weight:600;">Escuelas</p>
+            <h2 class="mb-0">@ViewData["Title"]</h2>
+        </div>
+        <a asp-action="CreateSchoolWithAdmin" class="btn btn-primary">
+            <i class="fas fa-plus me-1"></i> Nueva Escuela
+        </a>
+    </div>
 
     <!-- Barra de búsqueda -->
-    <div class="row mb-4">
-        <div class="col-md-6">
-            <form asp-action="ListSchools" method="get" class="d-flex">
-                <input type="text" name="searchString" value="@ViewData["CurrentFilter"]" class="form-control me-2" placeholder="Buscar por nombre de escuela o administrador...">
+    <div class="card sm-filter-card shadow-sm mb-4">
+        <div class="card-body">
+            <form asp-action="ListSchools" method="get" class="d-flex flex-wrap gap-2">
+                <input type="text" name="searchString" value="@ViewData["CurrentFilter"]" class="form-control" style="max-width:420px;" placeholder="Buscar por nombre de escuela o administrador...">
                 <button type="submit" class="btn btn-primary">
                     <i class="fas fa-search"></i> Buscar
                 </button>
             </form>
-        </div>
-        <div class="col-md-6 text-end">
-            <a asp-action="CreateSchoolWithAdmin" class="btn btn-success">
-                <i class="fas fa-plus"></i> Nueva Escuela
-            </a>
         </div>
     </div>
 

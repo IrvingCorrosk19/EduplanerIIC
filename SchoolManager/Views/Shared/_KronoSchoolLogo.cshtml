@@ -1,0 +1,12 @@
+@{
+    var variant = ViewData["KsLogoVariant"] as string ?? "auto";
+    var height = ViewData["KsLogoHeight"] as string ?? "40px";
+    var force = variant?.Trim().ToLowerInvariant();
+    var wrapClass = force == "dark" ? "ks-logo-wrap ks-logo-wrap--dark"
+                  : force == "light" ? "ks-logo-wrap ks-logo-wrap--light"
+                  : "ks-logo-wrap";
+}
+<span class="@wrapClass" role="img" aria-label="KronoSchool" style="height:@height;">
+    <img src="~/images/brand/kronoschool-logo-light.svg" alt="" class="ks-logo ks-logo--light" style="height:@height;width:auto;object-fit:contain;" asp-append-version="true" />
+    <img src="~/images/brand/kronoschool-logo-dark.svg" alt="" class="ks-logo ks-logo--dark" style="height:@height;width:auto;object-fit:contain;" asp-append-version="true" />
+</span>

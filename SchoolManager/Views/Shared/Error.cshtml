@@ -3,8 +3,11 @@
     ViewData["Title"] = "Error";
 }
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+<div class="text-center py-4">
+    <img src="~/images/brand/kronoschool-mark.svg" alt="KronoSchool" style="width:56px;height:56px;margin-bottom:1rem;" />
+    <h1 class="text-danger">Error</h1>
+    <h2 class="h5 text-muted">KronoSchool no pudo completar esta solicitud.</h2>
+</div>
 
 @if (Model.ShowRequestId)
 {

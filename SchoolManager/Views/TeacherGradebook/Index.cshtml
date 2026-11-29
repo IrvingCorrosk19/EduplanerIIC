@@ -292,31 +292,34 @@
     }
 
     .portal-header {
-        background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
-        color: white;
-        padding: 2rem;
-        border-radius: 1rem;
-        margin-bottom: 2rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        background: var(--ep-surface, #fff);
+        color: var(--ep-text, #0f172a);
+        padding: 1.35rem 1.5rem;
+        border-radius: 0.85rem;
+        margin-bottom: 1.25rem;
+        border: 1px solid var(--ep-border, #e2e8f0);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
 
     .portal-header h3 {
         margin: 0;
-        font-size: 1.75rem;
-        font-weight: 600;
+        font-size: 1.45rem;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+        color: inherit;
     }
 
     .portal-header small {
-        opacity: 0.9;
-        font-size: 1rem;
+        color: var(--ep-muted, #64748b);
+        font-size: 0.9rem;
     }
 
     .nav-tabs {
-        border: none;
-        background: white;
-        padding: 0.5rem;
+        border: 1px solid var(--ep-border, #e2e8f0);
+        background: var(--ep-surface, #fff);
+        padding: 0.4rem;
         border-radius: 0.75rem;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
         margin-bottom: 2rem;
     }
 
@@ -349,8 +352,8 @@
     }
 
     .card-header {
-        background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
-        color: white;
+        background: var(--ep-surface, #fff);
+        color: var(--ep-text, #0f172a);
         border-bottom: 1px solid var(--border-color);
         padding: 1.25rem;
         border-radius: 1rem 1rem 0 0 !important;
@@ -806,13 +809,14 @@
 <div class="teacher-portal">
     <!-- ENCABEZADO -->
     <div class="portal-header">
-        <div class="d-flex justify-content-between align-items-center">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-                <h3 class="mb-0">📘 Portal del Docente</h3>
+                <p class="text-uppercase mb-1" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ep-muted,#64748b);font-weight:600;">Módulo académico</p>
+                <h3 class="mb-0">Portal del docente</h3>
                 <small>@Model.Teacher.FullName – @Model.Teacher.Email</small>
             </div>
             <div class="text-end">
-                <p class="mb-0 opacity-75">@TimeZoneService.GetTodayLongString()</p>
+                <p class="mb-0 text-muted">@TimeZoneService.GetTodayLongString()</p>
             </div>
         </div>
     </div>

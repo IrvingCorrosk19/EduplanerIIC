@@ -3,6 +3,9 @@ SchoolManager/nul
 
 # Local DB dumps (do not commit)
 SchoolManager/backups/
+.env.production
+*.dump
+/backups/
 
 # Build results
 [Dd]ebug/

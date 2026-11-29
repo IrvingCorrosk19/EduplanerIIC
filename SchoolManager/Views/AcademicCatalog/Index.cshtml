@@ -16,8 +16,8 @@
         --border-color: #e2e8f0;
     }
     body { background-color: var(--light-bg); }
-    .card { border: none; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); margin-bottom: 1.5rem; background: white; }
-    .card-header { background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%); color: white; border-bottom: 1px solid var(--border-color); padding: 1.25rem; border-radius: 1rem 1rem 0 0 !important; }
+    .card { border: 1px solid var(--border-color); border-radius: 0.85rem; box-shadow: 0 1px 2px rgba(15,23,42,0.04); margin-bottom: 1.5rem; background: var(--ep-surface, #fff); }
+    .card-header { background: var(--ep-surface, #fff); color: var(--ep-text, #0f172a); border-bottom: 1px solid var(--border-color); padding: 1.1rem 1.25rem; border-radius: 0.85rem 0.85rem 0 0 !important; }
     .card-body { padding: 1.5rem; }
     .form-control, .form-select { border: 1px solid var(--border-color); border-radius: 0.5rem; padding: 0.75rem 1rem; transition: all 0.3s ease; }
     .form-control:focus, .form-select:focus { border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
@@ -178,14 +178,13 @@
     }
 </style>
 
-<div class="portal-header mb-4">
-    <div class="card card-outline card-primary mb-0">
-        <div class="card-header d-flex align-items-center gap-2" style="background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%); color: white;">
-            <i class="bi bi-journal-bookmark text-white fs-3 me-2"></i>
-            <h4 class="mb-0 flex-grow-1">Catálogo Académico</h4>
-            <span class="opacity-75">@TimeZoneService.GetTodayLongString()</span>
-        </div>
+<div class="portal-header mb-4 d-flex align-items-center gap-2 flex-wrap">
+    <i class="bi bi-journal-bookmark fs-3 me-1" style="color:var(--ep-primary,#2563eb);"></i>
+    <div class="flex-grow-1">
+        <p class="text-uppercase mb-0" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ep-muted,#64748b);font-weight:600;">Configuración académica</p>
+        <h4 class="mb-0">Catálogo académico</h4>
     </div>
+    <span class="text-muted">@TimeZoneService.GetTodayLongString()</span>
 </div>
 
 <div class="container-fluid">

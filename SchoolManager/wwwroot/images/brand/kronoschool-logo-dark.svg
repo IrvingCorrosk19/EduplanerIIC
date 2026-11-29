@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 64" role="img" aria-label="KronoSchool">
+  <rect width="64" height="64" rx="14" fill="#3B82F6"/>
+  <path d="M42 14.5a18 18 0 0 1 8 15.5" fill="none" stroke="#7DD3FC" stroke-width="3.4" stroke-linecap="round"/>
+  <circle cx="50" cy="30" r="2.2" fill="#7DD3FC"/>
+  <path fill="#fff" d="M18 16h7.2v13.4L38.4 16H47L31.2 32.2 47.6 48H38.6L25.2 33.8V48H18V16z"/>
+  <text x="78" y="43" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="30" font-weight="700" letter-spacing="-0.045em">
+    <tspan fill="#F8FAFC">Krono</tspan><tspan fill="#93C5FD">School</tspan>
+  </text>
+</svg>

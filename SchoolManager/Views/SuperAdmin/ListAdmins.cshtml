@@ -5,8 +5,11 @@
     Layout = "_SuperAdminLayout";
 }
 
-<div class="container mt-4">
-    <h2 class="mb-4">@ViewData["Title"]</h2>
+<div class="container-fluid mt-2">
+    <div class="ep-page-hero mb-4">
+        <p class="text-uppercase mb-1" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ep-muted);font-weight:600;">Usuarios</p>
+        <h2 class="mb-0">@ViewData["Title"]</h2>
+    </div>
 
     <!-- Mensajes de alerta -->
     @if (TempData["SuccessMessage"] != null)

@@ -6,19 +6,21 @@
 
 <div class="content-header">
     <div class="container-fluid">
-        <a href="@Url.Action("Index", "Reportes")" class="text-muted small">&larr; Catálogo de reportes</a>
-        <h1 class="m-0 mt-1" style="font-size:1.35rem;">Formato para Carpetas</h1>
-        <p class="text-muted small">Premedia: promedios, ausencias (A) y tardanzas (T) por trimestre.
-            @if (esDocente) { <span>Solo <strong>sus asignaciones</strong>.</span> }
-        </p>
+        <div class="ep-page-hero">
+            <a href="@Url.Action("Index", "Reportes")" class="text-muted small">&larr; Catálogo de reportes</a>
+            <h1 class="m-0 mt-1" style="font-size:1.35rem;">Formato para carpetas</h1>
+            <p class="text-muted small mb-0">Premedia: promedios, ausencias (A) y tardanzas (T) por trimestre.
+                @if (esDocente) { <span>Solo <strong>sus asignaciones</strong>.</span> }
+            </p>
+        </div>
     </div>
 </div>
 
 <section class="content">
     <div class="container-fluid">
         @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
-        <form class="border p-3 bg-white" style="max-width:960px;">
-            <div class="row g-2">
+        <form class="card p-4 ep-filter-card" style="max-width:960px;">
+            <div class="row g-3">
                 <div class="col-md-3">
                     <label class="form-label fw-bold">Grado *</label>
                     <select class="form-select form-select-sm" id="nivelEducativo" required><option value="">--</option></select>

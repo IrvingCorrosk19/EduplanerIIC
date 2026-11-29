@@ -33,51 +33,68 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - SchoolManager</title>
+    <title>@ViewData["Title"] - KronoSchool</title>
 
-    <!-- CSS -->
-    <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
+    <!-- CSS: una sola línea Bootstrap 5.3.2 (AdminLTE se mantiene por compatibilidad JS) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-    <link rel="stylesheet" href="~/lib/adminlte/css/adminlte.min.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css"/>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" />
-    <!-- CSS de DataTables -->
+    <link rel="stylesheet" href="~/lib/adminlte/css/adminlte.min.css" />
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css" />
     <link rel="stylesheet" href="~/lib/sweetalert2/sweetalert2.min.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+    <partial name="_EduplanerHead" />
 </head>
-<body class="hold-transition sidebar-mini layout-fixed">
+<body class="hold-transition sidebar-mini layout-fixed ep-app">
     <div class="wrapper">
         <!-- Navbar -->
         <nav class="main-header navbar navbar-expand navbar-white navbar-light">
             <ul class="navbar-nav">
                 <li class="nav-item">
-                    <a class="nav-link" data-widget="pushmenu" href="#"><i class="fas fa-bars"></i></a>
+                    <a class="nav-link ep-navbar-toggle" data-widget="pushmenu" href="#" role="button" title="Menú"><i class="fas fa-bars"></i></a>
                 </li>
-                <li class="nav-item d-none d-sm-inline-block">
-                    <a href="@Url.Action("Index", "Home")" class="nav-link">Inicio</a>
+                <li class="nav-item d-none d-md-flex align-items-center">
+                    <span class="text-muted small">@(userSchool?.Name ?? "KronoSchool")</span>
                 </li>
             </ul>
-            <ul class="navbar-nav ml-auto">
-                <!-- Notificaciones de Mensajes -->
-                <li class="nav-item dropdown">
-                    <a class="nav-link" href="@Url.Action("Inbox", "Messaging")" title="Mensajes">
-                        <i class="fas fa-envelope fa-lg"></i>
-                        <span class="badge badge-danger navbar-badge unread-badge-top" style="display: none;">0</span>
+            <ul class="navbar-nav ml-auto align-items-center">
+                <li class="nav-item">
+                    <a class="nav-link ep-icon-btn" href="#" id="epThemeToggle" title="Cambiar tema">
+                        <i class="fas fa-moon"></i>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <span class="nav-link">
-                        <i class="fas fa-user"></i> @fullName
-                        <span class="badge badge-success ml-2">@rolEnEspanol</span>
-                    </span>
+                    <a class="nav-link ep-icon-btn" href="@Url.Action("Inbox", "Messaging")" title="Mensajes">
+                        <i class="fas fa-envelope"></i>
+                        <span class="badge badge-danger navbar-badge unread-badge-top" style="display: none;">0</span>
+                    </a>
                 </li>
-                <li class="nav-item">
-                    <form asp-controller="Auth" asp-action="Logout" method="post" class="d-inline">
-                        <button type="submit" class="btn btn-link nav-link">
-                            <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
-                        </button>
-                    </form>
+                <li class="nav-item dropdown">
+                    <a class="nav-link ep-user-chip dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">
+                        @if (!string.IsNullOrEmpty(currentUser?.PhotoUrl))
+                        {
+                            <img src="@currentUser.PhotoUrl" alt="" class="ep-avatar" />
+                        }
+                        else
+                        {
+                            <span class="ep-avatar">@((fullName ?? "U").Trim().Substring(0, 1).ToUpper())</span>
+                        }
+                        <span class="ep-user-meta d-none d-sm-block">
+                            <strong>@fullName</strong>
+                            <span>@rolEnEspanol</span>
+                        </span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><h6 class="dropdown-header">@rolEnEspanol</h6></li>
+                        <li><a class="dropdown-item" href="@Url.Action("Index", "ChangePassword")"><i class="fas fa-key me-2"></i>Cambiar contraseña</a></li>
+                        <li><hr class="dropdown-divider" /></li>
+                        <li>
+                            <form asp-controller="Auth" asp-action="Logout" method="post">
+                                <button type="submit" class="dropdown-item text-danger">
+                                    <i class="fas fa-sign-out-alt me-2"></i>Cerrar sesión
+                                </button>
+                            </form>
+                        </li>
+                    </ul>
                 </li>
             </ul>
         </nav>
@@ -101,9 +118,9 @@
                 }
                 else
                 {
-                    <img src="~/images/logo.jpeg" alt="Logo" class="brand-image img-circle elevation-3" style="opacity: .8">
+                    <img src="~/images/brand/kronoschool-mark.svg" alt="KronoSchool" class="brand-image ks-mark">
                 }
-                <span class="brand-text font-weight-light">@(userSchool?.Name ?? "School Manager")</span>
+                <span class="brand-text font-weight-light">@(userSchool?.Name ?? "KronoSchool")</span>
             </a>
 
             <!-- Sidebar -->
@@ -684,56 +701,22 @@
 
         <!-- Contenido principal -->
         <div class="content-wrapper">
-            <section class="content pt-4">
+            <section class="content">
                 @RenderBody()
             </section>
         </div>
 
-        <footer class="main-footer" style="background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%); padding: 2rem 0; margin-top: 2rem;">
-            <div class="container-fluid">
-                <div class="row align-items-center">
-                    <div class="col-md-8 mb-3 mb-md-0">
-                        <div style="color: #ffffff;">
-                            <h6 style="font-weight: 600; margin-bottom: 0.75rem; color: #fbbf24; font-size: 1.1rem;">QL Services</h6>
-                            <p style="margin-bottom: 0.5rem; font-size: 0.95rem; line-height: 1.5;">
-                                <strong>© @DateTime.Now.Year QL Services.</strong> Todos los derechos reservados.
-                            </p>
-                            <p style="margin-bottom: 0.4rem; font-size: 0.9rem; line-height: 1.4; opacity: 0.95;">
-                                Sistema de Gestión Escolar desarrollado por <strong style="color: #fbbf24;">QL Services</strong>.
-                            </p>
-                            <p style="margin-bottom: 0; font-size: 0.85rem; font-style: italic; opacity: 0.9; line-height: 1.3;">
-                                Queda prohibida la reproducción total o parcial sin autorización expresa.
-                            </p>
-                        </div>
-                    </div>
-                    <div class="col-md-4 text-center text-md-end">
-                        <div class="d-flex align-items-center justify-content-center justify-content-md-end gap-3 mb-2">
-                        <img src="~/images/logo.jpeg" alt="QL Services Logo" class="footer-logo" style="max-height: 70px; filter: brightness(1.2) contrast(1.1); transition: transform 0.3s ease;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
-                        </div>
-                        <small style="color: rgba(255, 255, 255, 0.85); font-size: 0.85rem;">Versión 1.0</small>
-                    </div>
-                </div>
-                <div class="row mt-2 pt-2" style="border-top: 1px solid rgba(255, 255, 255, 0.2);">
-                    <div class="col-12 text-center">
-                        <small style="color: rgba(255, 255, 255, 0.8); font-size: 0.8rem;">
-                            Sistema de Gestión Escolar | Desarrollado con tecnología .NET
-                        </small>
-                    </div>
-                </div>
-            </div>
-        </footer>
+        <partial name="_EduplanerFooter" />
     </div>
 
     <!-- Scripts -->
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/lib/adminlte/js/adminlte.min.js"></script>
-    <!-- JS de DataTables -->
     <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
     <script src="~/lib/sweetalert2/sweetalert2.min.js"></script>
     <script src="~/js/ui-messages.js" asp-append-version="true"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
     <!-- Script para actualizar contador de mensajes no leídos -->
     <script>
@@ -800,6 +783,7 @@
         }
     </style>
 
+    <script src="~/js/eduplaner-shell.js" asp-append-version="true"></script>
     @RenderSection("Scripts", required: false)
 </body>
 </html>

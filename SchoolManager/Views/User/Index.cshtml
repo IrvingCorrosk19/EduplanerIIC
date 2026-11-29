@@ -6,34 +6,37 @@
 
 <style>
     .portal-header {
-        background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
-        color: white;
-        padding: 2rem 2rem 1.5rem 2rem;
-        border-radius: 1rem;
-        margin-bottom: 2rem;
-        box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        background: var(--ep-surface, #fff);
+        color: var(--ep-text, #0f172a);
+        padding: 1.25rem 1.5rem;
+        border-radius: 0.85rem;
+        margin-bottom: 1.25rem;
+        border: 1px solid var(--ep-border, #e2e8f0);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
     .portal-header h3 {
         margin: 0;
-        font-size: 2rem;
-        font-weight: 700;
+        font-size: 1.45rem;
+        font-weight: 650;
+        letter-spacing: -0.02em;
     }
     .portal-header small {
-        opacity: 0.9;
-        font-size: 1rem;
+        color: var(--ep-muted, #64748b);
+        font-size: 0.9rem;
     }
     .card {
-        border-radius: 1rem;
-        box-shadow: 0 4px 6px -1px rgba(0,0,0,0.08);
-        border: none;
-        margin-bottom: 1.5rem;
+        border-radius: 0.85rem;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        border: 1px solid var(--ep-border, #e2e8f0);
+        margin-bottom: 1.25rem;
     }
     .card-header {
-        background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
-        color: white;
-        border-radius: 1rem 1rem 0 0 !important;
+        background: var(--ep-surface, #fff);
+        color: var(--ep-text, #0f172a);
+        border-bottom: 1px solid var(--ep-border, #e2e8f0);
+        border-radius: 0.85rem 0.85rem 0 0 !important;
         font-weight: 600;
-        font-size: 1.1rem;
+        font-size: 1rem;
         display: flex;
         align-items: center;
         gap: 0.5rem;
@@ -383,11 +386,13 @@
 </style>
 
 <div class="container-fluid">
-    <!-- ENCABEZADO AZUL -->
-    <div class="portal-header d-flex justify-content-between align-items-center mb-4">
-        <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-people-fill fs-2 text-white"></i>
-            <h3 class="mb-0">Gestión de Usuarios</h3>
+    <div class="portal-header d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <p class="text-uppercase mb-1" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ep-muted,#64748b);font-weight:600;">Administración</p>
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-people-fill fs-3" style="color:var(--ep-primary,#2563eb);"></i>
+                <h3 class="mb-0">Gestión de usuarios</h3>
+            </div>
         </div>
         <div class="text-end">
             <small>@TimeZoneService.GetTodayLongString()</small>

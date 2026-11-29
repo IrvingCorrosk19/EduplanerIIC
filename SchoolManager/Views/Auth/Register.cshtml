@@ -3,46 +3,57 @@
     ViewData["Title"] = "Registro";
 }
 
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow">
-                <div class="card-body p-5">
-                    <h2 class="text-center mb-4">Registro de Usuario</h2>
-                    
-                    @if (TempData["Error"] != null)
-                    {
-                        <div class="alert alert-danger">
-                            @TempData["Error"]
-                        </div>
-                    }
-
-                    <form method="post" action="@Url.Action("Register")">
-                        <div class="mb-3">
-                            <label class="form-label">Correo Electrónico *</label>
-                            <input type="email" name="Email" class="form-control" required />
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">Contraseña *</label>
-                            <input type="password" name="Password" class="form-control" required />
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">Confirmar Contraseña *</label>
-                            <input type="password" name="ConfirmPassword" class="form-control" required />
-                        </div>
-
-                        <button type="submit" class="btn btn-primary w-100 mb-3">
-                            Registrarse
-                        </button>
-
-                        <div class="text-center">
-                            <a href="@Url.Action("Login")">¿Ya tienes cuenta? Inicia sesión</a>
-                        </div>
-                    </form>
-                </div>
+<div class="ep-login-shell">
+    <aside class="ep-login-aside">
+        <div>
+            @{ ViewData["KsLogoVariant"] = "dark"; ViewData["KsLogoHeight"] = "44px"; }
+            <div class="mb-4"><partial name="_KronoSchoolLogo" /></div>
+            <h1 class="ks-slogan">Gestión educativa inteligente.</h1>
+            <p class="mb-0" style="max-width:28rem;color:#94a3b8;line-height:1.6;">
+                Acceso a la plataforma de gestión educativa KronoSchool.
+            </p>
+        </div>
+    </aside>
+    <div class="ep-login-panel">
+        <div class="ep-login-card">
+            <div class="mb-4 d-lg-none text-center">
+                @{ ViewData["KsLogoVariant"] = "auto"; ViewData["KsLogoHeight"] = "40px"; }
+                <partial name="_KronoSchoolLogo" />
             </div>
+            <h2 class="ep-page-title">Registro de usuario</h2>
+            <p class="ep-page-subtitle">Complete los datos para crear su acceso.</p>
+
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger">
+                    @TempData["Error"]
+                </div>
+            }
+
+            <form method="post" action="@Url.Action("Register")">
+                <div class="mb-3">
+                    <label class="form-label">Correo electrónico *</label>
+                    <input type="email" name="Email" class="form-control" required />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Contraseña *</label>
+                    <input type="password" name="Password" class="form-control" required />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Confirmar contraseña *</label>
+                    <input type="password" name="ConfirmPassword" class="form-control" required />
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 mb-3">
+                    Registrarse
+                </button>
+
+                <div class="text-center">
+                    <a href="@Url.Action("Login")">¿Ya tienes cuenta? Inicia sesión</a>
+                </div>
+            </form>
         </div>
     </div>
 </div>

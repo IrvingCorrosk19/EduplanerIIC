@@ -7,18 +7,20 @@
 
 <div class="content-header">
     <div class="container-fluid">
+        <div class="ep-page-hero">
         <a href="@Url.Action("Index", "Reportes")" class="text-muted small">&larr; Catálogo de reportes</a>
         <h1 class="m-0 mt-1" style="font-size:1.35rem;">Cuadro de Hábitos y Actitudes</h1>
-        <p class="text-muted small">Formato oficial MEDUCA. Complete S / X / R en las celdas vacías del reporte impreso o Excel.
+        <p class="text-muted small mb-0">Formato oficial MEDUCA. Complete S / X / R en las celdas vacías del reporte impreso o Excel.
             @if (esDocente) { <span>Solo <strong>sus asignaciones</strong>.</span> }
         </p>
+        </div>
     </div>
 </div>
 
 <section class="content">
     <div class="container-fluid">
         @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
-        <form class="border p-3 bg-white" style="max-width:920px;">
+        <form class="card p-4 ep-filter-card" style="max-width:920px;">
             <div class="row g-2">
                 <div class="col-md-3">
                     <label class="form-label fw-bold">Trimestre *</label>
