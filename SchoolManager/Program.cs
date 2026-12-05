@@ -22,6 +22,8 @@ using SchoolManager.Repositories.Implementations;
 using SchoolManager.Repositories.Interfaces;
 using SchoolManager.Services.Background;
 using SchoolManager.Infrastructure;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -334,6 +336,22 @@ builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddScoped<IUserPhotoService, UserPhotoService>();
 
 // Agregar servicios de autenticación
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+if (string.Equals(Environment.GetEnvironmentVariable("KRONOSCHOOL_QA"), "1", StringComparison.Ordinal))
+{
+    var keyPath = Environment.GetEnvironmentVariable("KRONOSCHOOL_DPKEYS") ?? "/app/dpkeys";
+    Directory.CreateDirectory(keyPath);
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(keyPath))
+        .SetApplicationName("KronoSchool-QA");
+}
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -342,6 +360,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.AccessDeniedPath = "/Auth/AccessDenied";
         options.ExpireTimeSpan = TimeSpan.FromHours(24);
         options.SlidingExpiration = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.Cookie.SameSite = SameSiteMode.Lax;
     });
 
 // Agregar configuración de autorización
@@ -359,9 +379,19 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IMenuService, MenuService>();
+builder.Services.AddScoped<IRoleDashboardService, RoleDashboardService>();
 builder.Services.AddScoped<ITimeZoneService, TimeZoneService>();
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
+app.MapGet("/health", () => Results.Ok(new
+{
+    status = "ok",
+    app = "kronoschool",
+    env = "qa",
+    version = "qa-executive-pro-20261205"
+}));
 
 // Asegurar que existan las tablas del módulo de carnets (por si la migración no se aplicó)
 using (var scope = app.Services.CreateScope())

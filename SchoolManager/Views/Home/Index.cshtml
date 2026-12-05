@@ -1,208 +1,228 @@
 @inject SchoolManager.Services.Interfaces.ICurrentUserService CurrentUserService
+@using SchoolManager.ViewModels
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = "Inicio";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     var currentUser = await CurrentUserService.GetCurrentUserAsync();
     var userSchool = await CurrentUserService.GetCurrentUserSchoolAsync();
     var schoolToShow = ViewBag.SelectedSchool as SchoolManager.Models.School ?? userSchool;
     var schoolsDropdown = ViewBag.Schools as Microsoft.AspNetCore.Mvc.Rendering.SelectList;
+    var dash = ViewBag.Dashboard as RoleDashboardViewModel ?? new RoleDashboardViewModel();
+    var role = (currentUser?.Role ?? dash.Role ?? "").ToLowerInvariant();
+    var title = role switch
+    {
+        "superadmin" => "Resumen institucional",
+        "admin" => "Dashboard administrativo",
+        "director" => "Dashboard de dirección",
+        "teacher" or "docente" => "Portal docente",
+        "student" or "estudiante" => "Mi panel",
+        "secretaria" => "Secretaría",
+        _ => "Inicio"
+    };
 }
-
-<div class="container-fluid">
-    <div class="mb-3">
-        <h1 class="ep-page-title">Inicio</h1>
-        <p class="ep-page-subtitle mb-0">Resumen de su sesión e institución.</p>
-    </div>
-    <div class="row">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">
-                        <i class="fas fa-home mr-2"></i>
-                        Bienvenido al Dashboard
-                    </h3>
-                </div>
-                <div class="card-body">
-                    @if (currentUser != null)
-                    {
-                        <div class="row">
-                            <div class="col-md-6">
-                                <h5><i class="fas fa-user mr-2"></i>Información del Usuario</h5>
-                                <div class="table-responsive">
-                                    <table class="table table-borderless">
-                                        <tr>
-                                            <td><strong>Nombre:</strong></td>
-                                            <td>@currentUser.Name @currentUser.LastName</td>
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Email:</strong></td>
-                                            <td>@currentUser.Email</td>
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Rol:</strong></td>
-                                            <td>
-                                                <span class="badge badge-primary">
-                                                    @{
-                                                        string rolEnEspanol = currentUser.Role switch
-                                                        {
-                                                            "superadmin" => "Super Administrador",
-                                                            "admin" => "Administrador",
-                                                            "teacher" => "Docente",
-                                                            "student" => "Estudiante",
-                                                            "director" => "Director",
-                                                            _ => currentUser.Role
-                                                        };
-                                                    }
-                                                    @rolEnEspanol
-                                                </span>
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Estado:</strong></td>
-                                            <td>
-                                                <span class="badge badge-@(currentUser.Status == "active" ? "success" : "warning")">
-                                                    @(currentUser.Status == "active" ? "Activo" : "Inactivo")
-                                                </span>
-                                            </td>
-                                        </tr>
-                                        @if (currentUser.LastLogin.HasValue)
-                                        {
-                                            <tr>
-                                                <td><strong>Último Login:</strong></td>
-                                                <td>@TimeZoneService.ToLocalDisplayString(currentUser.LastLogin, "dd/MM/yyyy HH:mm")</td>
-                                            </tr>
-                                        }
-                                    </table>
-                                </div>
-                                
-       @* Mostrar especialidades solo si es docente *@
-       @if (currentUser.Role?.ToLower() == "teacher")
-       {
-           <div class="mt-4">
-               <h5><i class="fas fa-graduation-cap mr-2"></i>Especialidades Docentes</h5>
-               <div class="row">
-                   <div class="col-12">
-                       <div class="d-flex flex-wrap gap-2">
-                           @if (currentUser.Disciplina == true)
-                           {
-                               <span class="badge badge-primary">
-                                   <i class="fas fa-balance-scale mr-1"></i>Disciplina
-                               </span>
-                           }
-                           @if (currentUser.Orientacion == true)
-                           {
-                               <span class="badge badge-info">
-                                   <i class="fas fa-compass mr-1"></i>Orientación
-                               </span>
-                           }
-                           @if (currentUser.Disciplina != true && currentUser.Orientacion != true)
-                           {
-                               <span class="badge badge-secondary">
-                                   <i class="fas fa-info-circle mr-1"></i>Sin especialidades asignadas
-                               </span>
-                           }
-                       </div>
-                   </div>
-               </div>
-           </div>
-       }
-       
-       @* Mostrar información de inclusión para todos los usuarios *@
-       @if (currentUser.Inclusion == "si")
-       {
-           <div class="mt-4">
-               <h5><i class="fas fa-heart mr-2"></i>Información de Inclusión</h5>
-               <div class="row">
-                   <div class="col-12">
-                       <span class="badge badge-success">
-                           <i class="fas fa-heart mr-1"></i>Estudiante con necesidades especiales
-                       </span>
-                   </div>
-               </div>
-           </div>
-       }
-                            </div>
-                            <div class="col-md-6">
-                                <h5><i class="fas fa-school mr-2"></i>Información de la Escuela</h5>
-                                @if (schoolToShow != null)
-                                {
-                                    <div class="text-center mb-3">
-                                        @if (!string.IsNullOrEmpty(schoolToShow.LogoUrl))
-                                        {
-                                            @if (schoolToShow.LogoUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                                            {
-                                                <img src="@schoolToShow.LogoUrl" alt="Logo de @schoolToShow.Name" class="img-fluid rounded" style="max-height: 100px;">
-                                            }
-                                            else
-                                            {
-                                                <img src="/File/GetSchoolLogo?logoUrl=@schoolToShow.LogoUrl" alt="Logo de @schoolToShow.Name" class="img-fluid rounded" style="max-height: 100px;">
-                                            }
-                                        }
-                                        else
-                                        {
-                                            <i class="fas fa-school fa-3x text-muted"></i>
-                                        }
-                                    </div>
-                                    <div class="table-responsive">
-                                        <table class="table table-borderless">
-                                            <tr>
-                                                <td><strong>Escuela:</strong></td>
-                                                <td>@schoolToShow.Name</td>
-                                            </tr>
-                                            <tr>
-                                                <td><strong>Dirección:</strong></td>
-                                                <td>@schoolToShow.Address</td>
-                                            </tr>
-                                            <tr>
-                                                <td><strong>Teléfono:</strong></td>
-                                                <td>@schoolToShow.Phone</td>
-                                            </tr>
-                                        </table>
-                                    </div>
-                                    @if (userSchool == null && ViewBag.SelectedSchool != null)
-                                    {
-                                        <p class="small text-muted mb-0 mt-2">
-                                            <a href="@Url.Action("Index", "Home")">Cambiar escuela</a>
-                                        </p>
-                                    }
-                                }
-                                else if (schoolsDropdown != null && schoolsDropdown.Any())
-                                {
-                                    <p class="text-muted mb-2">Seleccione una escuela para ver su información.</p>
-                                    <form method="get" action="@Url.Action("Index", "Home")" class="d-flex flex-wrap gap-2 align-items-end">
-                                        <div class="flex-grow-1" style="min-width: 200px;">
-                                            <select name="schoolId" class="form-select" required>
-                                                <option value="">-- Seleccione una escuela --</option>
-                                                @foreach (Microsoft.AspNetCore.Mvc.Rendering.SelectListItem item in schoolsDropdown)
-                                                {
-                                                    <option value="@item.Value">@item.Text</option>
-                                                }
-                                            </select>
-                                        </div>
-                                        <button type="submit" class="btn btn-primary">
-                                            <i class="fas fa-arrow-right mr-1"></i> Ver escuela
-                                        </button>
-                                    </form>
-                                }
-                                else
-                                {
-                                    <div class="alert alert-warning">
-                                        <i class="fas fa-exclamation-triangle mr-2"></i>
-                                        No se encontró información de la escuela asociada.
-                                    </div>
-                                }
-                            </div>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="alert alert-danger">
-                            <i class="fas fa-exclamation-circle mr-2"></i>
-                            No se pudo obtener la información del usuario.
-                        </div>
-                    }
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="ks-page-head">
+    <h1 class="ep-page-title">@title</h1>
+    <p class="ep-page-subtitle mb-0">
+        @if (!string.IsNullOrEmpty(dash.AcademicYear) || !string.IsNullOrEmpty(dash.TrimesterName))
+        {
+            <span>@(dash.AcademicYear ?? "Año académico")@(string.IsNullOrEmpty(dash.TrimesterName) ? "" : " · Trimestre " + dash.TrimesterName)</span>
+        }
+        else
+        {
+            <span>@dash.SchoolName</span>
+        }
+    </p>
 </div>
+
+@if (currentUser == null)
+{
+    <div class="alert alert-danger">No se pudo obtener la información del usuario.</div>
+}
+else
+{
+    @if (role == "admin")
+    {
+        <section class="ks-work" aria-label="Panel de trabajo">
+            <div class="ks-work-head">
+                <h2>Panel de trabajo</h2>
+                <p>
+                    @if (!string.IsNullOrEmpty(dash.AcademicYear)) { <span>Año @dash.AcademicYear</span> }
+                    @if (!string.IsNullOrEmpty(dash.AcademicYear) && !string.IsNullOrEmpty(dash.TrimesterName)) { <span> · </span> }
+                    @if (!string.IsNullOrEmpty(dash.TrimesterName)) { <span>Trimestre @dash.TrimesterName</span> }
+                </p>
+            </div>
+            <div class="ks-work-grid">
+                <a class="ks-work-card" href="@Url.Action("Index", "User")">
+                    <i class="fas fa-users" aria-hidden="true"></i>
+                    <strong>Usuarios</strong>
+                    <span>Alta, edición y estado de cuentas</span>
+                </a>
+                <a class="ks-work-card" href="@Url.Action("Index", "AcademicCatalog")">
+                    <i class="fas fa-layer-group" aria-hidden="true"></i>
+                    <strong>Catálogo académico</strong>
+                    <span>Grados, grupos, materias y trimestres</span>
+                </a>
+                <a class="ks-work-card" href="@Url.Action("Index", "StudentAssignment")">
+                    <i class="fas fa-user-graduate" aria-hidden="true"></i>
+                    <strong>Asignaciones</strong>
+                    <span>Estudiantes a grado, grupo y jornada</span>
+                </a>
+                <a class="ks-work-card" href="@Url.Action("Index", "Reportes")">
+                    <i class="fas fa-th-large" aria-hidden="true"></i>
+                    <strong>Reportes</strong>
+                    <span>Catálogo de informes institucionales</span>
+                </a>
+            </div>
+        </section>
+    }
+    else if (role == "secretaria")
+    {
+        <section class="ks-work" aria-label="Panel de trabajo">
+            <div class="ks-work-head">
+                <h2>Panel de trabajo</h2>
+            </div>
+            <div class="ks-work-grid">
+                <a class="ks-work-card" href="@Url.Action("Index", "User")">
+                    <i class="fas fa-users" aria-hidden="true"></i>
+                    <strong>Usuarios</strong>
+                    <span>Administrar cuentas del colegio</span>
+                </a>
+                <a class="ks-work-card" href="@Url.Action("Index", "StudentAssignment")">
+                    <i class="fas fa-user-graduate" aria-hidden="true"></i>
+                    <strong>Asignaciones</strong>
+                    <span>Estudiantes y docentes</span>
+                </a>
+            </div>
+        </section>
+    }
+
+    <div class="ks-kpi-row">
+        @if (role == "superadmin")
+        {
+            if (dash.Schools.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.Schools</div><div class="ks-kpi-l">Colegios</div></article> }
+            if (dash.Users.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.Users</div><div class="ks-kpi-l">Usuarios</div></article> }
+            if (dash.Students.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.Students</div><div class="ks-kpi-l">Estudiantes</div></article> }
+            if (dash.Teachers.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.Teachers</div><div class="ks-kpi-l">Docentes</div></article> }
+        }
+        else if (role == "admin" || role == "director" || role == "secretaria")
+        {
+            if (dash.Students.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.Students</div><div class="ks-kpi-l">Estudiantes</div></article> }
+            if (dash.Teachers.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.Teachers</div><div class="ks-kpi-l">Docentes</div></article> }
+            if (dash.Groups.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.Groups</div><div class="ks-kpi-l">Grupos</div></article> }
+            if (dash.Users.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.Users</div><div class="ks-kpi-l">Usuarios</div></article> }
+        }
+        else if (role == "teacher" || role == "docente")
+        {
+            if (dash.TeacherAssignments.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.TeacherAssignments</div><div class="ks-kpi-l">Asignaciones</div></article> }
+            if (dash.CounselorGroups.GetValueOrDefault() > 0) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.CounselorGroups</div><div class="ks-kpi-l">Grupos de consejería</div></article> }
+            if (dash.Groups.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.Groups</div><div class="ks-kpi-l">Grupos de la escuela</div></article> }
+        }
+        else if (role == "student" || role == "estudiante")
+        {
+            if (dash.StudentSubjects.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.StudentSubjects</div><div class="ks-kpi-l">Asignaciones de grupo</div></article> }
+        }
+        else
+        {
+            if (dash.Students.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.Students</div><div class="ks-kpi-l">Estudiantes</div></article> }
+            if (dash.Teachers.HasValue) { <article class="ks-kpi"><div class="ks-kpi-n">@dash.Teachers</div><div class="ks-kpi-l">Docentes</div></article> }
+        }
+        @if (dash.UnreadMessages.HasValue)
+        {
+            <article class="ks-kpi"><div class="ks-kpi-n">@dash.UnreadMessages</div><div class="ks-kpi-l">Mensajes sin leer</div></article>
+        }
+        @if (!string.IsNullOrEmpty(dash.AcademicYear))
+        {
+            <article class="ks-kpi"><div class="ks-kpi-n">@dash.AcademicYear</div><div class="ks-kpi-l">Año académico</div></article>
+        }
+        @if (!string.IsNullOrEmpty(dash.TrimesterName))
+        {
+            <article class="ks-kpi"><div class="ks-kpi-n">@dash.TrimesterName</div><div class="ks-kpi-l">Trimestre</div></article>
+        }
+    </div>
+
+    <div class="ks-split">
+        <section class="ks-panel">
+            @if (role == "admin" || role == "secretaria")
+            {
+                <h2>Mensajería</h2>
+                <div class="ks-quick">
+                    <a class="btn btn-outline-primary btn-sm" href="@Url.Action("Inbox", "Messaging")">Bandeja de entrada</a>
+                </div>
+            }
+            else
+            {
+            <h2>Operación</h2>
+            }
+            @if (role == "superadmin")
+            {
+                <div class="ks-quick">
+                    <a class="btn btn-primary btn-sm" href="/SuperAdmin/ListSchools">Colegios</a>
+                    <a class="btn btn-outline-primary btn-sm" href="/SuperAdmin/StudentDirectory">Estudiantes</a>
+                    <a class="btn btn-outline-primary btn-sm" href="/SuperAdmin/StaffDirectory">Personal</a>
+                </div>
+            }
+            else if (role == "teacher" || role == "docente")
+            {
+                <div class="ks-quick">
+                    <a class="btn btn-primary btn-sm" href="@Url.Action("Index", "TeacherGradebook")">Calificaciones</a>
+                    <a class="btn btn-outline-primary btn-sm" href="@Url.Action("Index", "TeacherWorkPlan")">Plan de trabajo</a>
+                    @if (currentUser.Orientacion == true)
+                    {
+                        <a class="btn btn-outline-primary btn-sm" href="@Url.Action("Index", "OrientationReport")">Consejería</a>
+                    }
+                </div>
+            }
+            else if (role == "student" || role == "estudiante")
+            {
+                <div class="ks-quick">
+                    <a class="btn btn-primary btn-sm" href="@Url.Action("Index", "StudentReport")">Mis calificaciones</a>
+                    <a class="btn btn-outline-primary btn-sm" href="@Url.Action("MySchedule", "StudentSchedule")">Horario</a>
+                    <a class="btn btn-outline-primary btn-sm" href="@Url.Action("Inbox", "Messaging")">Mensajes</a>
+                </div>
+            }
+            else if (role == "director")
+            {
+                <div class="ks-quick">
+                    <a class="btn btn-primary btn-sm" href="@Url.Action("Index", "Director")">Portal director</a>
+                    <a class="btn btn-outline-primary btn-sm" href="@Url.Action("Index", "Reportes")">Reportes</a>
+                </div>
+            }
+        </section>
+        <aside class="ks-panel">
+            <h2>Colegio y perfil</h2>
+            <p class="ks-meta mb-2">
+                <strong>@dash.FullName</strong><br />
+                @title
+            </p>
+            @if (schoolToShow != null)
+            {
+                <p class="ks-meta mb-2">@schoolToShow.Name</p>
+            }
+            <h2 class="mt-3">Actividad reciente</h2>
+            @if (dash.Recent.Count == 0)
+            {
+                <p class="ks-empty">No hay actividad reciente para mostrar.</p>
+            }
+            else
+            {
+                @foreach (var item in dash.Recent)
+                {
+                    <div class="ks-feed"><b>@item.When</b><span>@item.Text</span></div>
+                }
+            }
+            @if (schoolToShow == null && schoolsDropdown != null && schoolsDropdown.Any())
+            {
+                <form method="get" action="@Url.Action("Index", "Home")" class="d-flex gap-2 mt-2">
+                    <select name="schoolId" class="form-select form-select-sm" required>
+                        <option value="">Seleccione escuela</option>
+                        @foreach (Microsoft.AspNetCore.Mvc.Rendering.SelectListItem item in schoolsDropdown)
+                        {
+                            <option value="@item.Value">@item.Text</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-primary btn-sm">Ver</button>
+                </form>
+            }
+        </aside>
+    </div>
+}

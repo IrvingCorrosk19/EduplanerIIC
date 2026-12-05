@@ -1,4 +1,5 @@
 @model IEnumerable<SchoolManager.Models.User>
+@using SchoolManager.Services.Helpers
 @{
     ViewData["Title"] = "Gestión de Usuarios";
     Layout = "_AdminLayout";
@@ -46,8 +47,8 @@
         color: #1e293b !important;
     }
     .card-body {
-        max-height: 600px;
-        overflow-y: auto;
+        max-height: none;
+        overflow: visible;
     }
     .table-container {
         background: white;
@@ -69,7 +70,7 @@
     .table {
         margin-bottom: 0;
         width: 100% !important;
-        min-width: 2000px; /* Aumentado para asegurar scroll */
+        min-width: 1100px;
         font-size: 0.95rem;
         border-collapse: separate;
         border-spacing: 0;
@@ -394,18 +395,21 @@
                 <h3 class="mb-0">Gestión de usuarios</h3>
             </div>
         </div>
-        <div class="text-end">
-            <small>@TimeZoneService.GetTodayLongString()</small>
+        <div class="d-flex align-items-center gap-2">
+            <small class="text-muted">@TimeZoneService.GetTodayLongString()</small>
+            <button type="button" class="btn btn-primary" id="btnNewUser" aria-haspopup="dialog" aria-controls="ksUserDrawer"><i class="fas fa-plus me-1"></i> Nuevo usuario</button>
         </div>
     </div>
 
-    <div class="card card-primary card-outline">
-        <div class="card-header">
-            <i class="fas fa-user-plus me-2"></i> Crear / Editar Usuario
+    <div class="ks-drawer-scrim" id="ksUserDrawerScrim" hidden></div>
+    <aside class="ks-drawer" id="ksUserDrawer" role="dialog" aria-modal="true" aria-labelledby="ksUserDrawerTitle" aria-hidden="true" tabindex="-1">
+        <div class="ks-drawer-h">
+            <h2 id="ksUserDrawerTitle">Nuevo usuario</h2>
+            <button type="button" class="ks-icon-btn" id="ksUserDrawerClose" aria-label="Cerrar"><i class="fas fa-times"></i></button>
         </div>
-        <div class="card-body">
-            <form id="userForm" novalidate>
+        <form id="userForm" class="ks-drawer-form" novalidate>
                 @Html.AntiForgeryToken()
+                <div class="ks-drawer-body">
                 <input type="hidden" name="UserId" id="UserId" />
                 <div class="row">
                     <div class="col-md-6">
@@ -417,8 +421,9 @@
                     </div>
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label>Apellidos</label>
-                            <input type="text" class="form-control" name="LastName" placeholder="Apellidos" autocomplete="off">
+                            <label>Apellidos *</label>
+                            <input type="text" class="form-control" name="LastName" placeholder="Apellidos" required autocomplete="off">
+                            <div class="invalid-feedback">Apellido obligatorio.</div>
                         </div>
                     </div>
                     <div class="col-md-6">
@@ -579,17 +584,18 @@
                         </div>
                     </div>
                 </div>
-                <div class="mt-3">
+                </div>
+                <div class="ks-drawer-actions">
                     <button type="button" id="btnCreateUser" class="btn btn-primary">
                         <i class="fas fa-user-plus"></i> Crear Usuario
                     </button>
                     <button type="button" id="btnUpdateUser" class="btn btn-warning" disabled>
                         <i class="fas fa-save"></i> Actualizar Usuario
                     </button>
+                    <button type="button" id="ksUserDrawerCancel" class="btn btn-outline-secondary">Cancelar</button>
                 </div>
-            </form>
-        </div>
-    </div>
+        </form>
+    </aside>
 
     <div class="table-container">
             <div class="search-bar d-flex gap-3 align-items-center flex-wrap">
@@ -618,11 +624,16 @@
                     </select>
                 </div>
                 <div class="role-filter">
-                    <select id="groupFilter" class="form-select" style="min-width: 150px;" title="Filtrar por grupo">
+                    <select id="groupFilter" class="form-select" style="min-width: 190px;" title="Filtrar por grupo">
                         <option value="">Todos los grupos</option>
                         @foreach (var group in (IEnumerable<SchoolManager.Models.Group>)(ViewBag.Groups ?? Array.Empty<SchoolManager.Models.Group>()))
                         {
-                            <option value="@group.Name">@group.Name</option>
+                            var sample = Model?.SelectMany(u => u.StudentAssignments ?? Enumerable.Empty<SchoolManager.Models.StudentAssignment>())
+                                .FirstOrDefault(sa => sa.IsActive && sa.GroupId == group.Id);
+                            var gradeName = sample?.Grade?.Name ?? group.Grade;
+                            var shiftName = sample?.Shift?.Name ?? group.ShiftNavigation?.Name ?? group.Shift;
+                            var groupLabel = AcademicGroupLabelHelper.Format(gradeName, group.Name, shiftName);
+                            <option value="@group.Name">@groupLabel</option>
                         }
                         <option value="Sin asignar">Sin asignar</option>
                     </select>
@@ -636,6 +647,7 @@
             <table class="table" id="users-table">
                     <thead>
                         <tr>
+                            <th>Foto</th>
                             <th>Nombre</th>
                             <th>Apellidos</th>
                             <th>Correo</th>
@@ -658,6 +670,16 @@
                         @foreach (var user in Model)
                         {
                             <tr>
+                            <td>
+                                @if (!string.IsNullOrEmpty(user.PhotoUrl))
+                                {
+                                    <img src="@user.PhotoUrl" alt="" class="ks-avatar" />
+                                }
+                                else
+                                {
+                                    <span class="ks-avatar">@((user.Name ?? "U").Trim().Substring(0, 1).ToUpper())</span>
+                                }
+                            </td>
                             <td>@user.Name</td>
                             <td>@user.LastName</td>
                             <td>@user.Email</td>
@@ -782,11 +804,70 @@
                 return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             }
 
-            function getColumnIndexByHeader(headerText, fallback) {
+            function getColumnIndexByHeader(headerText, fallback, table) {
+                if (table && table.columns) {
+                    var found = -1;
+                    table.columns().every(function () {
+                        if (found < 0 && $(this.header()).text().trim() === headerText) {
+                            found = this.index();
+                        }
+                    });
+                    if (found >= 0) return found;
+                }
                 var $headers = $('#users-table thead th');
                 var idx = $headers.index($headers.filter(function() { return $(this).text().trim() === headerText; }).first());
                 return idx < 0 ? fallback : idx;
             }
+
+            var userDrawerTrigger = null;
+            function getDrawerFocusables() {
+                return $('#ksUserDrawer').find('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])').filter(':visible');
+            }
+            function openUserDrawer(isEdit) {
+                userDrawerTrigger = document.activeElement;
+                $('#ksUserDrawerTitle').text(isEdit ? 'Editar usuario' : 'Nuevo usuario');
+                $('#ksUserDrawer').addClass('is-open').attr('aria-hidden', 'false');
+                $('#ksUserDrawerScrim').addClass('is-on').prop('hidden', false);
+                setTimeout(function () {
+                    var first = $('#userForm').find('input:visible, select:visible').first();
+                    if (first.length) first.trigger('focus');
+                    else $('#ksUserDrawerClose').trigger('focus');
+                }, 30);
+            }
+            function closeUserDrawer() {
+                $('#ksUserDrawer').removeClass('is-open').attr('aria-hidden', 'true');
+                $('#ksUserDrawerScrim').removeClass('is-on').prop('hidden', true);
+                if (userDrawerTrigger && typeof userDrawerTrigger.focus === 'function') {
+                    userDrawerTrigger.focus();
+                }
+            }
+            $('#btnNewUser').on('click', function () {
+                resetUserForm();
+                openUserDrawer(false);
+            });
+            $('#ksUserDrawerClose, #ksUserDrawerCancel, #ksUserDrawerScrim').on('click', function () {
+                closeUserDrawer();
+            });
+            $(document).on('keydown.ksUserDrawer', function (e) {
+                if (!$('#ksUserDrawer').hasClass('is-open')) return;
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeUserDrawer();
+                    return;
+                }
+                if (e.key !== 'Tab') return;
+                var items = getDrawerFocusables();
+                if (!items.length) return;
+                var first = items[0];
+                var last = items[items.length - 1];
+                if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            });
 
             function applyExactColumnFilter(table, columnIndex, value) {
                 if (!value) {
@@ -797,8 +878,8 @@
             }
 
             function bindGradeGroupFilters(table) {
-                var gradeColumnIndex = getColumnIndexByHeader('Grado', 8);
-                var groupColumnIndex = getColumnIndexByHeader('Grupo', 9);
+                var gradeColumnIndex = getColumnIndexByHeader('Grado', 9, table);
+                var groupColumnIndex = getColumnIndexByHeader('Grupo', 10, table);
 
                 $('#gradeFilter').on('change', function() {
                     applyExactColumnFilter(table, gradeColumnIndex, $(this).val());
@@ -1031,12 +1112,12 @@
                         "ordering": true,
                         "order": [[0, 'asc']],
                         "columnDefs": [
-                            { "orderable": true, "targets": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14] },
-                            { "orderable": false, "targets": [15] } // Columna de Acciones
+                            { "orderable": false, "targets": -1 },
+                            { "visible": false, "targets": [4, 5, 6, 7, 12, 13, 14, 15] }
                         ],
-                        "scrollX": true,
-                        "scrollCollapse": true,
-                        "autoWidth": false,
+                        "scrollX": false,
+                        "scrollCollapse": false,
+                        "autoWidth": true,
                         "responsive": false,
                         "deferRender": true, // Renderizar filas bajo demanda
                         "processing": true, // Mostrar indicador de procesamiento
@@ -1120,9 +1201,7 @@
                                 });
                                 
                                 // Índice de la columna Rol (buscar por cabecera por si el orden cambia)
-                                var $headers = $('#users-table thead th');
-                                var roleColumnIndex = $headers.index($headers.filter(function() { return $(this).text().trim() === 'Rol'; }).first());
-                                if (roleColumnIndex < 0) roleColumnIndex = 7;
+                                var roleColumnIndex = getColumnIndexByHeader('Rol', 8, usersTable);
                                 // Conectar el filtro de roles con DataTables
                                 $('#roleFilter').on('change', function () {
                                     const selectedRole = $(this).val();
@@ -1189,9 +1268,9 @@
                     var selectedGrade = $('#gradeFilter').val();
                     var selectedGroup = $('#groupFilter').val();
                     var $headers = $('#users-table thead th');
-                    var roleColIdx = getColumnIndexByHeader('Rol', 7);
-                    var gradeColIdx = getColumnIndexByHeader('Grado', 8);
-                    var groupColIdx = getColumnIndexByHeader('Grupo', 9);
+                    var roleColIdx = getColumnIndexByHeader('Rol', 8);
+                    var gradeColIdx = getColumnIndexByHeader('Grado', 9);
+                    var groupColIdx = getColumnIndexByHeader('Grupo', 10);
                     
                     $('#users-table tbody tr').each(function() {
                         var rowText = $(this).text().toLowerCase();
@@ -1366,6 +1445,7 @@
                         $('#userPhotoPreview').hide();
                         $('#btnRemoveUserPhoto').hide();
                     }
+                    openUserDrawer(true);
                 })
                 .fail(function(xhr, status, error) {
                 });
@@ -1540,6 +1620,7 @@
                 const form = $('#userForm');
                 form.find('input, select').removeClass('is-invalid');
                 if (!user.Name) form.find('[name="Name"]').addClass('is-invalid');
+                if (!user.LastName) form.find('[name="LastName"]').addClass('is-invalid');
                 if (!user.Email) form.find('[name="Email"]').addClass('is-invalid');
             }
 
@@ -1585,7 +1666,7 @@
                 console.log('Objeto user completo:', user);
 
                 showValidationErrors(user);
-                if (!user.Name || !user.Email) return;
+                if (!user.Name || !user.LastName || !user.Email) return;
 
                 $.ajax({
                     url: '/User/CreateJson',
@@ -1690,7 +1771,7 @@
                 console.log('Objeto user completo:', user);
 
                 showValidationErrors(user);
-                if (!user.Name || !user.Email) return;
+                if (!user.Name || !user.LastName || !user.Email) return;
 
                 $.ajax({
                     url: '/User/UpdateJson',

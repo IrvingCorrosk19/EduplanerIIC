@@ -1,99 +1,50 @@
+@using SchoolManager.ViewModels
 @{
     ViewData["Title"] = "Panel de Super Administrador";
     Layout = "_SuperAdminLayout";
+    var stats = ViewBag.SystemStats as SystemStatsViewModel;
+}
+<div class="ks-page-head">
+    <p class="text-uppercase mb-1" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ks-muted);font-weight:600;">Plataforma</p>
+    <h1 class="ep-page-title mb-1">Resumen institucional</h1>
+    <p class="ep-page-subtitle mb-0">Colegios, usuarios y accesos de superadministración.</p>
+</div>
+
+@if (stats == null)
+{
+    <p class="ks-empty">No hay indicadores disponibles en este momento.</p>
+}
+else
+{
+    <div class="ks-kpi-row">
+        <article class="ks-kpi"><div class="ks-kpi-n">@stats.TotalEscuelas</div><div class="ks-kpi-l">Colegios</div></article>
+        <article class="ks-kpi"><div class="ks-kpi-n">@stats.TotalUsuarios</div><div class="ks-kpi-l">Usuarios</div></article>
+        <article class="ks-kpi"><div class="ks-kpi-n">@stats.TotalEstudiantes</div><div class="ks-kpi-l">Estudiantes</div></article>
+        <article class="ks-kpi"><div class="ks-kpi-n">@stats.TotalProfesores</div><div class="ks-kpi-l">Docentes</div></article>
+        <article class="ks-kpi"><div class="ks-kpi-n">@stats.UsuariosActivos</div><div class="ks-kpi-l">Usuarios activos</div></article>
+    </div>
 }
 
-<div class="ep-page-hero mb-4">
-    <p class="text-uppercase mb-1" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ep-muted);font-weight:600;">Plataforma</p>
-    <h1 class="ep-page-title mb-1">Panel de superadministración</h1>
-    <p class="ep-page-subtitle mb-0">Gestione escuelas, usuarios, directorios y configuración de la plataforma.</p>
-</div>
-<div class="row g-4">
-    <div class="col-md-6">
-        <div class="card h-100">
-            <div class="card-body d-flex flex-column">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:44px;height:44px;background:rgba(37,99,235,.1);color:var(--ep-primary);">
-                        <i class="fas fa-school"></i>
-                    </span>
-                    <h3 class="h5 mb-0">Gestión de escuelas</h3>
-                </div>
-                <p class="card-text text-muted flex-grow-1">Administra las escuelas registradas en el sistema, sus administradores y configuraciones.</p>
-                <div class="d-grid gap-2">
-                    <a asp-action="CreateSchoolWithAdmin" class="btn btn-primary">
-                        <i class="fas fa-plus-circle me-2"></i>Crear Nueva Escuela
-                    </a>
-                    <a asp-action="ListSchools" class="btn btn-outline-primary">
-                        <i class="fas fa-list me-2"></i>Ver Lista de Escuelas
-                    </a>
-                </div>
-            </div>
+<div class="ks-split">
+    <section class="ks-panel">
+        <h2>Accesos</h2>
+        <div class="ks-quick">
+            <a asp-action="CreateSchoolWithAdmin" class="btn btn-primary btn-sm">Nueva escuela</a>
+            <a asp-action="ListSchools" class="btn btn-outline-primary btn-sm">Lista de escuelas</a>
+            <a asp-action="StudentDirectory" class="btn btn-outline-primary btn-sm">Directorio de estudiantes</a>
+            <a asp-action="StaffDirectory" class="btn btn-outline-primary btn-sm">Directorio de personal</a>
+            <a asp-action="SystemStats" class="btn btn-outline-primary btn-sm">Estadísticas</a>
+            <a asp-action="ActivityLog" class="btn btn-outline-primary btn-sm">Actividad</a>
+            <a href="/StudentIdCard/ui" class="btn btn-outline-primary btn-sm">Carnets</a>
+            <a href="/InstitutionalCredential/ui" class="btn btn-outline-primary btn-sm">Credenciales</a>
         </div>
-    </div>
-
-    <div class="col-md-6">
-        <div class="card h-100">
-            <div class="card-body d-flex flex-column">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:44px;height:44px;background:rgba(245,158,11,.12);color:#d97706;">
-                        <i class="fas fa-cogs"></i>
-                    </span>
-                    <h3 class="h5 mb-0">Configuración del sistema</h3>
-                </div>
-                <p class="card-text text-muted flex-grow-1">Configura los parámetros generales del sistema y gestiona las preferencias globales.</p>
-                <div class="d-grid gap-2">
-                    <a asp-action="SystemSettings" class="btn btn-primary">
-                        <i class="fas fa-sliders-h me-2"></i>Configuración General
-                    </a>
-                    <a asp-action="Backup" class="btn btn-outline-secondary">
-                        <i class="fas fa-database me-2"></i>Respaldo del Sistema
-                    </a>
-                    <a asp-action="EmailApiSettings" class="btn btn-outline-success">
-                        <i class="fas fa-paper-plane me-2"></i>Correo API (Resend) — contraseñas masivas
-                    </a>
-                </div>
-            </div>
+    </section>
+    <aside class="ks-panel">
+        <h2>Configuración</h2>
+        <div class="ks-quick stacked">
+            <a asp-action="SystemSettings" class="btn btn-outline-primary btn-sm">Configuración general</a>
+            <a asp-action="Backup" class="btn btn-outline-secondary btn-sm">Respaldo</a>
+            <a asp-action="EmailApiSettings" class="btn btn-outline-secondary btn-sm">Correo API</a>
         </div>
-    </div>
-
-    <div class="col-md-6">
-        <div class="card h-100">
-            <div class="card-body d-flex flex-column">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:44px;height:44px;background:rgba(34,197,94,.12);color:#16a34a;">
-                        <i class="fas fa-user-graduate"></i>
-                    </span>
-                    <h3 class="h5 mb-0">Estudiantes</h3>
-                </div>
-                <p class="card-text text-muted flex-grow-1">Consulta estudiantes de todas las escuelas: cédula, nivel, grupo, jornada y filtros de búsqueda.</p>
-                <div class="d-grid gap-2">
-                    <a asp-action="StudentDirectory" class="btn btn-primary">
-                        <i class="fas fa-list me-2"></i>Directorio de estudiantes
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-6">
-        <div class="card h-100">
-            <div class="card-body d-flex flex-column">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:44px;height:44px;background:rgba(239,68,68,.1);color:#dc2626;">
-                        <i class="fas fa-chart-bar"></i>
-                    </span>
-                    <h3 class="h5 mb-0">Reportes y estadísticas</h3>
-                </div>
-                <p class="card-text text-muted flex-grow-1">Visualiza reportes y estadísticas del sistema, incluyendo actividad de usuarios y uso de recursos.</p>
-                <div class="d-grid gap-2">
-                    <a asp-action="SystemStats" class="btn btn-primary">
-                        <i class="fas fa-chart-line me-2"></i>Estadísticas del Sistema
-                    </a>
-                    <a asp-action="ActivityLog" class="btn btn-outline-secondary">
-                        <i class="fas fa-history me-2"></i>Registro de Actividad
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
+    </aside>
 </div>

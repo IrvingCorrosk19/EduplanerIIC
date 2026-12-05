@@ -15,13 +15,15 @@ namespace SchoolManager.Controllers
         private readonly IAuthService _authService;
         private readonly ICurrentUserService _currentUserService;
         private readonly SchoolDbContext _context;
+        private readonly IRoleDashboardService _dashboard;
 
-        public HomeController(ILogger<HomeController> logger, IAuthService authService, ICurrentUserService currentUserService, SchoolDbContext context)
+        public HomeController(ILogger<HomeController> logger, IAuthService authService, ICurrentUserService currentUserService, SchoolDbContext context, IRoleDashboardService dashboard)
         {
             _logger = logger;
             _authService = authService;
             _currentUserService = currentUserService;
             _context = context;
+            _dashboard = dashboard;
         }
 
         public async Task<IActionResult> Index([FromQuery] Guid? schoolId)
@@ -46,6 +48,7 @@ namespace SchoolManager.Controllers
                 ViewBag.Schools = new SelectList(await _context.Schools.OrderBy(s => s.Name).Select(s => new { s.Id, s.Name }).ToListAsync(), "Id", "Name");
             }
 
+            ViewBag.Dashboard = await _dashboard.GetAsync();
             return View();
         }
 

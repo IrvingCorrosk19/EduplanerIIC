@@ -258,6 +258,8 @@ public class UserService : IUserService
                     .ThenInclude(sa => sa.Grade)
                 .Include(u => u.StudentAssignments.Where(sa => sa.IsActive))
                     .ThenInclude(sa => sa.Group)
+                .Include(u => u.StudentAssignments.Where(sa => sa.IsActive))
+                    .ThenInclude(sa => sa.Shift)
                 .ToListAsync();
         }
 

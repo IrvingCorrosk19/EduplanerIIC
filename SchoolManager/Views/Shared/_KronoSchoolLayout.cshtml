@@ -1,0 +1,176 @@
+@inject SchoolManager.Services.Interfaces.ICurrentUserService CurrentUserService
+@{
+    var userName = User.Identity?.Name ?? "Usuario";
+    var userRole = (await CurrentUserService.GetCurrentUserRoleAsync())?.ToLower() ?? "";
+    var userSchool = await CurrentUserService.GetCurrentUserSchoolAsync();
+    var currentUser = await CurrentUserService.GetCurrentUserAsync();
+    var fullName = currentUser != null ? $"{currentUser.Name} {currentUser.LastName}" : userName;
+    var rolEnEspanol = userRole switch
+    {
+        "superadmin" => "Super Administrador",
+        "admin" => "Administrador",
+        "director" => "Director",
+        "teacher" => "Docente",
+        "docente" => "Docente",
+        "parent" => "Padre/Madre",
+        "student" => "Estudiante",
+        "estudiante" => "Estudiante",
+        "clubparentsadmin" => "Administrador Club de Padres",
+        "qlservices" => "QL Services",
+        "inspector" => "Inspector",
+        "secretaria" => "Secretaría",
+        "contable" => "Contable",
+        "contabilidad" => "Contabilidad",
+        _ => userRole
+    };
+    var initials = string.IsNullOrWhiteSpace(fullName) ? "U" : fullName.Trim()[0].ToString().ToUpper();
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var crumb = controller == "Home" ? "Inicio" : controller;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - KronoSchool</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" />
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css" />
+    <link rel="stylesheet" href="~/lib/sweetalert2/sweetalert2.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="~/css/kronoschool-executive-pro.css" asp-append-version="true" />
+    <link rel="icon" type="image/svg+xml" href="~/images/brand/favicon.svg" asp-append-version="true" />
+    <meta name="application-name" content="KronoSchool" />
+    <meta name="theme-color" content="#4F46E5" />
+    <script>
+        (function () {
+            try {
+                var theme = localStorage.getItem('ep-theme');
+                if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+            } catch (e) { }
+        })();
+    </script>
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="ks-app">
+    <partial name="_QaBanner" />
+    <div class="ks-nav-scrim" id="ksNavScrim" hidden></div>
+    <div class="ks-shell" id="ksShell">
+        <aside class="ks-rail" id="ksRail">
+            <a class="ks-brand" href="@(userRole == "superadmin" ? "/SuperAdmin/Index" : Url.Action("Index", "Home"))">
+                @if (userSchool != null && !string.IsNullOrEmpty(userSchool.LogoUrl))
+                {
+                    @if (userSchool.LogoUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <img src="@userSchool.LogoUrl" alt="@userSchool.Name" />
+                    }
+                    else
+                    {
+                        <img src="/File/GetSchoolLogo?logoUrl=@userSchool.LogoUrl" alt="@userSchool.Name" />
+                    }
+                }
+                else
+                {
+                    <img class="ks-mark" src="~/images/brand/kronoschool-mark.svg" alt="KronoSchool" />
+                }
+                <span>
+                    <span class="ks-brand-name">@(userSchool?.Name ?? "KronoSchool")</span>
+                    <span class="ks-brand-sub">Gestión educativa inteligente.</span>
+                </span>
+            </a>
+            <button type="button" class="ks-collapse" id="ksCollapse" aria-label="Colapsar menú"><i class="fas fa-bars"></i></button>
+            <nav class="ks-nav nav-sidebar" data-widget="treeview">
+                @if (userRole == "superadmin")
+                {
+                    <partial name="_KsNavSuperAdmin" />
+                }
+                else
+                {
+                    <partial name="_KsNav" />
+                }
+            </nav>
+            <div class="ks-rail-foot">
+                <partial name="_KronoSchoolCredits" />
+            </div>
+        </aside>
+        <div class="ks-main">
+            <header class="ks-header">
+                <div class="d-flex align-items-center gap-2 min-width-0">
+                    <button type="button" class="ks-icon-btn ks-menu-mobile" id="ksMobileMenu" aria-label="Menú" aria-expanded="false" aria-controls="ksRail"><i class="fas fa-bars"></i></button>
+                    <div class="ks-crumbs">
+                        <span class="ks-crumbs-path">KronoSchool · @crumb</span>
+                        <h1>@(ViewData["Title"] ?? "Inicio")</h1>
+                    </div>
+                </div>
+                <div class="ks-header-tools">
+                    <span class="ks-school-chip">@(userSchool?.Name ?? "KronoSchool")</span>
+                    <button type="button" class="ks-icon-btn" id="epThemeToggle" title="Cambiar tema" aria-label="Cambiar tema"><i class="fas fa-moon"></i></button>
+                    <a class="ks-icon-btn" href="@Url.Action("Inbox", "Messaging")" title="Mensajes">
+                        <i class="fas fa-envelope"></i>
+                        <span class="badge unread-badge-top" style="display:none;">0</span>
+                    </a>
+                    <div class="dropdown">
+                        <a class="ks-user-chip dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">
+                            @if (!string.IsNullOrEmpty(currentUser?.PhotoUrl))
+                            {
+                                <img src="@currentUser.PhotoUrl" alt="" class="ks-avatar" />
+                            }
+                            else
+                            {
+                                <span class="ks-avatar">@initials</span>
+                            }
+                            <span class="d-none d-sm-block text-start">
+                                <strong>@fullName</strong>
+                                <span>@rolEnEspanol</span>
+                            </span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><h6 class="dropdown-header">@rolEnEspanol</h6></li>
+                            <li><a class="dropdown-item" href="@Url.Action("Index", "ChangePassword")"><i class="fas fa-key me-2"></i>Cambiar contraseña</a></li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li>
+                                <form asp-controller="Auth" asp-action="Logout" method="post">
+                                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt me-2"></i>Cerrar sesión</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+            <div class="ks-canvas">
+                @RenderBody()
+            </div>
+            <footer class="ks-foot">© @DateTime.Now.Year KronoSchool. Desarrollado por Irving Corro.</footer>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="~/lib/sweetalert2/sweetalert2.min.js"></script>
+    <script src="~/js/ui-messages.js" asp-append-version="true"></script>
+    <script src="~/js/ks-trimester.js" asp-append-version="true"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="~/js/eduplaner-shell.js" asp-append-version="true"></script>
+    <script src="~/js/kronoschool-executive-pro.js" asp-append-version="true"></script>
+    <script>
+        $(function () {
+            function updateUnreadCount() {
+                $.get('@Url.Action("GetUnreadCount", "Messaging")', function (data) {
+                    if (data.count > 0) {
+                        $('.unread-badge, .unread-badge-top').text(data.count).show();
+                    } else {
+                        $('.unread-badge, .unread-badge-top').hide();
+                    }
+                });
+            }
+            updateUnreadCount();
+            setInterval(updateUnreadCount, 30000);
+        });
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

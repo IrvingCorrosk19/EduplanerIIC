@@ -7,19 +7,29 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.32/dist/sweetalert2.min.css">
-    <partial name="_EduplanerHead" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="~/css/kronoschool-executive-pro.css" asp-append-version="true" />
+    <link rel="icon" type="image/svg+xml" href="~/images/brand/favicon.svg" asp-append-version="true" />
+    <meta name="theme-color" content="#4F46E5" />
+    <script>
+        (function () {
+            try {
+                var theme = localStorage.getItem('ep-theme');
+                if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+            } catch (e) { }
+        })();
+    </script>
 </head>
-<body class="ep-auth">
-    <button type="button" class="ep-icon-btn ks-auth-theme" id="epThemeToggle" title="Cambiar tema" aria-label="Cambiar tema">
+<body class="ks-app">
+    <partial name="_QaBanner" />
+    <button type="button" class="ks-auth-theme" id="epThemeToggle" title="Cambiar tema" aria-label="Cambiar tema">
         <i class="fas fa-moon"></i>
     </button>
-
     @RenderBody()
-
     <div class="ks-auth-footer">
         <partial name="_KronoSchoolCredits" />
     </div>
-
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.32/dist/sweetalert2.all.min.js"></script>

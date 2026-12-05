@@ -38,8 +38,16 @@ public class SuperAdminController : Controller
         _logger = logger;
     }
 
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
+        try
+        {
+            ViewBag.SystemStats = await _superAdminService.GetSystemStatsAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "No se pudieron cargar estadísticas del dashboard superadmin.");
+        }
         return View();
     }
 

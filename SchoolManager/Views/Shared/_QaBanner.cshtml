@@ -1,0 +1,9 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
+@{
+    var qa = string.Equals(Config["KRONOSCHOOL_QA"], "1", StringComparison.Ordinal)
+             || string.Equals(Config["KronoSchool:QaBanner"], "true", StringComparison.OrdinalIgnoreCase);
+}
+@if (qa)
+{
+    <div class="ks-qa-banner" role="status">AMBIENTE QA — KRONOSCHOOL</div>
+}

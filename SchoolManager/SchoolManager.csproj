@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AutoMapper" Version="16.1.1" />
+    <PackageReference Include="AutoMapper" Version="16.3.0" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     <PackageReference Include="CloudinaryDotNet" Version="1.27.8" />
     <PackageReference Include="EFCore.BulkExtensions" Version="9.0.1" />
@@ -38,6 +38,21 @@
     <!-- Herramientas y copias locales: no compilar (evita CS0579 por *.cs en obj/ dentro del árbol del proyecto). -->
     <Compile Remove="Scripts\postgres\**\*.cs" />
     <Compile Remove="Backups\**\*.cs" />
+    <Content Remove="VisualBackup\**" />
+    <None Include="VisualBackup\**" />
+    <Content Remove="prototypes\**" />
+    <None Include="prototypes\**" />
+    <Content Remove="CERTIFICACION_CIERRE_FINAL\**" />
+    <Content Remove="compile_verify_out\**" />
+    <Content Remove="deploy\**" />
+    <Content Remove="Evidencias_Certificacion_Definitiva_KronoSchool\**" />
+    <Content Remove="Evidencias_Certificacion_Visual_KronoSchool\**" />
+    <Content Remove="EVIDENCIAS_CIERRE_QA\**" />
+    <Content Remove="Evidencias_Despliegue_VPS_KronoSchool_QA\**" />
+    <Content Remove="Evidencias_Estabilizacion_Tecnica_KronoSchool\**" />
+    <Content Remove="EVIDENCIAS_QA_KRONOSCHOOL\**" />
+    <Content Remove="EVIDENCIAS_KRONOSCHOOL_EXECUTIVE_PRO\**" />
+    <Content Remove="LatoFont\**" />
   </ItemGroup>
 
   <ItemGroup>

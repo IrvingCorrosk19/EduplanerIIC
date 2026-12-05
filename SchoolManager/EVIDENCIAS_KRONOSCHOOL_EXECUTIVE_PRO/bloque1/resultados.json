@@ -1,0 +1,107 @@
+{
+  "pass": 20,
+  "fail": 0,
+  "blocked": 0,
+  "results": [
+    {
+      "id": "HOME-01",
+      "status": "PASS",
+      "note": "[\"Usuarios Alta, edición y estado de cuentas\",\"Catálogo académico Grados, grupos, materias y trimestres\",\"Asignaciones Estudiantes a grado, grupo y jornada\",\"Reportes Catálogo de informes institucionales\"]"
+    },
+    {
+      "id": "NAV-01",
+      "status": "PASS",
+      "note": "logoTop=40.765625 bannerBottom=24.59375"
+    },
+    {
+      "id": "NAV-02",
+      "status": "PASS",
+      "note": "rail overflow-x"
+    },
+    {
+      "id": "HOME-02",
+      "status": "PASS",
+      "note": "año y trimestre visibles"
+    },
+    {
+      "id": "USR-01",
+      "status": "PASS",
+      "note": "users page"
+    },
+    {
+      "id": "USR-02",
+      "status": "PASS",
+      "note": "[{\"v\":\"\",\"t\":\"Todos los grupos\"},{\"v\":\"A\",\"t\":\"7° A · Matutina\"},{\"v\":\"A\",\"t\":\"7° A · Vespertina\"},{\"v\":\"A\",\"t\":\"8° A · Matutina\"},{\"v\":\"A\",\"t\":\"8° A · Vespertina\"},{\"v\":\"A\",\"t\":\"9° A · Matutina\"}]"
+    },
+    {
+      "id": "USR-03",
+      "status": "PASS",
+      "note": "search rows=1"
+    },
+    {
+      "id": "USR-04",
+      "status": "PASS",
+      "note": "teacher filter rows=16"
+    },
+    {
+      "id": "USR-05",
+      "status": "PASS",
+      "note": "Nuevo usuario visible"
+    },
+    {
+      "id": "USR-06",
+      "status": "PASS",
+      "note": "drawer open"
+    },
+    {
+      "id": "USR-07",
+      "status": "PASS",
+      "note": "botones de acción visibles"
+    },
+    {
+      "id": "USR-08",
+      "status": "PASS",
+      "note": "Escape cierra drawer"
+    },
+    {
+      "id": "USR-09",
+      "status": "PASS",
+      "note": "Cancelar cierra sin guardar"
+    },
+    {
+      "id": "USR-10",
+      "status": "PASS",
+      "note": "200 {\"message\":\"Usuario creado correctamente\",\"id\":\"7ab65ffb-e8ec-4e93-a4d6-419deaa6362b\"} | swal=¡Usuario Creado! Usuario creado correctamente | table=B\tBloqueUno\tQA\tqa.block1.907994@kronoschool.test\tInspector\tN/A\tN/A\tActivo\t"
+    },
+    {
+      "id": "USR-11",
+      "status": "PASS",
+      "note": "edit persist after reload"
+    },
+    {
+      "id": "THEME-01",
+      "status": "PASS",
+      "note": "dark theme"
+    },
+    {
+      "id": "RSP-01",
+      "status": "PASS",
+      "note": "tablet menu"
+    },
+    {
+      "id": "RSP-02",
+      "status": "PASS",
+      "note": "drawer actions on mobile"
+    },
+    {
+      "id": "SA-01",
+      "status": "PASS",
+      "note": "Dashboard | Nueva escuela | Lista de escuelas | Administradores | Directorio estudiantil | Directorio de personal | Mensajería | Carnet estudiantil | Credencial institucional | Mi perfil institucional | Correo API (Resend) | Configuración | Respaldo | Estadísticas | Actividad | Cambiar contraseña"
+    },
+    {
+      "id": "SA-02",
+      "status": "PASS",
+      "note": "superadmin nav overflow-x"
+    }
+  ]
+}

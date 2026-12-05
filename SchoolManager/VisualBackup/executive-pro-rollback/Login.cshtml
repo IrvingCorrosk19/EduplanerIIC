@@ -1,0 +1,151 @@
+@model SchoolManager.Models.LoginViewModel
+
+@{
+    ViewData["Title"] = "Iniciar Sesión";
+    Layout = "_LoginLayout";
+}
+
+<div class="ep-login-shell">
+    <aside class="ep-login-aside">
+        <div>
+            @{ ViewData["KsLogoVariant"] = "dark"; ViewData["KsLogoHeight"] = "44px"; }
+            <div class="mb-4"><partial name="_KronoSchoolLogo" /></div>
+            <h1 class="ks-slogan">Gestión educativa inteligente.</h1>
+            <p class="mb-0" style="max-width:28rem;color:#94a3b8;line-height:1.6;">
+                Calificaciones, asistencia, reportes y comunicación institucional en una plataforma pensada para escuelas.
+            </p>
+        </div>
+    </aside>
+
+    <div class="ep-login-panel">
+        <div class="ep-login-card">
+            <div class="mb-4 d-lg-none text-center">
+                @{ ViewData["KsLogoVariant"] = "auto"; ViewData["KsLogoHeight"] = "40px"; }
+                <partial name="_KronoSchoolLogo" />
+                <p class="ks-slogan mt-3 mb-0" style="color:var(--ep-text);font-size:1.05rem;">Gestión educativa inteligente.</p>
+            </div>
+            <h2 class="ep-page-title">Iniciar sesión</h2>
+            <p class="ep-page-subtitle">Ingrese con su correo institucional.</p>
+
+            <form asp-action="Login" method="post" id="loginForm">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label">Correo electrónico</label>
+                    <input asp-for="Email"
+                           class="form-control form-control-modern"
+                           type="email"
+                           placeholder="tu.correo@ejemplo.com"
+                           autocomplete="username"
+                           required />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label">Contraseña</label>
+                    <div class="password-wrapper">
+                        <input asp-for="Password"
+                               class="form-control form-control-modern"
+                               type="password"
+                               placeholder="Ingresa tu contraseña"
+                               autocomplete="current-password"
+                               id="passwordInput"
+                               style="padding-right: 3rem;"
+                               required />
+                        <button type="button"
+                                class="password-toggle-modern"
+                                id="togglePassword"
+                                aria-label="Mostrar u ocultar contraseña">
+                            <svg class="ks-eye-on" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                            <svg class="ks-eye-off" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M3 3l18 18"/>
+                                <path d="M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-4.4"/>
+                                <path d="M9.9 5.2A11 11 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-3.3 4.3"/>
+                                <path d="M6.1 6.1C3.7 7.8 2 12 2 12s3.5 7 10 7c1.4 0 2.7-.3 3.9-.8"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <span asp-validation-for="Password" class="text-danger"></span>
+                </div>
+
+                <div class="form-check mb-4">
+                    <input asp-for="RememberMe" class="form-check-input" id="rememberMe" />
+                    <label for="rememberMe" class="form-check-label">Mantener sesión iniciada</label>
+                </div>
+
+                <button type="submit" class="btn-login-modern" id="btnLogin">
+                    <span id="btnLoginText">Iniciar sesión</span>
+                </button>
+            </form>
+
+            <div class="text-center mt-3">
+                <a href="@Url.Action("ForgotPassword")" class="small">¿Olvidó su contraseña?</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const togglePassword = document.getElementById('togglePassword');
+            const passwordInput = document.getElementById('passwordInput');
+            if (togglePassword && passwordInput) {
+                togglePassword.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    var show = passwordInput.type === 'password';
+                    passwordInput.type = show ? 'text' : 'password';
+                    togglePassword.classList.toggle('is-visible', show);
+                    togglePassword.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+                });
+            }
+
+            const loginForm = document.getElementById('loginForm');
+            const btnLogin = document.getElementById('btnLogin');
+            const btnLoginText = document.getElementById('btnLoginText');
+            let formSubmitted = false;
+            if (loginForm && btnLogin && btnLoginText) {
+                loginForm.addEventListener('submit', function (e) {
+                    if (formSubmitted) {
+                        e.preventDefault();
+                        return false;
+                    }
+                    if (loginForm.checkValidity()) {
+                        formSubmitted = true;
+                        btnLogin.disabled = true;
+                        btnLoginText.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Iniciando sesión...';
+                    }
+                });
+            }
+        });
+
+        @if (TempData["Error"] != null)
+        {
+            <text>
+            Swal.fire({
+                icon: 'error',
+                title: 'Error de autenticación',
+                text: '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(TempData["Error"]?.ToString() ?? ""))',
+                confirmButtonText: 'Entendido',
+                confirmButtonColor: '#2563eb'
+            });
+            </text>
+        }
+        @if (TempData["Success"] != null)
+        {
+            <text>
+            Swal.fire({
+                icon: 'success',
+                title: 'Éxito',
+                text: '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(TempData["Success"]?.ToString() ?? ""))',
+                confirmButtonText: 'Continuar',
+                confirmButtonColor: '#16a34a'
+            });
+            </text>
+        }
+    </script>
+}
