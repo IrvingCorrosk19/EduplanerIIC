@@ -1168,11 +1168,16 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
    CRUD unificado (mismo patrón que Catálogo académico)
    ========================================================================== */
 .ks-crud .portal-header,
-.ks-crud .content-header,
-.ks-crud .content-wrapper > .content-header,
+.ks-crud .ep-page-hero h1,
 .ks-crud .ep-page-hero h2,
+.ks-crud .sm-page-hero h1,
 .ks-crud .sm-page-hero h2,
-.ks-crud .sm-staff-page h2 { display: none !important; }
+.ks-crud .sm-staff-page h1,
+.ks-crud .sm-staff-page h2,
+.ks-crud .content-header h1,
+.ks-crud .content-header h2,
+.ks-crud h1.m-0 { display: none !important; }
+.ks-crud .content-header { display: block !important; background: transparent !important; padding: 0 !important; margin: 0 0 0.75rem !important; }
 .ks-crud .ep-page-hero { margin-bottom: 0.75rem; }
 .ks-crud .info-box {
   background: var(--ks-surface);
@@ -1329,15 +1334,202 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
 @media (max-width: 760px) {
   .ks-btn-label { display: none; }
   .ks-crud .search-bar .btn-primary,
-  .ks-crud .ks-toolbar .btn-primary { width: 100%; }
+  .ks-crud .ks-toolbar .btn-primary { width: auto; }
   .ks-app .modal .modal-dialog,
   .ks-app .modal .modal-dialog.modal-xl,
   .ks-app .modal .modal-dialog.modal-lg {
     width: 100vw;
     max-width: 100vw;
   }
-  .ks-canvas .table-responsive > table,
-  .ks-canvas table.dataTable {
+  .ks-canvas .table-responsive.ks-table-wide > table,
+  .ks-canvas table.ks-table-wide {
     min-width: 36rem;
   }
+}
+
+/* ==========================================================================
+   Cierre visual integral — patrón Catálogo en toda la app
+   ========================================================================== */
+.ks-crud thead th {
+  white-space: normal;
+  line-height: 1.25;
+  vertical-align: bottom;
+  hyphens: auto;
+}
+.ks-crud .table-responsive,
+.ks-dir .table-responsive,
+.idcard-bulk-table-wrap,
+.sm-instcred-panel {
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+.ks-crud table th.ks-col-ident,
+.ks-crud table td.ks-col-ident,
+.ks-page-TeacherGradebook td.gradebook-sticky-name,
+.ks-page-TeacherGradebook th.gradebook-sticky-name {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--ks-surface);
+  box-shadow: 6px 0 8px -8px rgba(15, 23, 42, 0.25);
+}
+.ks-crud table th.ks-col-actions,
+.ks-crud table td.ks-col-actions,
+.ks-crud table thead th:last-child,
+.ks-crud table tbody td:last-child,
+.idcard-bulk-table-wrap table thead th:last-child,
+.idcard-bulk-table-wrap table tbody td:last-child,
+#staffCredTable thead th:last-child,
+#staffCredTable tbody td:last-child,
+#paymentsTable thead th:last-child,
+#paymentsTable tbody td:last-child,
+#users-table thead th:last-child,
+#users-table tbody td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 3;
+  background: var(--ks-surface);
+  box-shadow: -8px 0 10px -8px rgba(15, 23, 42, 0.22);
+  white-space: nowrap;
+}
+[data-theme="dark"] .ks-crud table th.ks-col-actions,
+[data-theme="dark"] .ks-crud table td.ks-col-actions,
+[data-theme="dark"] .ks-crud table thead th:last-child,
+[data-theme="dark"] .ks-crud table tbody td:last-child,
+[data-theme="dark"] .idcard-bulk-table-wrap table thead th:last-child,
+[data-theme="dark"] .idcard-bulk-table-wrap table tbody td:last-child,
+[data-theme="dark"] #staffCredTable thead th:last-child,
+[data-theme="dark"] #staffCredTable tbody td:last-child,
+[data-theme="dark"] #paymentsTable tbody td:last-child,
+[data-theme="dark"] #users-table tbody td:last-child {
+  background: var(--ks-surface);
+}
+.ks-row-menu .dropdown-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.ks-row-menu .dropdown-item {
+  font-size: 0.9rem;
+}
+.ks-crud table .btn-warning,
+.ks-crud table .btn-danger,
+.ks-crud table .btn-info:not(.btn-outline-info) {
+  background: transparent !important;
+  color: var(--ks-text) !important;
+  border: 1px solid var(--ks-border) !important;
+}
+.ks-crud table .btn-danger { color: var(--ks-danger) !important; border-color: var(--ks-danger) !important; }
+.ks-amount { font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
+.ks-badge,
+.ks-crud .badge {
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.ks-selection-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--ks-surface);
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+}
+.ks-selection-bar.is-on { display: flex; }
+.ks-selection-bar .ks-sel-count { font-weight: 650; margin-right: auto; }
+.ks-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+}
+.ks-step {
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+  padding: 0.7rem 0.85rem;
+  background: var(--ks-surface);
+}
+.ks-step.is-active { border-color: #4F46E5; box-shadow: 0 0 0 1px #4F46E5; }
+.ks-step-n {
+  display: inline-flex;
+  width: 1.4rem;
+  height: 1.4rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #4F46E5;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-right: 0.35rem;
+}
+.ks-step h3 { font-size: 0.95rem; margin: 0.15rem 0 0.35rem; }
+.ks-hint { font-size: 0.85rem; color: var(--ks-muted); }
+.ks-card-kpi {
+  background: var(--ks-surface);
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+  box-shadow: var(--ks-shadow);
+  padding: 0.85rem 1rem;
+  min-height: 5.5rem;
+}
+.ks-card-kpi .ks-kpi-value { font-size: 1.45rem; font-weight: 700; line-height: 1.1; }
+.ks-card-kpi .ks-kpi-label { color: var(--ks-muted); font-size: 0.82rem; margin: 0; }
+.ks-card-kpi.is-attention .ks-kpi-value { color: #b45309; }
+.dataTables_wrapper.processing .dataTables_empty { color: transparent !important; }
+.dataTables_processing {
+  z-index: 4 !important;
+  background: var(--ks-surface) !important;
+  color: var(--ks-text) !important;
+  border: 1px solid var(--ks-border) !important;
+  border-radius: 8px !important;
+}
+.ks-page-Schedule .content-header,
+.ks-page-Schedule .content-wrapper > .content-header,
+.ks-page-ScheduleConfiguration .card-header .card-title,
+.ks-page-TimeSlot .card-header .card-title { display: none; }
+.ks-page-Schedule .content-wrapper { margin: 0; padding: 0; background: transparent; }
+.ks-schedule-grid { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+.ks-schedule-grid table { min-width: 40rem; }
+.ks-upload-steps { display: grid; gap: 0.75rem; }
+.ks-rail .ks-credit { font-size: 0.72rem; color: var(--ks-muted); }
+.ks-foot { text-align: center; }
+.ks-dash .ks-stat,
+.ks-dash .ks-action,
+.ks-card-kpi {
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+  background: var(--ks-surface);
+  box-shadow: var(--ks-shadow);
+}
+.ks-dash .ks-stat b,
+.ks-dash .ks-action i { color: #4F46E5; }
+.ks-msg-kpis { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+.ks-msg-kpis .ks-card-kpi { min-height: 0; padding: 0.55rem 0.85rem; flex: 1 1 8rem; }
+.ks-msg-kpis .ks-kpi-value { font-size: 1.15rem; }
+.ks-empty { text-align: center; padding: 2.5rem 1rem; color: var(--ks-muted); }
+.ks-empty i { font-size: 2rem; display: block; margin-bottom: 0.5rem; opacity: 0.45; }
+.ks-filter-card { max-width: 960px; }
+.ks-filter-card .ks-toolbar { margin-bottom: 0; }
+#btnGuardarNotas, #btnGuardarAsistencia { box-shadow: 0 0 0 1px #4F46E5; }
+.ks-stale-banner {
+  display: none;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  border-radius: var(--ks-radius);
+}
+html[data-theme="dark"] .ks-stale-banner { background: #422006; color: #fde68a; border-color: #b45309; }
+.ks-stale-banner.is-on { display: block; }
+.ks-upload .alert { margin-bottom: 0.75rem; }
+.ks-upload-totals { font-size: 0.9rem; margin: 0.5rem 0; }
+@media (max-width: 760px) {
+  .ks-steps { grid-template-columns: 1fr; }
+  .ks-crud table thead th:last-child,
+  .ks-crud table tbody td:last-child { min-width: 7.5rem; }
 }

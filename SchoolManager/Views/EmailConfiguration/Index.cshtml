@@ -59,19 +59,16 @@
                                             </td>
                                             <td>@TimeZoneService.ToLocalDisplayString(config.UpdatedAt, "dd/MM/yyyy HH:mm")</td>
                                             <td>
-                                                <div class="btn-group" role="group">
-                                                    <a asp-action="Details" asp-route-id="@config.Id" class="btn btn-sm btn-info" title="Ver detalles">
-                                                        <i class="fas fa-eye"></i>
-                                                    </a>
-                                                    <a asp-action="Edit" asp-route-id="@config.Id" class="btn btn-sm btn-warning" title="Editar">
-                                                        <i class="fas fa-edit"></i>
-                                                    </a>
-                                                    <button type="button" class="btn btn-sm btn-success test-connection" data-id="@config.Id" title="Probar conexión">
-                                                        <i class="fas fa-plug"></i>
-                                                    </button>
-                                                    <button type="button" class="btn btn-sm btn-danger delete-config" data-id="@config.Id" title="Eliminar">
-                                                        <i class="fas fa-trash"></i>
-                                                    </button>
+                                                <div class="ks-row-actions">
+                                                    <a asp-action="Edit" asp-route-id="@config.Id" class="btn btn-sm btn-outline-primary">Editar</a>
+                                                    <div class="dropdown ks-row-menu">
+                                                        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones">Más</button>
+                                                        <ul class="dropdown-menu dropdown-menu-end">
+                                                            <li><a class="dropdown-item" asp-action="Details" asp-route-id="@config.Id">Ver detalles</a></li>
+                                                            <li><button type="button" class="dropdown-item test-connection" data-id="@config.Id">Probar conexión</button></li>
+                                                            <li><button type="button" class="dropdown-item text-danger delete-config" data-id="@config.Id">Eliminar</button></li>
+                                                        </ul>
+                                                    </div>
                                                 </div>
                                             </td>
                                         </tr>

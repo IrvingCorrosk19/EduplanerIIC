@@ -11,6 +11,11 @@
     <div class="ks-info-banner mb-3">
         La renovación reutiliza la matrícula existente. Promoción: hasta 3 materias reprobadas (nota mínima 3.0). Quienes superan ese límite repiten el grado. Confirme la vista previa antes de aplicar.
     </div>
+    <ol class="ks-steps" id="bulkSteps" aria-label="Etapas de renovación masiva">
+        <li class="ks-step is-active" data-step="1"><span class="ks-step-n">1</span><h3>Configurar destino</h3><p class="ks-hint mb-0">Año, promoción y repitencia</p></li>
+        <li class="ks-step" data-step="2"><span class="ks-step-n">2</span><h3>Seleccionar estudiantes</h3><p class="ks-hint mb-0">Marque el lote de origen</p></li>
+        <li class="ks-step" data-step="3"><span class="ks-step-n">3</span><h3>Revisar y confirmar</h3><p class="ks-hint mb-0">Vista previa y resultado</p></li>
+    </ol>
     <div class="table-container">
         <form id="bulkForm" class="search-bar ks-toolbar align-items-end" novalidate>
             @Html.AntiForgeryToken()
@@ -61,10 +66,10 @@
                 </select>
             </div>
             <button type="button" class="btn btn-outline-secondary" id="btnLoadStudents">Cargar estudiantes</button>
-            <button type="button" class="btn btn-outline-primary" id="btnPreview">Vista previa</button>
-            <button type="button" class="btn btn-primary" id="btnConfirm" disabled>Confirmar lote</button>
             <a class="btn btn-outline-secondary" href="@Url.Action("Index", "Enrollment")">Volver</a>
         </form>
+        <p class="ks-hint" id="bulkStageHint">Etapa 1: complete el destino y pulse «Cargar estudiantes».</p>
+        <div class="ks-stale-banner" id="bulkStaleBanner" role="status">El destino o la selección cambió. Genere una vista previa nueva antes de confirmar.</div>
 
         <div class="d-flex flex-wrap gap-3 mb-3" id="bulkTotals" hidden>
             <span>Seleccionados: <strong id="totSelected">0</strong></span>
@@ -72,7 +77,12 @@
             <span>Excluidos: <strong id="totExcluded">0</strong></span>
         </div>
 
-        <div class="table-responsive mb-3">
+        <div class="search-bar ks-toolbar">
+            <span class="ks-hint mb-0">Etapa 2 — selección</span>
+            <div class="flex-grow-1"></div>
+            <button type="button" class="btn btn-outline-primary" id="btnPreview">Vista previa</button>
+        </div>
+        <div class="table-responsive mb-3 ks-table-wide">
             <table class="table align-middle" id="originTable">
                 <thead>
                     <tr>
@@ -87,7 +97,11 @@
             </table>
         </div>
 
-        <h2 class="h6">Resultado por estudiante</h2>
+        <div class="search-bar ks-toolbar">
+            <span class="ks-hint mb-0">Etapa 3 — revisar y confirmar</span>
+            <div class="flex-grow-1"></div>
+            <button type="button" class="btn btn-primary" id="btnConfirm" disabled>Confirmar lote</button>
+        </div>
         <div class="table-responsive">
             <table class="table align-middle" id="previewTable">
                 <thead>
@@ -115,9 +129,24 @@
     let previewToken = '';
     let submitting = false;
 
+    function setStep(n) {
+        document.querySelectorAll('#bulkSteps .ks-step').forEach(function (el) {
+            el.classList.toggle('is-active', Number(el.getAttribute('data-step')) === n);
+        });
+        const hints = {
+            1: 'Etapa 1: complete el destino y pulse «Cargar estudiantes».',
+            2: 'Etapa 2: marque estudiantes y pulse «Vista previa».',
+            3: 'Etapa 3: revise totales y exclusiones, luego confirme.'
+        };
+        const hint = document.getElementById('bulkStageHint');
+        if (hint) hint.textContent = hints[n] || hints[1];
+    }
     function invalidatePreview() {
+        const hadPreview = !!previewToken;
         previewToken = '';
         document.getElementById('btnConfirm').disabled = true;
+        document.getElementById('bulkStaleBanner').classList.toggle('is-on', hadPreview);
+        setStep(hadPreview ? 2 : 1);
     }
     ['originYearId','destYearId','promoteGroupId','repeatGroupId'].forEach(function (id) {
         document.getElementById(id).addEventListener('change', invalidatePreview);
@@ -133,6 +162,7 @@
             <td>${s.name}</td><td>${s.document || ''}</td><td>${s.grade || ''}</td><td>${s.group || ''}</td>
         </tr>`).join('') || '<tr><td colspan="5" class="text-muted">Sin estudiantes matriculados en el origen.</td></tr>';
         invalidatePreview();
+        setStep(2);
     }
     document.getElementById('btnLoadStudents').addEventListener('click', loadStudents);
     document.getElementById('chkAll').addEventListener('change', function () {
@@ -198,6 +228,8 @@
         document.getElementById('totExcluded').textContent = data.excluded;
         renderRows(data.rows);
         document.getElementById('btnConfirm').disabled = false;
+        document.getElementById('bulkStaleBanner').classList.remove('is-on');
+        setStep(3);
     });
 
     document.getElementById('btnConfirm').addEventListener('click', async function () {

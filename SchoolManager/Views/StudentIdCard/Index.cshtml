@@ -1,6 +1,6 @@
 @{
     ViewData["Title"] = "Carnet Estudiantil";
-    Layout = "_SuperAdminLayout";
+    Layout = "_AdminLayout";
 }
 
 <style>
@@ -98,7 +98,7 @@
     }
 </style>
 
-<div class="container-fluid idcard-bulk-page">
+<div class="container-fluid idcard-bulk-page ks-dir">
     @Html.AntiForgeryToken()
 
     <div class="ep-page-hero d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
@@ -120,43 +120,41 @@
     <div class="row justify-content-center">
         <div class="col-12 col-xl-11">
             <div class="idcard-bulk-panel">
-                <div class="row g-2 mb-3 idcard-bulk-filters">
-                    <div class="col-md-3">
+                <div class="search-bar ks-toolbar align-items-end idcard-bulk-filters">
+                    <div>
                         <label for="filterGrade" class="form-label mb-1">Grado</label>
-                        <select id="filterGrade" class="form-select form-select-sm">
+                        <select id="filterGrade" class="form-select" aria-label="Grado">
                             <option value="">Todos</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div>
                         <label for="filterGroup" class="form-label mb-1">Grupo</label>
-                        <select id="filterGroup" class="form-select form-select-sm">
+                        <select id="filterGroup" class="form-select" aria-label="Grupo">
                             <option value="">Todos</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div>
                         <label for="filterShift" class="form-label mb-1">Jornada</label>
-                        <select id="filterShift" class="form-select form-select-sm">
+                        <select id="filterShift" class="form-select" aria-label="Jornada">
                             <option value="">Todas</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div>
                         <label for="filterPrinted" class="form-label mb-1">Estado impresión</label>
-                        <select id="filterPrinted" class="form-select form-select-sm">
+                        <select id="filterPrinted" class="form-select" aria-label="Estado de impresión">
                             <option value="">Todos</option>
                             <option value="printed">Impresos</option>
                             <option value="not_printed">No impresos</option>
                         </select>
                     </div>
-                </div>
-                <div class="row g-2 mb-1 idcard-bulk-filters">
-                    <div class="col-md-4 col-lg-3">
+                    <div>
                         <label for="filterDocumentId" class="form-label mb-1">Cédula</label>
-                        <input type="text" id="filterDocumentId" class="form-control form-control-sm"
-                               placeholder="Buscar por cédula (contiene)" autocomplete="off" />
+                        <input type="search" id="filterDocumentId" class="form-control"
+                               placeholder="Cédula (contiene)" autocomplete="off" />
                     </div>
-                    <div class="col-md-3">
-                        <label for="filterCarnet" class="form-label mb-1">Estado carnet (pago)</label>
-                        <select id="filterCarnet" class="form-select form-select-sm">
+                    <div>
+                        <label for="filterCarnet" class="form-label mb-1">Estado carnet</label>
+                        <select id="filterCarnet" class="form-select" aria-label="Estado de carnet">
                             <option value="">Todos</option>
                             <option value="pagado">Pagado</option>
                             <option value="pendiente">Pendiente</option>
@@ -164,45 +162,39 @@
                     </div>
                 </div>
 
-                <div class="idcard-bulk-print-actions">
-                    <button id="btnBulkPrint" type="button" class="btn btn-primary btn-lg">
-                        <i class="fas fa-file-pdf"></i> Imprimir masivo (selección)
+                <div class="ks-selection-bar" id="idcardSelectionBar">
+                    <span class="ks-sel-count" id="selectedCountLabel">Seleccionados: 0</span>
+                    <button id="btnBulkPrint" type="button" class="btn btn-primary" disabled>
+                        <i class="fas fa-file-pdf me-1"></i> Imprimir masivo
                     </button>
-                    <button id="btnSelectFiltered" type="button" class="btn btn-outline-primary">
-                        <i class="fas fa-check-double"></i> Seleccionar filtrados
-                    </button>
-                    <button id="btnSelectVisible" type="button" class="btn btn-outline-info">
-                        <i class="fas fa-list-check"></i> Seleccionar visibles
-                    </button>
-                    <button id="btnUnselectVisible" type="button" class="btn btn-outline-warning">
-                        <i class="fas fa-list"></i> Desmarcar visibles
-                    </button>
-                    <button id="btnUnselectPrinted" type="button" class="btn btn-outline-dark">
-                        <i class="fas fa-rotate-left"></i> Desmarcar impresos (pruebas)
-                    </button>
-                    <button id="btnClearSelection" type="button" class="btn btn-outline-secondary">
-                        <i class="fas fa-eraser"></i> Limpiar selección
-                    </button>
+                    <div class="dropdown ks-row-menu">
+                        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Más acciones</button>
+                        <ul class="dropdown-menu">
+                            <li><button id="btnSelectFiltered" type="button" class="dropdown-item"><i class="fas fa-check-double me-1"></i> Seleccionar filtrados</button></li>
+                            <li><button id="btnSelectVisible" type="button" class="dropdown-item"><i class="fas fa-list-check me-1"></i> Seleccionar visibles</button></li>
+                            <li><button id="btnUnselectVisible" type="button" class="dropdown-item"><i class="fas fa-list me-1"></i> Desmarcar visibles</button></li>
+                            <li><button id="btnUnselectPrinted" type="button" class="dropdown-item"><i class="fas fa-rotate-left me-1"></i> Desmarcar impresos</button></li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li><button id="btnClearSelection" type="button" class="dropdown-item"><i class="fas fa-eraser me-1"></i> Limpiar selección</button></li>
+                        </ul>
+                    </div>
+                    <span class="ks-hint">Límite: 30 por operación</span>
                 </div>
-                <p class="text-center text-muted small mb-3 mb-md-2">
-                    Límite: 30 estudiantes por operación.
-                    <span id="selectedCountLabel" class="fw-semibold text-body ms-1">Seleccionados: 0</span>
-                </p>
 
-                <div class="idcard-bulk-table-wrap">
-                    <table id="studentsTable" class="table table-bordered table-striped table-hover table-sm mb-0">
+                <div class="idcard-bulk-table-wrap table-responsive ks-table-wide">
+                    <table id="studentsTable" class="table table-bordered table-striped table-hover table-sm mb-0 ks-table-wide">
                         <thead>
                             <tr>
                                 <th><input type="checkbox" id="selectAllStudents" title="Seleccionar página" /></th>
                                 <th class="text-center" title="Foto de perfil">Foto</th>
-                                <th>Estudiante</th>
+                                <th class="ks-col-ident">Estudiante</th>
                                 <th>Cédula</th>
                                 <th>Grado</th>
                                 <th>Grupo</th>
                                 <th>Jornada</th>
                                 <th>Carnet (pago)</th>
                                 <th>Estado impresión</th>
-                                <th>Acción</th>
+                                <th class="ks-col-actions">Acción</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -271,7 +263,7 @@ $(function(){
                     return '<img src="' + src + '" class="rounded idcard-student-thumb" width="44" height="44" alt="" loading="lazy" />';
                 }
             },
-            { data: 'fullName', title: 'Estudiante' },
+            { data: 'fullName', title: 'Estudiante', className: 'ks-col-ident' },
             {
                 data: 'documentId',
                 title: 'Cédula',
@@ -318,6 +310,7 @@ $(function(){
                 title: 'Acción',
                 orderable: false,
                 searchable: false,
+                className: 'ks-col-actions',
                 render: function(data, type, row) {
                     return `<a href="/StudentIdCard/ui/generate/${data}" class="btn btn-primary btn-sm">
                                 <i class="fas fa-id-card"></i> Generar / ver carnet
@@ -326,9 +319,14 @@ $(function(){
             }
         ],
         language: {
-            url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json'
+            url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json',
+            processing: 'Cargando…',
+            emptyTable: 'No hay estudiantes con los filtros actuales.',
+            zeroRecords: 'No hay estudiantes con los filtros actuales.'
         },
-        responsive: true,
+        processing: true,
+        responsive: false,
+        scrollX: true,
         pageLength: 25,
         drawCallback: function() {
             const pageData = table.rows({ page: 'current' }).data().toArray();
@@ -354,6 +352,8 @@ $(function(){
     function updateSelectedLabel() {
         const count = selectedStudentIds.size;
         $('#selectedCountLabel').text(`Seleccionados: ${count}`);
+        $('#btnBulkPrint').prop('disabled', count === 0);
+        $('#idcardSelectionBar').toggleClass('has-selection', count > 0);
     }
 
     function currentFilterParams() {

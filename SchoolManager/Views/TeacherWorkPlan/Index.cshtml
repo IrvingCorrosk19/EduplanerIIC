@@ -5,19 +5,23 @@
     var isAdmin = ViewBag.IsAdmin as bool? ?? false;
 }
 
-<div class="container-fluid">
-    <div class="portal-header d-flex justify-content-between align-items-center mb-4" style="background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); color: white; padding: 1.5rem 2rem; border-radius: 1rem;">
-        <div class="d-flex align-items-center gap-2">
-            <i class="fas fa-chalkboard-teacher fa-2x"></i>
-            <div>
-                <h3 class="mb-0">Plan de Trabajo Trimestral</h3>
-                <small class="opacity-90">@(isAdmin ? "Visualización de planes (solo lectura para administrador)" : "Cree y gestione su planificación por trimestre")</small>
-            </div>
-        </div>
+@{
+    string StatusEs(string? status) => (status ?? "") switch
+    {
+        "Draft" => "Borrador",
+        "Submitted" => "Enviado",
+        "Approved" => "Aprobado",
+        _ => status ?? "—"
+    };
+}
+<div class="ks-dir">
+    <p class="ks-hint mb-3">@(isAdmin ? "Visualización de planes (solo lectura para administrador)." : "Cree y gestione su planificación por trimestre.")</p>
+    <div class="search-bar ks-toolbar">
+        <div class="flex-grow-1"></div>
         @if (!isAdmin)
         {
-            <a href="@Url.Action("Create")" class="btn btn-light btn-sm">
-                <i class="fas fa-plus me-1"></i> Crear Plan
+            <a href="@Url.Action("Create")" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i> Crear plan
             </a>
         }
     </div>
@@ -48,7 +52,7 @@
         <div class="card-body">
             @if (Model == null || !Model.Any())
             {
-                <p class="text-muted mb-0">@(isAdmin ? "No hay planes de trabajo registrados en la escuela." : "Aún no tiene planes. Use «Crear Plan» para agregar su primera planificación trimestral.")</p>
+                <div class="ks-empty">@(isAdmin ? "No hay planes de trabajo registrados en la escuela." : "Aún no tiene planes. Use «Crear plan» para agregar su primera planificación trimestral.")</div>
             }
             else
             {
@@ -78,34 +82,37 @@
                                     <td>@p.AcademicYearName</td>
                                     <td>@(p.Trimester == 1 ? "I" : p.Trimester == 2 ? "II" : "III")</td>
                                     <td>
-                                        <span class="badge @(p.Status == "Approved" ? "bg-success" : p.Status == "Submitted" ? "bg-info" : "bg-secondary")">@p.Status</span>
+                                        <span class="badge @(p.Status == "Approved" ? "bg-success" : p.Status == "Submitted" ? "bg-info" : "bg-secondary")">@StatusEs(p.Status)</span>
                                     </td>
                                     <td>@p.CreatedAt.ToString("dd/MM/yyyy")</td>
-                                    <td>
-                                        <a href="@Url.Action("DownloadPdf", new { id = p.Id })" class="btn btn-sm btn-outline-primary" title="Generar PDF">
-                                            <i class="fas fa-file-pdf"></i>
-                                        </a>
+                                    <td class="ks-col-actions">
+                                        <div class="ks-row-actions">
+                                        <a href="@Url.Action("DownloadPdf", new { id = p.Id })" class="btn btn-sm btn-outline-primary">Descargar PDF</a>
                                         @if (!isAdmin)
                                         {
-                                            <a href="@Url.Action("Edit", new { id = p.Id })" class="btn btn-sm btn-outline-secondary" title="Editar">
-                                                <i class="fas fa-edit"></i>
-                                            </a>
-                                            <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirm('¿Eliminar este plan?');">
-                                                @Html.AntiForgeryToken()
-                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar">
-                                                    <i class="fas fa-trash"></i>
-                                                </button>
-                                            </form>
-                                            @if (p.Status == "Draft")
-                                            {
-                                                <form asp-action="Submit" asp-route-id="@p.Id" method="post" class="d-inline">
-                                                    @Html.AntiForgeryToken()
-                                                    <button type="submit" class="btn btn-sm btn-outline-info" title="Enviar a revisión">
-                                                        <i class="fas fa-paper-plane"></i>
-                                                    </button>
-                                                </form>
-                                            }
+                                            <div class="dropdown ks-row-menu">
+                                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones">Más</button>
+                                                <ul class="dropdown-menu dropdown-menu-end">
+                                                    <li><a class="dropdown-item" href="@Url.Action("Edit", new { id = p.Id })">Editar</a></li>
+                                                    <li>
+                                                        <form asp-action="Delete" asp-route-id="@p.Id" method="post" onsubmit="return confirm('¿Eliminar este plan?');">
+                                                            @Html.AntiForgeryToken()
+                                                            <button type="submit" class="dropdown-item text-danger">Eliminar</button>
+                                                        </form>
+                                                    </li>
+                                                    @if (p.Status == "Draft")
+                                                    {
+                                                        <li>
+                                                            <form asp-action="Submit" asp-route-id="@p.Id" method="post">
+                                                                @Html.AntiForgeryToken()
+                                                                <button type="submit" class="dropdown-item">Enviar a revisión</button>
+                                                            </form>
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            </div>
                                         }
+                                        </div>
                                     </td>
                                 </tr>
                             }

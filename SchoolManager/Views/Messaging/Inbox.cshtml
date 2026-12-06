@@ -7,12 +7,7 @@
 }
 
 <div class="container-fluid py-2">
-    <div class="ep-page-hero mb-4">
-        <p class="text-uppercase mb-1" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ep-muted);font-weight:600;">Comunicación</p>
-        <h2 class="mb-0">
-            <i class="bi bi-inbox-fill me-1"></i> Bandeja de entrada
-        </h2>
-    </div>
+    <p class="ks-hint mb-3">Comunicación institucional. Use «Nuevo mensaje» para redactar o cambie a Enviados.</p>
 
     @if (TempData["Success"] != null)
     {
@@ -30,80 +25,36 @@
         </div>
     }
 
-    <!-- Estadísticas -->
     @if (stats != null)
     {
-        <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="card text-center border-primary">
-                    <div class="card-body">
-                        <h3 class="text-primary mb-0">@stats.TotalReceived</h3>
-                        <p class="text-muted mb-0">Total Recibidos</p>
-                    </div>
-                </div>
+        <div class="ks-msg-kpis" role="group" aria-label="Resumen de mensajería">
+            <div class="ks-card-kpi @(stats.Unread > 0 ? "is-attention" : "")">
+                <div class="ks-kpi-value">@stats.Unread</div>
+                <p class="ks-kpi-label">No leídos</p>
             </div>
-            <div class="col-md-3">
-                <div class="card text-center border-warning">
-                    <div class="card-body">
-                        <h3 class="text-warning mb-0">@stats.Unread</h3>
-                        <p class="text-muted mb-0">No Leídos</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card text-center border-success">
-                    <div class="card-body">
-                        <h3 class="text-success mb-0">@stats.TotalSent</h3>
-                        <p class="text-muted mb-0">Enviados</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card text-center border-info">
-                    <div class="card-body">
-                        <h3 class="text-info mb-0">@stats.RepliesReceived</h3>
-                        <p class="text-muted mb-0">Respuestas</p>
-                    </div>
-                </div>
+            <div class="ks-card-kpi">
+                <div class="ks-kpi-value">@stats.TotalReceived</div>
+                <p class="ks-kpi-label">Recibidos</p>
             </div>
         </div>
     }
 
-    <!-- Barra de acciones -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <div class="row align-items-center">
-                <div class="col-md-4">
-                    <a href="@Url.Action("Compose", "Messaging")" class="btn btn-primary">
-                        <i class="bi bi-pencil-square"></i> Nuevo Mensaje
-                    </a>
-                    <a href="@Url.Action("Sent", "Messaging")" class="btn btn-outline-secondary">
-                        <i class="bi bi-send"></i> Enviados
-                    </a>
-                </div>
-                <div class="col-md-4 text-center">
-                    <div class="btn-group" role="group">
-                        <a href="@Url.Action("Inbox", "Messaging", new { unreadOnly = false })" 
-                           class="btn btn-sm @(!unreadOnly ? "btn-primary" : "btn-outline-primary")">
-                            Todos
-                        </a>
-                        <a href="@Url.Action("Inbox", "Messaging", new { unreadOnly = true })" 
-                           class="btn btn-sm @(unreadOnly ? "btn-warning" : "btn-outline-warning")">
-                            No Leídos
-                        </a>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <form asp-action="Search" method="get" class="d-flex">
-                        <input type="text" name="q" class="form-control form-control-sm me-2" 
-                               placeholder="Buscar mensajes..." />
-                        <button type="submit" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-search"></i>
-                        </button>
-                    </form>
-                </div>
-            </div>
+    <div class="search-bar ks-toolbar">
+        <a href="@Url.Action("Compose", "Messaging")" class="btn btn-primary">
+            <i class="bi bi-pencil-square me-1"></i> Nuevo mensaje
+        </a>
+        <a href="@Url.Action("Inbox", "Messaging", new { unreadOnly = false })" class="btn @(!unreadOnly ? "btn-outline-primary" : "btn-outline-secondary")">Bandeja</a>
+        <a href="@Url.Action("Sent", "Messaging")" class="btn btn-outline-secondary">Enviados</a>
+        <div class="btn-group" role="group" aria-label="Filtro de lectura">
+            <a href="@Url.Action("Inbox", "Messaging", new { unreadOnly = false })"
+               class="btn btn-sm @(!unreadOnly ? "btn-primary" : "btn-outline-secondary")">Todos</a>
+            <a href="@Url.Action("Inbox", "Messaging", new { unreadOnly = true })"
+               class="btn btn-sm @(unreadOnly ? "btn-primary" : "btn-outline-secondary")">No leídos</a>
         </div>
+        <form asp-action="Search" method="get" class="d-flex flex-grow-1 gap-2">
+            <input type="search" name="q" class="form-control" placeholder="Buscar mensajes..." aria-label="Buscar mensajes" />
+            <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+        </form>
     </div>
 
     <!-- Lista de mensajes -->
@@ -111,10 +62,9 @@
         <div class="card-body">
             @if (Model == null || !Model.Any())
             {
-                <div class="text-center py-5">
-                    <i class="bi bi-inbox" style="font-size: 4rem; color: #ccc;"></i>
-                    <h4 class="text-muted mt-3">No hay mensajes</h4>
-                    <p class="text-muted">Tu bandeja de entrada está vacía</p>
+                <div class="ks-empty">
+                    <i class="bi bi-inbox"></i>
+                    @(unreadOnly ? "No hay mensajes no leídos." : "La bandeja está vacía.")
                 </div>
             }
             else

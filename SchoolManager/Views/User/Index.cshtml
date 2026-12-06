@@ -200,7 +200,7 @@
     </aside>
 
     <div class="table-container">
-            <div class="search-bar d-flex gap-3 align-items-center flex-wrap">
+            <div class="search-bar ks-toolbar d-flex gap-3 align-items-center flex-wrap">
                 <!-- Filtro de Roles -->
                 <div class="role-filter">
                     <select id="roleFilter" class="form-select" style="min-width: 180px;">
@@ -244,7 +244,7 @@
                 </div>
                 <button type="button" class="btn btn-primary" id="btnNewUser" aria-haspopup="dialog" aria-controls="ksUserDrawer"><i class="fas fa-plus me-1"></i> Nuevo usuario</button>
             </div>
-            <div class="table-responsive">
+            <div class="table-responsive ks-table-wide">
             <table class="table" id="users-table">
                     <thead>
                         <tr>
@@ -252,8 +252,8 @@
                             <th>Correo</th>
                             <th>Fecha de nacimiento</th>
                             <th>Documento</th>
-                            <th>Celular Principal</th>
-                            <th>Celular Secundario</th>
+                            <th>Celular principal</th>
+                            <th>Celular secundario</th>
                             <th>Rol</th>
                             <th>Grado</th>
                             <th>Grupo</th>
@@ -351,26 +351,30 @@
                                     <span class="badge bg-secondary">No</span>
                                 }
                             </td>
-                            <td>
+                            <td class="ks-col-actions">
                                 <div class="ks-row-actions action-buttons">
                                     @if (user.Role?.ToLower() != "admin")
                                     {
                                         <button type="button" class="btn btn-sm btn-outline-primary btn-edit-user" data-id="@user.Id" title="Editar" aria-label="Editar"><i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span></button>
-                                        <button type="button" class="btn btn-sm btn-outline-danger btn-delete-user" data-id="@user.Id" title="Eliminar" aria-label="Eliminar"><i class="bi bi-trash"></i><span class="ks-btn-label">Eliminar</span></button>
                                     }
                                     else
                                     {
                                         <button type="button" class="btn btn-sm btn-outline-primary" disabled title="No se puede editar usuarios administradores" aria-label="Editar no disponible"><i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span></button>
-                                        <button type="button" class="btn btn-sm btn-outline-danger" disabled title="No se puede eliminar usuarios administradores" aria-label="Eliminar no disponible"><i class="bi bi-trash"></i><span class="ks-btn-label">Eliminar</span></button>
                                     }
-                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-send-password"
-                                            data-id="@user.Id"
-                                            data-name="@user.Name"
-                                            data-email="@user.Email"
-                                            title="Enviar contraseña"
-                                            aria-label="Enviar contraseña">
-                                        <i class="bi bi-envelope"></i><span class="ks-btn-label">Enviar</span>
-                                    </button>
+                                    <div class="dropdown ks-row-menu">
+                                        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones">Más</button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            @if (user.Role?.ToLower() != "admin")
+                                            {
+                                                <li><button type="button" class="dropdown-item btn-delete-user" data-id="@user.Id">Eliminar</button></li>
+                                            }
+                                            else
+                                            {
+                                                <li><button type="button" class="dropdown-item" disabled>Eliminar (no disponible)</button></li>
+                                            }
+                                            <li><button type="button" class="dropdown-item btn-send-password" data-id="@user.Id" data-name="@user.Name" data-email="@user.Email">Enviar contraseña</button></li>
+                                        </ul>
+                                    </div>
                                 </div>
                                 </td>
                             </tr>
@@ -719,9 +723,9 @@
                         "order": [[0, 'asc']],
                         "columnDefs": [
                             { "orderable": false, "targets": -1 },
-                            { "visible": false, "targets": [2, 3, 4, 5, 10, 11, 12, 13] }
+                            { "visible": false, "targets": [10, 11, 12, 13] }
                         ],
-                        "scrollX": false,
+                        "scrollX": true,
                         "scrollCollapse": false,
                         "autoWidth": true,
                         "responsive": false,

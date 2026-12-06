@@ -50,7 +50,7 @@
         "User" => action == "Edit" ? "Editar usuario" : action == "Create" ? "Nuevo usuario" : "Usuarios",
         "AcademicCatalog" => "Catálogo académico",
         "AcademicYear" => "Año lectivo",
-        "Enrollment" => action == "Details" ? "Historial de matrícula" : "Matrícula",
+        "Enrollment" => action == "Bulk" ? "Renovación masiva" : action == "Details" ? "Historial de matrícula" : "Matrícula",
         "SubjectAssignment" => "Catálogo de asignaciones",
         "TeacherAssignment" => "Asignar docentes",
         "StudentAssignment" => action == "Upload" ? "Carga de estudiantes" : "Asignar estudiantes",
@@ -60,7 +60,7 @@
         "SuperAdmin" => pageTitle,
         _ => pageTitle
     };
-    var isCrud = controller is "User" or "AcademicCatalog" or "AcademicYear" or "Enrollment" or "Prematriculation" or "PrematriculationPeriod" or "GuardianLink" or "SubjectAssignment" or "TeacherAssignment" or "StudentAssignment" or "CounselorAssignment" or "EmailJobs" or "EmailConfiguration" or "AcademicAssignment" or "TimeSlot" or "ScheduleConfiguration" or "SuperAdmin" or "Messaging" or "ChangePassword" or "StudentProfile" or "StaffInstitutionalProfile" or "StudentIdCard" or "InstitutionalCredential" or "UserPasswordManagement" or "Payment" or "PaymentConcept" or "TeacherWorkPlan" or "DirectorWorkPlans" or "Attendance" or "TeacherGradebook" or "OrientationReport" or "IdCardSettings" or "School" or "AuditLog" or "Activity" or "DisciplineReport";
+    var isCrud = controller is "User" or "AcademicCatalog" or "AcademicYear" or "Enrollment" or "Prematriculation" or "PrematriculationPeriod" or "GuardianLink" or "SubjectAssignment" or "TeacherAssignment" or "StudentAssignment" or "CounselorAssignment" or "EmailJobs" or "EmailConfiguration" or "AcademicAssignment" or "TimeSlot" or "ScheduleConfiguration" or "Schedule" or "SuperAdmin" or "Messaging" or "ChangePassword" or "StudentProfile" or "StaffInstitutionalProfile" or "StudentIdCard" or "InstitutionalCredential" or "UserPasswordManagement" or "Payment" or "PaymentConcept" or "TeacherWorkPlan" or "DirectorWorkPlans" or "Attendance" or "TeacherGradebook" or "OrientationReport" or "IdCardSettings" or "School" or "AuditLog" or "Activity" or "DisciplineReport" or "Reportes" or "HabitosActitudesReport" or "AprobadosReprobados" or "FormatoCarpetasReport" or "CalificacionesInforme";
 }
 <!DOCTYPE html>
 <html lang="es">

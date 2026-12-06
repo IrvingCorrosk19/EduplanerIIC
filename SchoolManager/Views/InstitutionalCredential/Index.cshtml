@@ -1,6 +1,6 @@
 @{
     ViewData["Title"] = "Credencial institucional";
-    Layout = "_SuperAdminLayout";
+    Layout = "_AdminLayout";
 }
 
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css" />
@@ -42,7 +42,7 @@
     }
 </style>
 
-<div class="sm-staff-page">
+<div class="sm-staff-page ks-dir">
     @Html.AntiForgeryToken()
 
     <div class="sm-page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -60,7 +60,7 @@
     <div class="d-flex flex-wrap gap-2 mb-3">
         <span class="sm-stat-pill" id="recordCountPill">
             <i class="fas fa-list-ol"></i>
-            <span id="recordCountLabel">Cargando…</span>
+            <span id="recordCountLabel">—</span>
         </span>
     </div>
 
@@ -102,17 +102,19 @@
                 </div>
                 <div class="col-md-4">
                     <label for="filterSearch" class="form-label">Buscar</label>
-                    <input type="text" id="filterSearch" class="form-control"
-                           placeholder="Nombre, apellido o correo" autocomplete="off" />
+                    <input type="search" id="filterSearch" class="form-control"
+                           placeholder="Nombre, apellido, correo o texto de la tabla" autocomplete="off"
+                           aria-describedby="credSearchHelp" />
+                    <small id="credSearchHelp" class="ks-hint">Filtra el listado del servidor y, tras cargar, también las filas visibles.</small>
                 </div>
                 <div class="col-md-4">
                     <label for="filterDocumentId" class="form-label">Documento</label>
-                    <input type="text" id="filterDocumentId" class="form-control"
+                    <input type="search" id="filterDocumentId" class="form-control"
                            placeholder="Cédula (contiene)" autocomplete="off" />
                 </div>
                 <div class="col-md-4 d-flex align-items-end gap-2">
-                    <button type="button" id="btnApplyFilters" class="btn btn-primary">
-                        <i class="fas fa-search me-1"></i> Aplicar filtros
+                    <button type="button" id="btnApplyFilters" class="btn btn-outline-primary">
+                        <i class="fas fa-search me-1"></i> Filtrar
                     </button>
                     <button type="button" id="btnClearFilters" class="btn btn-outline-secondary">
                         <i class="fas fa-undo me-1"></i> Limpiar
@@ -122,12 +124,7 @@
         </div>
     </div>
 
-    <div class="sm-toolbar d-flex flex-wrap justify-content-end align-items-center gap-2 mb-3">
-        <div class="input-group input-group-sm" style="max-width: 280px;">
-            <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
-            <input type="text" class="form-control" id="tableQuickFilter" placeholder="Buscar en la tabla…" autocomplete="off" />
-        </div>
-    </div>
+    <input type="hidden" id="tableQuickFilter" value="" />
 
     <div class="card sm-table-card">
         <div class="card-header">
@@ -135,12 +132,12 @@
                 <i class="fas fa-table me-1"></i> Personal con credencial
             </span>
         </div>
-        <div class="sm-instcred-panel p-0 border-0">
-            <table id="staffCredTable" class="table table-hover mb-0 w-100">
+        <div class="sm-instcred-panel p-0 border-0 table-responsive ks-table-wide">
+            <table id="staffCredTable" class="table table-hover mb-0 w-100 ks-table-wide">
                 <thead>
                     <tr>
                         <th class="text-center">Foto</th>
-                        <th>Nombre completo</th>
+                        <th class="ks-col-ident">Nombre completo</th>
                         <th>Documento</th>
                         <th>Correo</th>
                         <th>Rol</th>
@@ -151,7 +148,7 @@
                         <th>Emisión</th>
                         <th>Vencimiento</th>
                         <th>Estado</th>
-                        <th>Acciones</th>
+                        <th class="ks-col-actions">Acciones</th>
                     </tr>
                 </thead>
                 <tbody></tbody>
@@ -387,28 +384,30 @@ $(function () {
                     const genIcon = isRegen ? 'fa-sync-alt' : 'fa-plus-circle';
                     const qrDisabled = !(hasCard && row.credentialStatus === 'active');
                     return `
-                        <div class="btn-group btn-group-sm sm-action-group" role="group">
-                            <a href="/InstitutionalCredential/ui/generate/${data}" class="btn btn-primary" title="Ver credencial">
-                                <i class="fas fa-eye"></i>
-                            </a>
-                            <button type="button" class="btn btn-outline-primary btn-generate" data-user-id="${data}" data-regenerate="${isRegen}" title="${genTitle}">
-                                <i class="fas ${genIcon}"></i>
-                            </button>
-                            <button type="button" class="btn btn-outline-dark btn-print" data-user-id="${data}" ${hasCard ? '' : 'disabled'} title="Imprimir PDF">
-                                <i class="fas fa-print"></i>
-                            </button>
-                            <button type="button" class="btn btn-outline-info btn-qr" data-user-id="${data}" ${qrDisabled ? 'disabled' : ''} title="Ver QR">
-                                <i class="fas fa-qrcode"></i>
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary btn-status" data-user-id="${data}" title="Detalle de estado">
-                                <i class="fas fa-info-circle"></i>
-                            </button>
+                        <div class="ks-row-actions">
+                            <a href="/InstitutionalCredential/ui/generate/${data}" class="btn btn-sm btn-primary" title="Ver credencial">Ver</a>
+                            <div class="dropdown ks-row-menu">
+                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones">Más</button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><button type="button" class="dropdown-item btn-generate" data-user-id="${data}" data-regenerate="${isRegen}"><i class="fas ${genIcon} me-1"></i> ${genTitle}</button></li>
+                                    <li><button type="button" class="dropdown-item btn-print" data-user-id="${data}" ${hasCard ? '' : 'disabled'}><i class="fas fa-print me-1"></i> Imprimir PDF</button></li>
+                                    <li><button type="button" class="dropdown-item btn-qr" data-user-id="${data}" ${qrDisabled ? 'disabled' : ''}><i class="fas fa-qrcode me-1"></i> Ver QR</button></li>
+                                    <li><button type="button" class="dropdown-item btn-status" data-user-id="${data}"><i class="fas fa-info-circle me-1"></i> Detalle de estado</button></li>
+                                </ul>
+                            </div>
                         </div>`;
                 }
             }
         ],
-        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json' },
-        responsive: true,
+        language: {
+            url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json',
+            processing: 'Cargando…',
+            emptyTable: 'No hay personal con los filtros actuales.',
+            zeroRecords: 'No hay personal con los filtros actuales.'
+        },
+        processing: true,
+        responsive: false,
+        scrollX: true,
         pageLength: 25,
         order: [[1, 'asc']],
         dom: '<"row align-items-center mb-2 px-2"<"col-sm-6"l><"col-sm-6 text-sm-end"i>>rtip'
@@ -416,6 +415,7 @@ $(function () {
 
     let searchTimer = null;
     function reloadTable() {
+        table.search('');
         table.ajax.reload();
     }
 
@@ -434,10 +434,10 @@ $(function () {
     });
 
     let quickTimer = null;
-    $('#tableQuickFilter').on('input', function () {
+    $('#filterSearch').on('input', function () {
         clearTimeout(quickTimer);
         quickTimer = setTimeout(function () {
-            table.search($('#tableQuickFilter').val() || '').draw();
+            table.search($('#filterSearch').val() || '').draw();
         }, 200);
     });
 

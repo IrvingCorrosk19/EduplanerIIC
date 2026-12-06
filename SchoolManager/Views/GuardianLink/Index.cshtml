@@ -51,7 +51,8 @@
         <form method="get" class="search-bar ks-toolbar">
             <input type="search" name="q" class="form-control" placeholder="Buscar acudiente o estudiante" value="@ViewBag.Search">
             <button class="btn btn-outline-primary" type="submit">Filtrar</button>
-            <button type="button" class="btn btn-primary" id="btnNewLink">+ Registrar vínculo</button>
+            <a class="btn btn-outline-secondary" href="@Url.Action("Index")">Limpiar</a>
+            <button type="button" class="btn btn-primary" id="btnNewLink">Registrar vínculo</button>
         </form>
         <div class="table-responsive">
             <table class="table align-middle">

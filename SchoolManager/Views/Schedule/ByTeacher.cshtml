@@ -28,26 +28,16 @@
 <style>
     .schedule-cell-saving { opacity: 0.85; background-color: #f8f9fa !important; }
 </style>
-<div class="content-wrapper">
-    <section class="content-header">
-        <div class="container-fluid">
-            <h1>Horario por Docente</h1>
+<div class="ks-dir ks-crud">
             @if (isTeacher && teacherShiftNames.Any())
             {
-                <p class="text-muted small mb-0">Usted imparte en jornada(s): <strong>@string.Join(", ", teacherShiftNames)</strong></p>
+                <p class="ks-hint mb-2">Usted imparte en jornada(s): <strong>@string.Join(", ", teacherShiftNames)</strong></p>
             }
             @if (isTeacher && !teacherShiftNames.Any())
             {
-                <p class="text-muted small mb-0">Sus grupos aún no tienen jornada asignada. El administrador puede asignar Mañana/Tarde a cada grupo.</p>
+                <p class="ks-hint mb-2">Sus grupos aún no tienen jornada asignada. El administrador puede asignar Mañana/Tarde a cada grupo.</p>
             }
-        </div>
-    </section>
-    <section class="content">
-        <div class="container-fluid">
-            <div class="card card-outline card-primary">
-                <div class="card-header">
-                    <h3 class="card-title">Tabla semanal</h3>
-                </div>
+            <div class="card">
                 <div class="card-body">
                     @Html.AntiForgeryToken()
                     @if (hasNoAcademicYears)
@@ -59,33 +49,32 @@
                     }
                     else
                     {
-                        <div class="row mb-3">
+                        <div class="search-bar ks-toolbar align-items-end">
                             @if (!isTeacher)
                             {
-                                <div class="col-md-4">
-                                    <label class="form-label">Docente</label>
-                                    <select id="teacherSelect" class="form-control">
-                                        <option value="">-- Seleccione docente --</option>
+                                <div>
+                                    <label class="form-label mb-1" for="teacherSelect">Docente</label>
+                                    <select id="teacherSelect" class="form-select" aria-label="Docente">
+                                        <option value="">Seleccione docente</option>
                                     </select>
                                 </div>
                             }
-                            <div class="col-md-4">
-                                <label class="form-label">Año académico</label>
-                                <select id="academicYearSelect" class="form-control">
-                                    <option value="">-- Seleccione año --</option>
+                            <div>
+                                <label class="form-label mb-1" for="academicYearSelect">Año académico</label>
+                                <select id="academicYearSelect" class="form-select" aria-label="Año académico">
+                                    <option value="">Seleccione año</option>
                                 </select>
-                                <small id="academicYearHelp" class="form-text text-muted" style="display: none;">No hay años académicos. Cree uno en Prematrícula o Administración.</small>
+                                <small id="academicYearHelp" class="ks-hint d-none">No hay años académicos. Cree uno en Prematrícula o Administración.</small>
                             </div>
-                            <div class="col-md-4 d-flex align-items-end">
-                                <button type="button" id="btnLoad" class="btn btn-primary">Cargar horario</button>
-                            </div>
+                            <button type="button" id="btnLoad" class="btn btn-primary" disabled>Cargar horario</button>
+                            <span id="scheduleFilterHint" class="ks-hint">Complete los filtros para habilitar la carga.</span>
                         </div>
 
                         @if (isEditable)
                         {
                             <p class="text-muted small mb-2"><i class="fas fa-edit"></i> Puede modificar la asignación (materia/grupo) en cada celda usando el desplegable.</p>
                         }
-                        <div id="tableContainer" class="table-responsive" style="display: none;">
+                        <div id="tableContainer" class="table-responsive ks-schedule-grid ks-table-wide" style="display: none;">
                             <table class="table table-bordered table-sm" id="scheduleTable">
                                 <thead class="table-light">
                                     <tr>
@@ -101,8 +90,6 @@
                     }
                 </div>
             </div>
-        </div>
-    </section>
 </div>
 
 @section Scripts {
@@ -144,7 +131,7 @@
                     });
                 } else {
                     var help = document.getElementById('academicYearHelp');
-                    if (help) help.style.display = 'inline';
+                    if (help) help.classList.remove('d-none');
                 }
 
                 if (!isTeacher) {
@@ -417,6 +404,21 @@
                 });
             }
 
+            function hasGuid(v) {
+                return !!v && v !== '00000000-0000-0000-0000-000000000000';
+            }
+            function syncLoadButton() {
+                const ay = document.getElementById('academicYearSelect')?.value || '';
+                const teacherOk = isTeacher || hasGuid(document.getElementById('teacherSelect')?.value || '');
+                const ok = hasGuid(ay) && teacherOk;
+                const btn = document.getElementById('btnLoad');
+                if (btn) btn.disabled = !ok;
+                const hint = document.getElementById('scheduleFilterHint');
+                if (hint) hint.textContent = ok
+                    ? 'Pulse «Cargar horario» para ver la cuadrícula.'
+                    : (isTeacher ? 'Seleccione el año académico para habilitar la carga.' : 'Seleccione docente y año académico para habilitar la carga.');
+                return ok;
+            }
             function loadSchedule() {
                 const aySelect = document.getElementById('academicYearSelect');
                 currentAcademicYearId = aySelect.value;
@@ -424,14 +426,7 @@
                     const tSelect = document.getElementById('teacherSelect');
                     currentTeacherId = tSelect.value;
                 }
-                if (!currentAcademicYearId || currentAcademicYearId === '') {
-                    Swal.fire({ title: 'Aviso', text: 'Seleccione el año académico.', icon: 'warning' });
-                    return;
-                }
-                if (!isTeacher && (!currentTeacherId || currentTeacherId === '')) {
-                    Swal.fire({ title: 'Aviso', text: 'Seleccione el docente.', icon: 'warning' });
-                    return;
-                }
+                if (!syncLoadButton()) return;
 
                 const baseUrl = '@Url.Content("~/")';
                 const teacherAssignmentsUrl = baseUrl + 'TeacherAssignment/GetAssignmentsByTeacher?id=' + encodeURIComponent(currentTeacherId);
@@ -470,8 +465,11 @@
 
             document.getElementById('btnLoad').addEventListener('click', loadSchedule);
             initDropdowns();
-            if (currentAcademicYearId && currentTeacherId && timeSlots.length > 0) {
-                document.getElementById('btnLoad').click();
+            document.getElementById('academicYearSelect')?.addEventListener('change', syncLoadButton);
+            document.getElementById('teacherSelect')?.addEventListener('change', syncLoadButton);
+            syncLoadButton();
+            if (hasGuid(currentAcademicYearId) && hasGuid(currentTeacherId) && timeSlots.length > 0 && syncLoadButton()) {
+                loadSchedule();
             }
         })();
     </script>

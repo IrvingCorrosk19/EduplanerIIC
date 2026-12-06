@@ -6,36 +6,16 @@
 }
 
 <div class="container-fluid py-2">
-    <div class="ep-page-hero mb-4">
-        <p class="text-uppercase mb-1" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ep-muted);font-weight:600;">Comunicación</p>
-        <h2 class="mb-0">
-            <i class="bi bi-send-fill me-1"></i> Mensajes enviados
-        </h2>
-    </div>
-
-    <!-- Barra de acciones -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <div class="row align-items-center">
-                <div class="col-md-6">
-                    <a href="@Url.Action("Compose", "Messaging")" class="btn btn-primary">
-                        <i class="bi bi-pencil-square"></i> Nuevo Mensaje
-                    </a>
-                    <a href="@Url.Action("Inbox", "Messaging")" class="btn btn-outline-secondary">
-                        <i class="bi bi-inbox"></i> Bandeja de Entrada
-                    </a>
-                </div>
-                <div class="col-md-6">
-                    <form asp-action="Search" method="get" class="d-flex">
-                        <input type="text" name="q" class="form-control form-control-sm me-2" 
-                               placeholder="Buscar mensajes..." />
-                        <button type="submit" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-search"></i>
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
+    <div class="search-bar ks-toolbar">
+        <a href="@Url.Action("Compose", "Messaging")" class="btn btn-primary">
+            <i class="bi bi-pencil-square me-1"></i> Nuevo mensaje
+        </a>
+        <a href="@Url.Action("Inbox", "Messaging")" class="btn btn-outline-secondary">Bandeja</a>
+        <a href="@Url.Action("Sent", "Messaging")" class="btn btn-outline-primary">Enviados</a>
+        <form asp-action="Search" method="get" class="d-flex flex-grow-1 gap-2">
+            <input type="search" name="q" class="form-control" placeholder="Buscar mensajes..." aria-label="Buscar mensajes" />
+            <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+        </form>
     </div>
 
     <!-- Lista de mensajes enviados -->

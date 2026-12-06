@@ -4,7 +4,7 @@
     ViewData["Title"] = "Bloques horarios";
 }
 
-<div class="ks-dir">
+<div class="ks-dir ks-crud">
         <p class="text-muted small mb-3">Ajuste las horas de cada bloque. El orden y las horas se usan en la tabla de horarios por docente.</p>
             @if (TempData["Success"] != null)
             {
@@ -52,14 +52,10 @@
                                                 { <span class="badge badge-secondary">Inactivo</span> }
                                             </td>
                                             <td>
-                                                <a href="@Url.Action("Edit", new { id = slot.Id })" class="btn btn-sm btn-outline-primary" title="Editar">
-                                                    <i class="fas fa-edit"></i>
-                                                </a>
+                                                <a href="@Url.Action("Edit", new { id = slot.Id })" class="btn btn-sm btn-outline-primary">Editar</a>
                                                 <form asp-action="Delete" asp-route-id="@slot.Id" method="post" class="d-inline" onsubmit="return confirm('¿Desactivar o eliminar este bloque?');">
                                                     @Html.AntiForgeryToken()
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar/Desactivar">
-                                                        <i class="fas fa-trash"></i>
-                                                    </button>
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
                                                 </form>
                                             </td>
                                         </tr>

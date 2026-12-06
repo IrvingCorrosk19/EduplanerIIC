@@ -293,6 +293,7 @@
                         tbody.innerHTML = '';
                         (data.items || []).forEach(function(p) {
                             var tr = document.createElement('tr');
+                            var statusEs = { Draft: 'Borrador', Submitted: 'Enviado', Approved: 'Aprobado', Rejected: 'Rechazado' }[p.status] || p.status || '';
                             var statusBadge = p.status === 'Approved' ? 'bg-success' : p.status === 'Submitted' ? 'bg-info' : p.status === 'Rejected' ? 'bg-danger' : 'bg-secondary';
                             var updated = p.updatedAt ? new Date(p.updatedAt).toLocaleDateString('es') : (p.createdAt ? new Date(p.createdAt).toLocaleDateString('es') : '-');
                             var triLabel = p.trimester === 1 ? 'I' : p.trimester === 2 ? 'II' : 'III';
@@ -301,10 +302,10 @@
                                 '<td>' + (p.subjectName || '') + '</td>' +
                                 '<td>' + (p.gradeLevelName || '') + ' / ' + (p.groupName || '') + '</td>' +
                                 '<td>' + triLabel + ' / ' + (p.academicYearName || '') + '</td>' +
-                                '<td><span class="badge ' + statusBadge + '">' + (p.status || '') + '</span></td>' +
+                                '<td><span class="badge ' + statusBadge + '">' + statusEs + '</span></td>' +
                                 '<td>' + updated + '</td>' +
                                 '<td>' +
-                                '<a href="@Url.Action("ExportPdf")?id=' + p.id + '" class="btn btn-sm btn-outline-primary me-1" title="PDF"><i class="fas fa-file-pdf"></i></a>' +
+                                '<a href="@Url.Action("ExportPdf")?id=' + p.id + '" class="btn btn-sm btn-outline-primary me-1">Descargar PDF</a>' +
                                 '<button type="button" class="btn btn-sm btn-outline-secondary btn-view" data-id="' + p.id + '" title="Ver">Ver</button> ';
                             if (p.status === 'Submitted') {
                                 tr.innerHTML += '<button type="button" class="btn btn-sm btn-success ms-1 btn-approve" data-id="' + p.id + '" title="Aprobar">Aprobar</button> ';
