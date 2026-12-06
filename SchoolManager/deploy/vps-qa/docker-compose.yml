@@ -1,0 +1,80 @@
+name: kronoschool_qa
+
+services:
+  kronoschool-qa-db:
+    image: postgres:18
+    container_name: kronoschool-qa-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kronoschool_qa
+      POSTGRES_USER: kronoschool_qa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - kronoschool_qa_pgdata:/var/lib/postgresql
+      - ./init:/docker-entrypoint-initdb.d:ro
+      - kronoschool_qa_backups:/backups
+    networks:
+      - kronoschool-qa-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kronoschool_qa -d kronoschool_qa"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 384m
+    cpus: "0.40"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  kronoschool-qa-app:
+    build:
+      context: .
+      dockerfile: Dockerfile.runtime
+    image: kronoschool-qa-app:local
+    container_name: kronoschool-qa-app
+    restart: unless-stopped
+    depends_on:
+      kronoschool-qa-db:
+        condition: service_healthy
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:5180:8080"
+    volumes:
+      - kronoschool_qa_files:/app/App_Data
+      - kronoschool_qa_logs:/app/logs
+      - kronoschool_qa_dpkeys:/app/dpkeys
+    networks:
+      - kronoschool-qa-network
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 8s
+      retries: 12
+      start_period: 60s
+    mem_limit: 1024m
+    cpus: "1.00"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  kronoschool-qa-network:
+    name: kronoschool-qa-network
+    driver: bridge
+
+volumes:
+  kronoschool_qa_pgdata:
+    name: kronoschool_qa_pgdata
+  kronoschool_qa_files:
+    name: kronoschool_qa_files
+  kronoschool_qa_logs:
+    name: kronoschool_qa_logs
+  kronoschool_qa_dpkeys:
+    name: kronoschool_qa_dpkeys
+  kronoschool_qa_backups:
+    name: kronoschool_qa_backups

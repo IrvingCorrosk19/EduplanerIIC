@@ -102,6 +102,49 @@ public class EnrollmentPlacementRulesTests
     }
 }
 
+public class EnrollmentAcademicRulesTests
+{
+    [Fact]
+    public void Promotes_WhenFailedSubjectsAtMostThree()
+    {
+        Assert.True(EnrollmentAcademicRules.Promotes(0));
+        Assert.True(EnrollmentAcademicRules.Promotes(3));
+        Assert.False(EnrollmentAcademicRules.Promotes(4));
+        Assert.Equal("Promoción", EnrollmentAcademicRules.OutcomeLabel(2));
+        Assert.Equal("Repitencia", EnrollmentAcademicRules.OutcomeLabel(5));
+    }
+
+    [Fact]
+    public void NextGrade_FollowsCatalogOrder()
+    {
+        Assert.Equal("8°", EnrollmentAcademicRules.NextGradeName("7°"));
+        Assert.Equal("12°", EnrollmentAcademicRules.NextGradeName("11°"));
+        Assert.Null(EnrollmentAcademicRules.NextGradeName("12°"));
+        Assert.True(EnrollmentAcademicRules.IsLastGrade("12°"));
+    }
+
+    [Fact]
+    public void PreviewToken_ChangesWhenDestinationChanges()
+    {
+        var origin = Guid.NewGuid();
+        var dest = Guid.NewGuid();
+        var promote = Guid.NewGuid();
+        var repeat = Guid.NewGuid();
+        var students = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var a = EnrollmentAcademicRules.PreviewToken(origin, dest, promote, repeat, students);
+        var b = EnrollmentAcademicRules.PreviewToken(origin, dest, Guid.NewGuid(), repeat, students);
+        Assert.NotEqual(a, b);
+        Assert.Equal(a, EnrollmentAcademicRules.PreviewToken(origin, dest, promote, repeat, students.Reverse()));
+    }
+
+    [Fact]
+    public void GroupMustMatchDestinationGrade()
+    {
+        Assert.True(EnrollmentAcademicRules.GroupMatchesGrade("8°", "8°"));
+        Assert.False(EnrollmentAcademicRules.GroupMatchesGrade("7°", "8°"));
+    }
+}
+
 public class AcademicYearRulesTests
 {
     [Fact]

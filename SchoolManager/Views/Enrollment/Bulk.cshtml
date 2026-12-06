@@ -1,0 +1,229 @@
+@using SchoolManager.Models
+@{
+    ViewData["Title"] = "Renovación masiva";
+    Layout = "_AdminLayout";
+    var years = ViewBag.Years as List<AcademicYear> ?? new List<AcademicYear>();
+    var groups = ViewBag.Groups as List<Group> ?? new List<Group>();
+    var active = years.FirstOrDefault(y => y.IsActive && y.ClosedAt == null);
+}
+
+<div class="ks-dir ks-crud">
+    <div class="ks-info-banner mb-3">
+        La renovación reutiliza la matrícula existente. Promoción: hasta 3 materias reprobadas (nota mínima 3.0). Quienes superan ese límite repiten el grado. Confirme la vista previa antes de aplicar.
+    </div>
+    <div class="table-container">
+        <form id="bulkForm" class="search-bar ks-toolbar align-items-end" novalidate>
+            @Html.AntiForgeryToken()
+            <div>
+                <label class="form-label mb-1" for="originYearId">Año de origen</label>
+                <select class="form-select" id="originYearId" name="originYearId" required>
+                    @foreach (var y in years)
+                    {
+                        <option value="@y.Id" selected="@(active?.Id == y.Id ? "selected" : null)">@y.Name</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label mb-1" for="destYearId">Año de destino</label>
+                <select class="form-select" id="destYearId" name="destYearId" required>
+                    @foreach (var y in years)
+                    {
+                        var closed = y.ClosedAt.HasValue;
+                        if (closed)
+                        {
+                            <option value="@y.Id" disabled="disabled">@y.Name (cerrado)</option>
+                        }
+                        else
+                        {
+                            <option value="@y.Id">@y.Name @(y.IsActive ? "(activo)" : "(planificado)")</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label mb-1" for="promoteGroupId">Grupo para promoción</label>
+                <select class="form-select" id="promoteGroupId" name="promoteGroupId" required>
+                    <option value="">Seleccione</option>
+                    @foreach (var g in groups)
+                    {
+                        <option value="@g.Id">@(g.Grade) @g.Name · @(g.ShiftNavigation?.Name ?? g.Shift)</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label mb-1" for="repeatGroupId">Grupo para repitencia</label>
+                <select class="form-select" id="repeatGroupId" name="repeatGroupId" required>
+                    <option value="">Seleccione</option>
+                    @foreach (var g in groups)
+                    {
+                        <option value="@g.Id">@(g.Grade) @g.Name · @(g.ShiftNavigation?.Name ?? g.Shift)</option>
+                    }
+                </select>
+            </div>
+            <button type="button" class="btn btn-outline-secondary" id="btnLoadStudents">Cargar estudiantes</button>
+            <button type="button" class="btn btn-outline-primary" id="btnPreview">Vista previa</button>
+            <button type="button" class="btn btn-primary" id="btnConfirm" disabled>Confirmar lote</button>
+            <a class="btn btn-outline-secondary" href="@Url.Action("Index", "Enrollment")">Volver</a>
+        </form>
+
+        <div class="d-flex flex-wrap gap-3 mb-3" id="bulkTotals" hidden>
+            <span>Seleccionados: <strong id="totSelected">0</strong></span>
+            <span>Elegibles: <strong id="totEligible">0</strong></span>
+            <span>Excluidos: <strong id="totExcluded">0</strong></span>
+        </div>
+
+        <div class="table-responsive mb-3">
+            <table class="table align-middle" id="originTable">
+                <thead>
+                    <tr>
+                        <th><input type="checkbox" id="chkAll" aria-label="Seleccionar todos" /></th>
+                        <th>Estudiante</th>
+                        <th>Documento</th>
+                        <th>Grado</th>
+                        <th>Grupo</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <h2 class="h6">Resultado por estudiante</h2>
+        <div class="table-responsive">
+            <table class="table align-middle" id="previewTable">
+                <thead>
+                    <tr>
+                        <th>Estudiante</th>
+                        <th>Origen</th>
+                        <th>Resultado académico</th>
+                        <th>Destino</th>
+                        <th>Estado</th>
+                        <th>Motivo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td colspan="6" class="text-muted">Genere la vista previa para ver elegibles y excluidos.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const token = document.querySelector('#bulkForm input[name="__RequestVerificationToken"]')?.value;
+    let previewToken = '';
+    let submitting = false;
+
+    function invalidatePreview() {
+        previewToken = '';
+        document.getElementById('btnConfirm').disabled = true;
+    }
+    ['originYearId','destYearId','promoteGroupId','repeatGroupId'].forEach(function (id) {
+        document.getElementById(id).addEventListener('change', invalidatePreview);
+    });
+
+    async function loadStudents() {
+        const yearId = document.getElementById('originYearId').value;
+        const res = await fetch('@Url.Action("OriginStudents", "Enrollment")' + '?yearId=' + yearId);
+        const data = await res.json();
+        const tb = document.querySelector('#originTable tbody');
+        tb.innerHTML = data.map(s => `<tr>
+            <td><input type="checkbox" class="chk-st" value="${s.id}" /></td>
+            <td>${s.name}</td><td>${s.document || ''}</td><td>${s.grade || ''}</td><td>${s.group || ''}</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="text-muted">Sin estudiantes matriculados en el origen.</td></tr>';
+        invalidatePreview();
+    }
+    document.getElementById('btnLoadStudents').addEventListener('click', loadStudents);
+    document.getElementById('chkAll').addEventListener('change', function () {
+        document.querySelectorAll('.chk-st').forEach(c => c.checked = this.checked);
+        invalidatePreview();
+    });
+    document.querySelector('#originTable').addEventListener('change', function (e) {
+        if (e.target.classList.contains('chk-st')) invalidatePreview();
+    });
+
+    function selectedIds() {
+        return Array.from(document.querySelectorAll('.chk-st:checked')).map(c => c.value);
+    }
+    function formBody(extra) {
+        const body = new URLSearchParams();
+        body.set('originYearId', document.getElementById('originYearId').value);
+        body.set('destYearId', document.getElementById('destYearId').value);
+        body.set('promoteGroupId', document.getElementById('promoteGroupId').value);
+        body.set('repeatGroupId', document.getElementById('repeatGroupId').value);
+        selectedIds().forEach(id => body.append('studentIds', id));
+        Object.keys(extra || {}).forEach(k => body.set(k, extra[k]));
+        return body;
+    }
+    function renderRows(rows) {
+        const tb = document.querySelector('#previewTable tbody');
+        if (!rows || !rows.length) {
+            tb.innerHTML = '<tr><td colspan="6" class="text-muted">Sin filas.</td></tr>';
+            return;
+        }
+        tb.innerHTML = rows.map(r => {
+            const state = r.success ? (r.skippedDuplicate ? 'Omitido' : 'Aplicado') : (r.eligible ? 'Elegible' : 'Excluido');
+            const dest = [r.destGradeName, r.destGroupName, r.destShiftName].filter(Boolean).join(' / ') || '—';
+            return `<tr>
+                <td>${r.fullName}<div class="small text-muted">${r.documentId || ''}</div></td>
+                <td>${r.originGradeName || ''} ${r.originGroupName || ''}</td>
+                <td>${r.outcome || ''} (${r.failedSubjects ?? 0} reprobadas)</td>
+                <td>${dest}</td>
+                <td>${state}</td>
+                <td>${r.reason || ''}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    document.getElementById('btnPreview').addEventListener('click', async function () {
+        if (!selectedIds().length) {
+            Swal.fire('Seleccione estudiantes', 'Marque al menos un estudiante del año de origen.', 'info');
+            return;
+        }
+        const res = await fetch('@Url.Action("BulkPreview", "Enrollment")', {
+            method: 'POST',
+            headers: { 'RequestVerificationToken': token },
+            body: formBody()
+        });
+        const data = await res.json();
+        if (!data.success) {
+            Swal.fire('No se pudo previsualizar', data.message || 'Error', 'warning');
+            return;
+        }
+        previewToken = data.previewToken;
+        document.getElementById('bulkTotals').hidden = false;
+        document.getElementById('totSelected').textContent = data.selected;
+        document.getElementById('totEligible').textContent = data.eligible;
+        document.getElementById('totExcluded').textContent = data.excluded;
+        renderRows(data.rows);
+        document.getElementById('btnConfirm').disabled = false;
+    });
+
+    document.getElementById('btnConfirm').addEventListener('click', async function () {
+        if (submitting || !previewToken) return;
+        submitting = true;
+        this.disabled = true;
+        try {
+            const res = await fetch('@Url.Action("BulkConfirm", "Enrollment")', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body: formBody({ previewToken })
+            });
+            const data = await res.json();
+            renderRows(data.rows);
+            if (data.stale) {
+                previewToken = '';
+                Swal.fire('Vista previa obsoleta', data.message, 'warning');
+            } else {
+                Swal.fire(data.success ? 'Lote aplicado' : 'Resultado parcial', data.message, data.success ? 'success' : 'warning');
+            }
+        } finally {
+            submitting = false;
+        }
+    });
+
+    loadStudents();
+})();
+</script>
+}

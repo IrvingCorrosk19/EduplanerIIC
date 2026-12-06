@@ -38,6 +38,10 @@
     <!-- Herramientas y copias locales: no compilar (evita CS0579 por *.cs en obj/ dentro del árbol del proyecto). -->
     <Compile Remove="Scripts\postgres\**\*.cs" />
     <Compile Remove="Backups\**\*.cs" />
+    <Compile Remove="EVIDENCIAS_KRONOSCHOOL_OPERACION_DISENO\**" />
+    <Compile Remove="EVIDENCIAS_KRONOSCHOOL_REPRUEBA_FINAL_OPERACION_DISENO\**" />
+    <Compile Remove="EVIDENCIAS*\**\*.cs" />
+    <Compile Remove="Evidencias*\**\*.cs" />
     <Content Remove="VisualBackup\**" />
     <None Include="VisualBackup\**" />
     <Content Remove="prototypes\**" />
@@ -62,6 +66,8 @@
     <Content Remove="EVIDENCIAS_KRONOSCHOOL_AUDITORIA_MATRICULA\**" />
     <Content Remove="EVIDENCIAS_KRONOSCHOOL_FASE1_MATRICULA\**" />
     <Content Remove="EVIDENCIAS_KRONOSCHOOL_CIERRE_FASE1_PREMATRICULA\**" />
+    <Content Remove="EVIDENCIAS_KRONOSCHOOL_OPERACION_DISENO\**" />
+    <Content Remove="EVIDENCIAS_KRONOSCHOOL_REPRUEBA_FINAL_OPERACION_DISENO\**" />
     <Content Remove="KRONOSCHOOL_UNIFICACION_CRUD_QA\**" />
     <Content Remove="KRONOSCHOOL_REDISENO_GENERAL_UI_UX_QA\**" />
     <Content Remove="LatoFont\**" />

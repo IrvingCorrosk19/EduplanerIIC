@@ -12,7 +12,7 @@ using BCrypt.Net;
 
 namespace SchoolManager.Controllers
 {
-    [Authorize(Roles = "admin,secretaria")]
+    [Authorize(Roles = "admin,secretaria,director")]
     public class StudentAssignmentController : Controller
     {
         private readonly IUserService _userService;
@@ -54,6 +54,7 @@ namespace SchoolManager.Controllers
         }
 
         [HttpPost("/StudentAssignment/UpdateGroupAndGrade")]
+        [Authorize(Roles = "admin,secretaria")]
         public async Task<IActionResult> UpdateGroupAndGrade(Guid studentId, Guid gradeId, Guid groupId)
         {
             if (studentId == Guid.Empty || gradeId == Guid.Empty || groupId == Guid.Empty)
@@ -256,6 +257,12 @@ namespace SchoolManager.Controllers
             ViewBag.FilterGradeId = gradeId;
             ViewBag.FilterGroupId = groupId;
             ViewBag.FilterShiftId = shiftId;
+            var role = (await _currentUserService.GetCurrentUserRoleAsync())?.ToLowerInvariant() ?? "";
+            var canEdit = role is "admin" or "secretaria";
+            ViewBag.CanEdit = canEdit;
+            ViewBag.ReadOnlyMessage = role == "director"
+                ? "Consulta de asignaciones. Los cambios de grupo o jornada los ejecutan administración y secretaría."
+                : null;
 
             return View(viewModelList);
         }
@@ -318,12 +325,14 @@ namespace SchoolManager.Controllers
             return false;
         }
 
+        [Authorize(Roles = "admin,secretaria")]
         public IActionResult Upload()
         {
             return View();
         }
 
         [HttpGet]
+        [Authorize(Roles = "admin,secretaria")]
         public async Task<IActionResult> Assign(Guid id)
         {
             var student = await _userService.GetByIdAsync(id);
@@ -346,6 +355,7 @@ namespace SchoolManager.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "admin,secretaria")]
         public async Task<IActionResult> GuardarAsignacion([FromBody] StudentAssignmentRequest request)
         {
             if (request.GroupIds == null || !request.GroupIds.Any())
@@ -403,6 +413,7 @@ namespace SchoolManager.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "admin,secretaria")]
         public async Task<IActionResult> UpdateAssignments(Guid userId, List<Guid> subjectIds, List<Guid> groupIds, List<Guid> gradeLevelIds)
         {
             var user = await _userService.GetByIdWithRelationsAsync(userId);
@@ -436,6 +447,7 @@ namespace SchoolManager.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "admin,secretaria")]
         public async Task<IActionResult> SaveAssignments([FromBody] List<StudentAssignmentInputModel> asignaciones)
         {
             if (asignaciones == null || asignaciones.Count == 0)

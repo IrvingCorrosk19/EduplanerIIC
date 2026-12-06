@@ -154,4 +154,138 @@ public class EnrollmentController : Controller
             .ToListAsync();
         return Json(list);
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Withdraw(Guid studentId, Guid academicYearId, string reason, DateTime effectiveOn)
+    {
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        var user = await _currentUserService.GetCurrentUserAsync();
+        if (school == null || user == null)
+            return Json(new { success = false, message = "Sesión no válida." });
+
+        var result = await _enrollment.WithdrawAsync(new EnrollmentWithdrawRequest
+        {
+            SchoolId = school.Id,
+            StudentId = studentId,
+            AcademicYearId = academicYearId,
+            Reason = reason ?? "",
+            EffectiveOn = effectiveOn,
+            OperatorUserId = user.Id
+        });
+
+        return Json(new { success = result.Success, message = result.Message, duplicate = result.DuplicateRejected });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Bulk()
+    {
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        if (school == null)
+            return View();
+
+        var years = await _academicYearService.GetAllBySchoolAsync(school.Id);
+        ViewData["Title"] = "Renovación masiva";
+        ViewBag.Years = years;
+        ViewBag.Groups = await _context.Groups.AsNoTracking()
+            .Include(g => g.ShiftNavigation)
+            .Where(g => g.SchoolId == school.Id)
+            .OrderBy(g => g.Grade).ThenBy(g => g.Name)
+            .ToListAsync();
+        return View();
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> OriginStudents(Guid yearId)
+    {
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        if (school == null || yearId == Guid.Empty)
+            return Json(Array.Empty<object>());
+
+        var rows = await _enrollment.ListAsync(school.Id, yearId, null, null, null, null);
+        var enrolled = rows
+            .Where(r => r.EnrolledInYear || r.Status == "Retirado")
+            .Select(r => new
+            {
+                id = r.StudentId,
+                name = r.FullName,
+                document = r.DocumentId,
+                grade = r.GradeName,
+                group = r.GroupName,
+                status = r.Status
+            });
+        return Json(enrolled);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BulkPreview(
+        Guid originYearId,
+        Guid destYearId,
+        Guid promoteGroupId,
+        Guid repeatGroupId,
+        Guid[] studentIds)
+    {
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        if (school == null)
+            return Json(new { success = false, message = "Sesión no válida." });
+
+        var preview = await _enrollment.PreviewBulkAsync(new EnrollmentBulkPreviewRequest
+        {
+            SchoolId = school.Id,
+            OriginYearId = originYearId,
+            DestYearId = destYearId,
+            PromoteGroupId = promoteGroupId,
+            RepeatGroupId = repeatGroupId,
+            StudentIds = studentIds?.ToList() ?? new List<Guid>()
+        });
+
+        return Json(new
+        {
+            success = true,
+            previewToken = preview.PreviewToken,
+            selected = preview.Selected,
+            eligible = preview.Eligible,
+            excluded = preview.Excluded,
+            rows = preview.Rows
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BulkConfirm(
+        Guid originYearId,
+        Guid destYearId,
+        Guid promoteGroupId,
+        Guid repeatGroupId,
+        Guid[] studentIds,
+        string previewToken)
+    {
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        var user = await _currentUserService.GetCurrentUserAsync();
+        if (school == null || user == null)
+            return Json(new { success = false, message = "Sesión no válida." });
+
+        var result = await _enrollment.ConfirmBulkAsync(new EnrollmentBulkPreviewRequest
+        {
+            SchoolId = school.Id,
+            OriginYearId = originYearId,
+            DestYearId = destYearId,
+            PromoteGroupId = promoteGroupId,
+            RepeatGroupId = repeatGroupId,
+            StudentIds = studentIds?.ToList() ?? new List<Guid>()
+        }, previewToken, user.Id);
+
+        return Json(new
+        {
+            success = result.Success,
+            message = result.Message,
+            stale = result.StalePreview,
+            batchId = result.BatchId,
+            applied = result.Applied,
+            failed = result.Failed,
+            skipped = result.Skipped,
+            rows = result.Rows
+        });
+    }
 }

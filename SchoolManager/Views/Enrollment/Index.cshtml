@@ -124,6 +124,7 @@
                 <input type="text" name="q" class="form-control" value="@search" placeholder="Buscar por nombre, documento o correo..." autocomplete="off">
             </div>
             <button type="submit" class="btn btn-outline-secondary">Filtrar</button>
+            <a class="btn btn-outline-primary" href="@Url.Action("Bulk", "Enrollment")">Renovación masiva</a>
             <button type="button" class="btn btn-primary" id="btnNewEnroll" aria-haspopup="dialog" aria-controls="ksEnrollDrawer">
                 <i class="bi bi-plus me-1"></i> Registrar matrícula
             </button>
@@ -148,8 +149,10 @@
                         <td>@row.FullName</td>
                         <td>@row.DocumentId</td>
                         <td>
-                            @if (row.EnrolledInYear)
+                            @if (row.Status == "Matriculado")
                             { <span class="badge bg-success">Matriculado</span> }
+                            else if (row.Status == "Retirado")
+                            { <span class="badge bg-warning text-dark">Retirado</span> }
                             else
                             { <span class="badge bg-secondary">Sin matrícula</span> }
                         </td>
@@ -159,6 +162,14 @@
                         <td class="text-end">
                             <div class="ks-row-actions">
                                 <a class="btn btn-sm btn-outline-primary" href="@Url.Action("Details", "Enrollment", new { id = row.StudentId })">Historial</a>
+                                @if (row.EnrolledInYear && selectedYear.HasValue)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger btn-withdraw"
+                                            data-student-id="@row.StudentId"
+                                            data-student-name="@row.FullName"
+                                            data-placement="@row.GradeName / @row.GroupName / @row.ShiftName"
+                                            data-year-id="@selectedYear">Retirar</button>
+                                }
                             </div>
                         </td>
                     </tr>
@@ -168,6 +179,34 @@
         </div>
     </div>
 </div>
+
+<aside class="ks-drawer" id="ksWithdrawDrawer" role="dialog" aria-modal="true" aria-labelledby="ksWithdrawDrawerTitle" aria-hidden="true" tabindex="-1">
+    <div class="ks-drawer-h">
+        <h2 id="ksWithdrawDrawerTitle">Retiro de estudiante</h2>
+        <button type="button" class="ks-icon-btn" id="ksWithdrawDrawerClose" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+    </div>
+    <form id="withdrawForm" class="ks-drawer-form" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="studentId" id="withdrawStudentId" />
+        <input type="hidden" name="academicYearId" id="withdrawYearId" />
+        <div class="ks-drawer-body">
+            <p class="text-muted mb-2" id="withdrawStudentName"></p>
+            <p class="small mb-3" id="withdrawPlacement"></p>
+            <div class="form-group mb-3">
+                <label for="withdrawReason">Motivo</label>
+                <textarea class="form-control" id="withdrawReason" name="reason" rows="3" required maxlength="500"></textarea>
+            </div>
+            <div class="form-group mb-3">
+                <label for="withdrawEffectiveOn">Fecha efectiva</label>
+                <input type="date" class="form-control" id="withdrawEffectiveOn" name="effectiveOn" required />
+            </div>
+        </div>
+        <div class="ks-drawer-actions">
+            <button type="button" class="btn btn-outline-secondary" id="ksWithdrawDrawerCancel">Cancelar</button>
+            <button type="submit" class="btn btn-danger" id="btnWithdrawSave">Confirmar retiro</button>
+        </div>
+    </form>
+</aside>
 
 @section Scripts {
 <script>
@@ -240,6 +279,56 @@
         } finally {
             submitting = false;
             document.getElementById('btnEnrollSave').disabled = false;
+        }
+    });
+
+    const wDrawer = document.getElementById('ksWithdrawDrawer');
+    function openWithdraw() {
+        wDrawer.classList.add('is-open');
+        wDrawer.setAttribute('aria-hidden', 'false');
+        scrim.hidden = false;
+        scrim.classList.add('is-on');
+    }
+    function closeWithdraw() {
+        wDrawer.classList.remove('is-open');
+        wDrawer.setAttribute('aria-hidden', 'true');
+        if (!drawer.classList.contains('is-open')) {
+            scrim.hidden = true;
+            scrim.classList.remove('is-on');
+        }
+    }
+    document.getElementById('ksWithdrawDrawerClose').addEventListener('click', closeWithdraw);
+    document.getElementById('ksWithdrawDrawerCancel').addEventListener('click', closeWithdraw);
+    document.querySelectorAll('.btn-withdraw').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('withdrawStudentId').value = this.dataset.studentId;
+            document.getElementById('withdrawYearId').value = this.dataset.yearId;
+            document.getElementById('withdrawStudentName').textContent = this.dataset.studentName;
+            document.getElementById('withdrawPlacement').textContent = 'Destino actual: ' + this.dataset.placement;
+            document.getElementById('withdrawReason').value = '';
+            document.getElementById('withdrawEffectiveOn').value = new Date().toISOString().slice(0, 10);
+            openWithdraw();
+        });
+    });
+    document.getElementById('withdrawForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const save = document.getElementById('btnWithdrawSave');
+        save.disabled = true;
+        try {
+            const body = new URLSearchParams(new FormData(this));
+            const res = await fetch('@Url.Action("Withdraw", "Enrollment")', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body
+            });
+            const data = await res.json();
+            if (data.success) {
+                location.reload();
+            } else {
+                Swal.fire(data.duplicate ? 'Ya retirado' : 'No se pudo retirar', data.message, 'warning');
+            }
+        } finally {
+            save.disabled = false;
         }
     });
 })();

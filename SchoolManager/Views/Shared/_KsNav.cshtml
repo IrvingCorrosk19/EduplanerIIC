@@ -101,6 +101,7 @@
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "AcademicCatalog")"><i class="fas fa-layer-group" aria-hidden="true"></i><span class="ks-nav-txt">Catálogo académico</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "AcademicYear")"><i class="fas fa-calendar-alt" aria-hidden="true"></i><span class="ks-nav-txt">Año lectivo</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Enrollment")"><i class="fas fa-file-signature" aria-hidden="true"></i><span class="ks-nav-txt">Matrícula</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Bulk", "Enrollment")"><i class="fas fa-people-arrows" aria-hidden="true"></i><span class="ks-nav-txt">Renovación masiva</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "PrematriculationPeriod")"><i class="fas fa-calendar-check" aria-hidden="true"></i><span class="ks-nav-txt">Períodos de prematrícula</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Prematriculation")"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span class="ks-nav-txt">Prematrícula</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "GuardianLink")"><i class="fas fa-link" aria-hidden="true"></i><span class="ks-nav-txt">Vínculos acudiente</span></a>
@@ -111,9 +112,13 @@
     <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "StudentAssignment")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Carga asignaciones estudiantes</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "AcademicCatalog")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Carga catálogo académico</span></a>
     <a class="ks-nav-link nav-link" href="/Admin/UserPasswordManagement"><i class="fas fa-user-lock" aria-hidden="true"></i><span class="ks-nav-txt">Gestión contraseñas</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "EmailJobs")"><i class="fas fa-envelope-open-text" aria-hidden="true"></i><span class="ks-nav-txt">Lotes de correo</span></a>
+    <a class="ks-nav-link nav-link" href="/Admin/EmailJobs"><i class="fas fa-envelope-open-text" aria-hidden="true"></i><span class="ks-nav-txt">Lotes de correo</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "EmailConfiguration")"><i class="fas fa-envelope" aria-hidden="true"></i><span class="ks-nav-txt">Configuración de email</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "CounselorAssignment")"><i class="fas fa-user-tie" aria-hidden="true"></i><span class="ks-nav-txt">Asignaciones de consejeros</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "PaymentConcept")"><i class="fas fa-money-check-alt" aria-hidden="true"></i><span class="ks-nav-txt">Conceptos de pago</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Payment")"><i class="fas fa-cash-register" aria-hidden="true"></i><span class="ks-nav-txt">Caja y pagos</span></a>
+    <a class="ks-nav-link nav-link" href="/StudentIdCard/ui"><i class="fas fa-id-card" aria-hidden="true"></i><span class="ks-nav-txt">Carnet estudiantil</span></a>
+    <a class="ks-nav-link nav-link" href="/InstitutionalCredential/ui"><i class="fas fa-id-badge" aria-hidden="true"></i><span class="ks-nav-txt">Credencial institucional</span></a>
     </div>
 </div>
 }
@@ -125,6 +130,7 @@
     <div class="ks-nav-cat-body">
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "User")"><i class="fas fa-users" aria-hidden="true"></i><span class="ks-nav-txt">Administrar usuarios</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Enrollment")"><i class="fas fa-file-signature" aria-hidden="true"></i><span class="ks-nav-txt">Matrícula</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Bulk", "Enrollment")"><i class="fas fa-people-arrows" aria-hidden="true"></i><span class="ks-nav-txt">Renovación masiva</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Prematriculation")"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span class="ks-nav-txt">Prematrícula</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "GuardianLink")"><i class="fas fa-link" aria-hidden="true"></i><span class="ks-nav-txt">Vínculos acudiente</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "TeacherAssignment")"><i class="fas fa-tasks" aria-hidden="true"></i><span class="ks-nav-txt">Asignar docentes</span></a>

@@ -11,7 +11,7 @@ using SchoolManager.ViewModels;
 
 namespace SchoolManager.Controllers;
 
-[Authorize(Roles = "SuperAdmin,superadmin")]
+[Authorize(Roles = "SuperAdmin,superadmin,admin,secretaria,director")]
 [Route("InstitutionalCredential")]
 public class InstitutionalCredentialController : Controller
 {

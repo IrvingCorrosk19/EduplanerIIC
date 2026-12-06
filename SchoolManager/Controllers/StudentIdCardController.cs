@@ -14,7 +14,7 @@ using System.Security.Claims;
 
 namespace SchoolManager.Controllers;
 
-[Authorize(Roles = "SuperAdmin,superadmin")]
+[Authorize(Roles = "SuperAdmin,superadmin,admin,secretaria,director")]
 [Route("StudentIdCard")]
 public class StudentIdCardController : Controller
 {

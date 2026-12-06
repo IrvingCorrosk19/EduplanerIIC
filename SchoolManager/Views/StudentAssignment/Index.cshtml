@@ -178,6 +178,10 @@
 </style>
 
 <div class="student-portal ks-crud">
+    @if (ViewBag.ReadOnlyMessage != null)
+    {
+        <div class="ks-info-banner mb-3">@ViewBag.ReadOnlyMessage</div>
+    }
 
     <div class="card mb-4">
         <div class="card-body">
@@ -312,6 +316,8 @@
                                     }
                                 </td>
                                 <td>
+                                    @if (ViewBag.CanEdit == true)
+                                    {
                                     <span class="ks-row-actions">
                                     <button type="button" class="btn btn-outline-primary btn-sm"
                                             data-bs-toggle="modal" data-bs-target="#gradeGroupModal"
@@ -319,6 +325,11 @@
                                         <i class="bi bi-pencil-square"></i> <span class="ks-btn-label">Editar</span>
                                     </button>
                                     </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Consulta</span>
+                                    }
                                 </td>
                             </tr>
                         }

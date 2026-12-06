@@ -51,5 +51,98 @@
                 </tbody>
             </table>
         </div>
+
+        <h2 class="h6 mt-4">Movimientos</h2>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>Tipo</th>
+                        <th>Año</th>
+                        <th>Motivo</th>
+                        <th>Fecha efectiva</th>
+                        <th>Operador</th>
+                        <th>Registrado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var m in Model.Movements)
+                {
+                    <tr>
+                        <td>@m.EventLabel</td>
+                        <td>@m.AcademicYearName</td>
+                        <td>@(m.Reason ?? "—")</td>
+                        <td>@(m.EffectiveOn?.ToString("dd/MM/yyyy") ?? "—")</td>
+                        <td>@(string.IsNullOrWhiteSpace(m.OperatorName) ? "—" : m.OperatorName)</td>
+                        <td>@m.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                    </tr>
+                }
+                @if (Model.Movements.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-muted">Sin movimientos de retiro o renovación.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <h2 class="h6 mt-4">Notas históricas</h2>
+        <p class="text-muted small mb-2">Se conservan aunque el estudiante esté retirado. Independientes de la matrícula activa.</p>
+        <div class="table-responsive">
+            <table class="table align-middle" id="historicalScores">
+                <thead>
+                    <tr>
+                        <th>Año</th>
+                        <th>Materia</th>
+                        <th>Actividad</th>
+                        <th>Nota</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var s in Model.Scores)
+                {
+                    <tr>
+                        <td>@(string.IsNullOrWhiteSpace(s.AcademicYearName) ? "—" : s.AcademicYearName)</td>
+                        <td>@(string.IsNullOrWhiteSpace(s.SubjectName) ? "—" : s.SubjectName)</td>
+                        <td>@(string.IsNullOrWhiteSpace(s.ActivityName) ? "—" : s.ActivityName)</td>
+                        <td>@(s.Score.HasValue ? s.Score.Value.ToString("0.00") : "—")</td>
+                    </tr>
+                }
+                @if (Model.Scores.Count == 0)
+                {
+                    <tr><td colspan="4" class="text-muted">Sin notas registradas.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <h2 class="h6 mt-4">Asistencia histórica</h2>
+        <p class="text-muted small mb-2">Se conserva aunque el estudiante esté retirado.</p>
+        <div class="table-responsive">
+            <table class="table align-middle" id="historicalAttendance">
+                <thead>
+                    <tr>
+                        <th>Año</th>
+                        <th>Fecha</th>
+                        <th>Estado</th>
+                        <th>Materia</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var a in Model.Attendance)
+                {
+                    <tr>
+                        <td>@(string.IsNullOrWhiteSpace(a.AcademicYearName) ? "—" : a.AcademicYearName)</td>
+                        <td>@a.Date</td>
+                        <td>@a.Status</td>
+                        <td>@(string.IsNullOrWhiteSpace(a.SubjectName) ? "—" : a.SubjectName)</td>
+                    </tr>
+                }
+                @if (Model.Attendance.Count == 0)
+                {
+                    <tr><td colspan="4" class="text-muted">Sin asistencia registrada.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>

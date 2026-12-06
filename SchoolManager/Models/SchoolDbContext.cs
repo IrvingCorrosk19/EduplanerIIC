@@ -81,6 +81,8 @@ public partial class SchoolDbContext : DbContext
 
     public virtual DbSet<GuardianStudentLink> GuardianStudentLinks { get; set; }
 
+    public virtual DbSet<EnrollmentEvent> EnrollmentEvents { get; set; }
+
     public virtual DbSet<StudentIdCard> StudentIdCards { get; set; }
 
     public virtual DbSet<StudentPaymentAccess> StudentPaymentAccesses { get; set; }
@@ -2029,6 +2031,31 @@ public partial class SchoolDbContext : DbContext
             entity.HasOne(d => d.StudentUser).WithMany().HasForeignKey(d => d.StudentUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(d => d.CreatedByUser).WithMany().HasForeignKey(d => d.CreatedBy).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne(d => d.DeactivatedByUser).WithMany().HasForeignKey(d => d.DeactivatedBy).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<EnrollmentEvent>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("enrollment_events");
+            entity.HasIndex(e => new { e.SchoolId, e.StudentId }, "ix_enrollment_events_student");
+            entity.HasIndex(e => e.BatchId, "ix_enrollment_events_batch");
+            entity.Property(e => e.Id).HasColumnName("id").HasDefaultValueSql("uuid_generate_v4()");
+            entity.Property(e => e.SchoolId).HasColumnName("school_id");
+            entity.Property(e => e.StudentId).HasColumnName("student_id");
+            entity.Property(e => e.AcademicYearId).HasColumnName("academic_year_id");
+            entity.Property(e => e.AssignmentId).HasColumnName("assignment_id");
+            entity.Property(e => e.BatchId).HasColumnName("batch_id");
+            entity.Property(e => e.EventType).HasColumnName("event_type").HasMaxLength(40);
+            entity.Property(e => e.Reason).HasColumnName("reason");
+            entity.Property(e => e.EffectiveOn).HasColumnName("effective_on").HasColumnType("date");
+            entity.Property(e => e.OperatorUserId).HasColumnName("operator_user_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
+            entity.Property(e => e.Payload).HasColumnName("payload");
+            entity.HasOne(d => d.School).WithMany().HasForeignKey(d => d.SchoolId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(d => d.Student).WithMany().HasForeignKey(d => d.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(d => d.AcademicYear).WithMany().HasForeignKey(d => d.AcademicYearId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(d => d.Assignment).WithMany().HasForeignKey(d => d.AssignmentId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(d => d.OperatorUser).WithMany().HasForeignKey(d => d.OperatorUserId).OnDelete(DeleteBehavior.SetNull);
         });
 
         // Configuración de Payment

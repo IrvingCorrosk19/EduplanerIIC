@@ -117,6 +117,20 @@
                 }
             }
             assignmentSelect.addEventListener('change', setAssignmentIds);
+            (function prefillCatalog() {
+                var ay = document.getElementById('AcademicYearId');
+                if (ay && !ay.value) {
+                    for (var i = 0; i < ay.options.length; i++) {
+                        if (ay.options[i].value) { ay.selectedIndex = i; break; }
+                    }
+                }
+                if (assignmentSelect && !assignmentSelect.value) {
+                    for (var j = 0; j < assignmentSelect.options.length; j++) {
+                        if (assignmentSelect.options[j].value) { assignmentSelect.selectedIndex = j; break; }
+                    }
+                }
+                setAssignmentIds();
+            })();
 
             function addRow(order) {
                 var tr = document.createElement('tr');

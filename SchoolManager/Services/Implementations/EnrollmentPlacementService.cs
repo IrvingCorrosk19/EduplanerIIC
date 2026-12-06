@@ -176,11 +176,13 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
 
         var studentIds = studentList.Select(s => s.Id).ToList();
         var assignments = await _context.StudentAssignments.AsNoTracking()
-            .Where(sa => studentIds.Contains(sa.StudentId) && sa.IsActive)
+            .Where(sa => studentIds.Contains(sa.StudentId))
             .ToListAsync();
 
         if (academicYearId.HasValue)
             assignments = assignments.Where(sa => sa.AcademicYearId == academicYearId).ToList();
+        else
+            assignments = assignments.Where(sa => sa.IsActive).ToList();
 
         var gradeIds = assignments.Select(a => a.GradeId).Distinct().ToList();
         var groupIds = assignments.Select(a => a.GroupId).Distinct().ToList();
@@ -198,7 +200,10 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
 
         var byStudent = assignments
             .GroupBy(a => a.StudentId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.CreatedAt).First());
+            .ToDictionary(g => g.Key, g => g
+                .OrderByDescending(a => a.IsActive)
+                .ThenByDescending(a => a.CreatedAt)
+                .First());
 
         var rows = new List<EnrollmentRowDto>(studentList.Count);
         foreach (var student in studentList)
@@ -244,8 +249,9 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                 GroupName = groupName,
                 ShiftId = sa?.ShiftId,
                 ShiftName = shiftName,
-                EnrolledInYear = sa != null,
-                Status = sa != null ? "Matriculado" : "Sin matrícula"
+                EnrolledInYear = sa != null && sa.IsActive,
+                Status = sa == null ? "Sin matrícula" : sa.IsActive ? "Matriculado" : "Retirado",
+                EndDate = sa?.EndDate
             });
         }
 
@@ -307,13 +313,143 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             };
         }).ToList();
 
+        var events = await _context.EnrollmentEvents.AsNoTracking()
+            .Where(e => e.SchoolId == schoolId && e.StudentId == studentId)
+            .OrderByDescending(e => e.CreatedAt)
+            .ToListAsync();
+        var operatorIds = events.Where(e => e.OperatorUserId.HasValue).Select(e => e.OperatorUserId!.Value).Distinct().ToList();
+        var operators = operatorIds.Count == 0
+            ? new Dictionary<Guid, User>()
+            : await _context.Users.AsNoTracking()
+                .Where(u => operatorIds.Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id);
+        var eventYearIds = events.Where(e => e.AcademicYearId.HasValue).Select(e => e.AcademicYearId!.Value).Distinct().ToList();
+        foreach (var yid in eventYearIds)
+        {
+            if (!years.ContainsKey(yid))
+            {
+                var extra = await _context.AcademicYears.AsNoTracking().FirstOrDefaultAsync(y => y.Id == yid);
+                if (extra != null)
+                    years[yid] = extra;
+            }
+        }
+
+        var movements = events.Select(e =>
+        {
+            operators.TryGetValue(e.OperatorUserId ?? Guid.Empty, out var op);
+            string yearName = e.AcademicYearId.HasValue && years.TryGetValue(e.AcademicYearId.Value, out var yr)
+                ? yr.Name
+                : "";
+            return new EnrollmentMovementDto
+            {
+                Id = e.Id,
+                EventType = e.EventType,
+                EventLabel = EventLabel(e.EventType),
+                Reason = e.Reason,
+                EffectiveOn = e.EffectiveOn,
+                OperatorName = op == null ? "" : $"{op.Name} {op.LastName}".Trim(),
+                CreatedAt = e.CreatedAt,
+                AcademicYearId = e.AcademicYearId,
+                AcademicYearName = yearName
+            };
+        }).ToList();
+
+        var rawScores = await _context.StudentActivityScores.AsNoTracking()
+            .Where(s => s.StudentId == studentId)
+            .OrderBy(s => s.CreatedAt)
+            .ToListAsync();
+        var activityIds = rawScores.Select(s => s.ActivityId).Distinct().ToList();
+        var activities = activityIds.Count == 0
+            ? new Dictionary<Guid, Activity>()
+            : await _context.Activities.AsNoTracking()
+                .Where(a => activityIds.Contains(a.Id))
+                .ToDictionaryAsync(a => a.Id);
+        var subjectIds = activities.Values.Where(a => a.SubjectId.HasValue).Select(a => a.SubjectId!.Value).Distinct().ToList();
+        var subjects = subjectIds.Count == 0
+            ? new Dictionary<Guid, Subject>()
+            : await _context.Subjects.AsNoTracking()
+                .Where(s => subjectIds.Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id);
+        var scoreYearIds = rawScores.Where(s => s.AcademicYearId.HasValue).Select(s => s.AcademicYearId!.Value).Distinct().ToList();
+        foreach (var yid in scoreYearIds)
+        {
+            if (!years.ContainsKey(yid))
+            {
+                var extra = await _context.AcademicYears.AsNoTracking().FirstOrDefaultAsync(y => y.Id == yid);
+                if (extra != null)
+                    years[yid] = extra;
+            }
+        }
+        var scores = rawScores.Select(s =>
+        {
+            activities.TryGetValue(s.ActivityId, out var act);
+            Subject? sub = null;
+            if (act?.SubjectId is Guid sid)
+                subjects.TryGetValue(sid, out sub);
+            string yearName = s.AcademicYearId.HasValue && years.TryGetValue(s.AcademicYearId.Value, out var yr)
+                ? yr.Name
+                : "";
+            return new EnrollmentScoreRowDto
+            {
+                AcademicYearName = yearName,
+                SubjectName = sub?.Name ?? "",
+                ActivityName = act?.Name ?? "",
+                Score = s.Score
+            };
+        }).ToList();
+
+        var rawAttendance = await _context.Attendances.AsNoTracking()
+            .Where(a => a.StudentId == studentId)
+            .OrderByDescending(a => a.Date)
+            .Take(50)
+            .ToListAsync();
+        var attSubjectIds = rawAttendance.Where(a => a.SubjectId.HasValue).Select(a => a.SubjectId!.Value).Distinct().ToList();
+        foreach (var sid in attSubjectIds)
+        {
+            if (!subjects.ContainsKey(sid))
+            {
+                var extra = await _context.Subjects.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sid);
+                if (extra != null)
+                    subjects[sid] = extra;
+            }
+        }
+        var attYearIds = rawAttendance.Where(a => a.AcademicYearId.HasValue).Select(a => a.AcademicYearId!.Value).Distinct().ToList();
+        foreach (var yid in attYearIds)
+        {
+            if (!years.ContainsKey(yid))
+            {
+                var extra = await _context.AcademicYears.AsNoTracking().FirstOrDefaultAsync(y => y.Id == yid);
+                if (extra != null)
+                    years[yid] = extra;
+            }
+        }
+        var attendance = rawAttendance.Select(a =>
+        {
+            Subject? sub = null;
+            if (a.SubjectId.HasValue)
+                subjects.TryGetValue(a.SubjectId.Value, out sub);
+            string yearName = a.AcademicYearId.HasValue && years.TryGetValue(a.AcademicYearId.Value, out var yr)
+                ? yr.Name
+                : "";
+            return new EnrollmentAttendanceRowDto
+            {
+                AcademicYearName = yearName,
+                Date = a.Date.ToString("dd/MM/yyyy"),
+                Status = a.Status ?? "",
+                SubjectName = sub?.Name ?? ""
+            };
+        }).ToList();
+
         return new EnrollmentDetailDto
         {
             StudentId = student.Id,
             FullName = $"{student.Name} {student.LastName}".Trim(),
             DocumentId = student.DocumentId ?? "",
             Email = student.Email ?? "",
-            History = history
+            History = history,
+            Movements = movements,
+            Scores = scores,
+            Attendance = attendance
         };
     }
 
@@ -346,6 +482,544 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             display = $"{g.Name} · {(g.ShiftNavigation?.Name ?? g.Shift ?? "Sin jornada")}"
         }).ToList();
     }
+
+    public async Task<EnrollmentPlacementResult> WithdrawAsync(EnrollmentWithdrawRequest request)
+    {
+        if (request.StudentId == Guid.Empty || request.AcademicYearId == Guid.Empty)
+            return EnrollmentPlacementResult.Fail("Debe indicar estudiante y año lectivo.");
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            return EnrollmentPlacementResult.Fail("Debe indicar el motivo del retiro.");
+
+        var existingTx = _context.Database.CurrentTransaction;
+        var ownsTx = existingTx == null && _context.Database.IsRelational();
+        var tx = existingTx;
+        if (ownsTx)
+            tx = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        try
+        {
+            await AcquireStudentYearLockAsync(request.StudentId, request.AcademicYearId);
+
+            var year = await _context.AcademicYears.FirstOrDefaultAsync(y => y.Id == request.AcademicYearId);
+            if (year == null)
+                return await FailAndRollback(tx, ownsTx, "El año lectivo no existe.");
+            if (year.SchoolId != request.SchoolId)
+                return await FailAndRollback(tx, ownsTx, "El año lectivo no pertenece al colegio del operador.");
+
+            var student = await _context.Users.FirstOrDefaultAsync(u => u.Id == request.StudentId);
+            if (student == null)
+                return await FailAndRollback(tx, ownsTx, "Estudiante no encontrado.");
+            var studentError = EnrollmentPlacementRules.ValidateStudentScope(
+                student.SchoolId, request.SchoolId, student.Role);
+            if (studentError != null)
+                return await FailAndRollback(tx, ownsTx, studentError);
+
+            var assignments = await _context.StudentAssignments
+                .Where(a => a.StudentId == request.StudentId && a.AcademicYearId == request.AcademicYearId)
+                .ToListAsync();
+            var active = assignments.Where(a => a.IsActive).ToList();
+            if (active.Count == 0)
+            {
+                if (assignments.Count > 0)
+                    return await FailAndRollback(tx, ownsTx, "El estudiante ya está retirado en ese año lectivo.", duplicate: true);
+                return await FailAndRollback(tx, ownsTx, "No hay matrícula activa para retirar en ese año lectivo.");
+            }
+
+            var effective = request.EffectiveOn.Kind == DateTimeKind.Unspecified
+                ? DateTime.SpecifyKind(request.EffectiveOn.Date, DateTimeKind.Utc)
+                : request.EffectiveOn.ToUniversalTime().Date;
+
+            foreach (var assignment in active)
+            {
+                assignment.IsActive = false;
+                assignment.EndDate = effective;
+            }
+
+            _context.EnrollmentEvents.Add(new EnrollmentEvent
+            {
+                Id = Guid.NewGuid(),
+                SchoolId = request.SchoolId,
+                StudentId = request.StudentId,
+                AcademicYearId = request.AcademicYearId,
+                AssignmentId = active[0].Id,
+                EventType = "Withdraw",
+                Reason = request.Reason.Trim(),
+                EffectiveOn = effective,
+                OperatorUserId = request.OperatorUserId,
+                CreatedAt = DateTime.UtcNow
+            });
+
+            await _context.SaveChangesAsync();
+            if (ownsTx && tx != null)
+                await tx.CommitAsync();
+
+            return EnrollmentPlacementResult.Ok(active[0].Id, "Retiro registrado. La asignación quedó inactiva.");
+        }
+        catch (Exception)
+        {
+            if (ownsTx && tx != null)
+                await tx.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<EnrollmentBulkPreviewDto> PreviewBulkAsync(EnrollmentBulkPreviewRequest request)
+    {
+        var rows = await BuildBulkRowsAsync(request);
+        var token = EnrollmentAcademicRules.PreviewToken(
+            request.OriginYearId, request.DestYearId, request.PromoteGroupId, request.RepeatGroupId, request.StudentIds);
+        return new EnrollmentBulkPreviewDto
+        {
+            PreviewToken = token,
+            Selected = request.StudentIds.Distinct().Count(),
+            Eligible = rows.Count(r => r.Eligible),
+            Excluded = rows.Count(r => !r.Eligible),
+            Rows = rows
+        };
+    }
+
+    public async Task<EnrollmentBulkConfirmResult> ConfirmBulkAsync(
+        EnrollmentBulkPreviewRequest request,
+        string previewToken,
+        Guid? operatorUserId)
+    {
+        var expected = EnrollmentAcademicRules.PreviewToken(
+            request.OriginYearId, request.DestYearId, request.PromoteGroupId, request.RepeatGroupId, request.StudentIds);
+        if (string.IsNullOrWhiteSpace(previewToken) ||
+            !string.Equals(expected, previewToken.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return new EnrollmentBulkConfirmResult
+            {
+                Success = false,
+                StalePreview = true,
+                Message = "La vista previa está obsoleta. Vuelva a generar la previsualización antes de confirmar.",
+                Rows = await BuildBulkRowsAsync(request)
+            };
+        }
+
+        var previewRows = await BuildBulkRowsAsync(request);
+        var batchId = Guid.NewGuid();
+        var resultRows = new List<EnrollmentBulkRowDto>();
+        var applied = 0;
+        var failed = 0;
+        var skipped = 0;
+
+        foreach (var row in previewRows)
+        {
+            if (!row.Eligible)
+            {
+                skipped++;
+                resultRows.Add(row);
+                continue;
+            }
+
+            var place = await PlaceAsync(new EnrollmentPlacementRequest
+            {
+                SchoolId = request.SchoolId,
+                StudentId = row.StudentId,
+                AcademicYearId = request.DestYearId,
+                GradeId = row.DestGradeId ?? Guid.Empty,
+                GroupId = row.DestGroupId ?? Guid.Empty,
+                ShiftId = row.DestShiftId,
+                Operation = EnrollmentOperation.Renewal,
+                OperatorUserId = operatorUserId
+            });
+
+            if (place.Success)
+            {
+                applied++;
+                _context.EnrollmentEvents.Add(new EnrollmentEvent
+                {
+                    Id = Guid.NewGuid(),
+                    SchoolId = request.SchoolId,
+                    StudentId = row.StudentId,
+                    AcademicYearId = request.DestYearId,
+                    AssignmentId = place.AssignmentId,
+                    BatchId = batchId,
+                    EventType = row.Outcome == "Repitencia" ? "BulkRepeat" : "BulkPromote",
+                    Reason = row.Outcome,
+                    OperatorUserId = operatorUserId,
+                    CreatedAt = DateTime.UtcNow,
+                    Payload = $"origin={request.OriginYearId:N}"
+                });
+                resultRows.Add(CloneBulkRow(row, true, false, place.Message, place.AssignmentId));
+            }
+            else if (place.DuplicateRejected ||
+                     place.Message.Contains("ya está matriculado", StringComparison.OrdinalIgnoreCase) ||
+                     place.Message.Contains("ya tiene matrícula", StringComparison.OrdinalIgnoreCase))
+            {
+                skipped++;
+                resultRows.Add(CloneBulkRow(row, true, true, "Ya matriculado en el destino. No se duplicó la asignación.", place.AssignmentId));
+            }
+            else
+            {
+                failed++;
+                resultRows.Add(CloneBulkRow(row, false, false, place.Message, null));
+            }
+        }
+
+        await _context.SaveChangesAsync();
+
+        var ok = failed == 0;
+        var message = ok
+            ? $"Renovación aplicada: {applied} exitosos, {skipped} omitidos."
+            : $"Renovación parcial: {applied} exitosos, {failed} con error, {skipped} omitidos. Puede reintentar los casos fallidos.";
+
+        return new EnrollmentBulkConfirmResult
+        {
+            Success = ok,
+            Message = message,
+            BatchId = batchId,
+            Applied = applied,
+            Failed = failed,
+            Skipped = skipped,
+            Rows = resultRows
+        };
+    }
+
+    private async Task<List<EnrollmentBulkRowDto>> BuildBulkRowsAsync(EnrollmentBulkPreviewRequest request)
+    {
+        var studentIds = request.StudentIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        var rows = new List<EnrollmentBulkRowDto>();
+        if (studentIds.Count == 0)
+            return rows;
+
+        if (request.OriginYearId == request.DestYearId)
+        {
+            return studentIds.Select(id => new EnrollmentBulkRowDto
+            {
+                StudentId = id,
+                Eligible = false,
+                Reason = "El año de origen y el de destino deben ser distintos."
+            }).ToList();
+        }
+
+        var destYear = await _context.AcademicYears.AsNoTracking()
+            .FirstOrDefaultAsync(y => y.Id == request.DestYearId);
+        var originYear = await _context.AcademicYears.AsNoTracking()
+            .FirstOrDefaultAsync(y => y.Id == request.OriginYearId);
+        if (destYear == null || originYear == null)
+        {
+            return studentIds.Select(id => new EnrollmentBulkRowDto
+            {
+                StudentId = id,
+                Eligible = false,
+                Reason = "Año lectivo de origen o destino no encontrado."
+            }).ToList();
+        }
+
+        var destYearError = EnrollmentPlacementRules.ValidateDestinationYear(
+            destYear.SchoolId, request.SchoolId, destYear.ClosedAt);
+        var originSchoolError = originYear.SchoolId != request.SchoolId
+            ? "El año de origen no pertenece al colegio."
+            : null;
+
+        var students = await _context.Users.AsNoTracking()
+            .Where(u => studentIds.Contains(u.Id))
+            .ToListAsync();
+        var studentMap = students.ToDictionary(s => s.Id);
+
+        var originAssignments = await _context.StudentAssignments.AsNoTracking()
+            .Where(a => studentIds.Contains(a.StudentId) && a.AcademicYearId == request.OriginYearId)
+            .ToListAsync();
+        var destAssignments = await _context.StudentAssignments.AsNoTracking()
+            .Where(a => studentIds.Contains(a.StudentId) && a.AcademicYearId == request.DestYearId && a.IsActive)
+            .ToListAsync();
+
+        var originByStudent = originAssignments
+            .GroupBy(a => a.StudentId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.IsActive).ThenByDescending(a => a.CreatedAt).First());
+        var destByStudent = destAssignments
+            .GroupBy(a => a.StudentId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var gradeIds = originAssignments.Select(a => a.GradeId).Distinct().ToList();
+        var groupIds = originAssignments.Select(a => a.GroupId).Distinct().ToList();
+        var grades = await _context.GradeLevels.AsNoTracking()
+            .Where(g => g.SchoolId == request.SchoolId || gradeIds.Contains(g.Id))
+            .ToListAsync();
+        var gradeById = grades.ToDictionary(g => g.Id);
+        var gradeByName = grades
+            .Where(g => g.SchoolId == request.SchoolId || g.SchoolId == null)
+            .GroupBy(g => g.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        var groups = await _context.Groups.AsNoTracking()
+            .Include(g => g.ShiftNavigation)
+            .Where(g => g.Id == request.PromoteGroupId || g.Id == request.RepeatGroupId || groupIds.Contains(g.Id))
+            .ToListAsync();
+        var groupById = groups.ToDictionary(g => g.Id);
+        groupById.TryGetValue(request.PromoteGroupId, out var promoteGroup);
+        groupById.TryGetValue(request.RepeatGroupId, out var repeatGroup);
+
+        var failedMap = await CountFailedSubjectsAsync(studentIds);
+
+        foreach (var studentId in studentIds)
+        {
+            studentMap.TryGetValue(studentId, out var student);
+            var fullName = student == null ? studentId.ToString() : $"{student.LastName}, {student.Name}".Trim(' ', ',');
+            var document = student?.DocumentId ?? "";
+
+            if (destYearError != null)
+            {
+                rows.Add(Excluded(studentId, fullName, document, destYearError));
+                continue;
+            }
+            if (originSchoolError != null)
+            {
+                rows.Add(Excluded(studentId, fullName, document, originSchoolError));
+                continue;
+            }
+            if (student == null)
+            {
+                rows.Add(Excluded(studentId, fullName, document, "Estudiante no encontrado."));
+                continue;
+            }
+            var scope = EnrollmentPlacementRules.ValidateStudentScope(student.SchoolId, request.SchoolId, student.Role);
+            if (scope != null)
+            {
+                rows.Add(Excluded(studentId, fullName, document, scope));
+                continue;
+            }
+
+            originByStudent.TryGetValue(studentId, out var origin);
+            if (origin == null)
+            {
+                rows.Add(Excluded(studentId, fullName, document, "Sin matrícula en el año de origen."));
+                continue;
+            }
+            if (!origin.IsActive)
+            {
+                gradeById.TryGetValue(origin.GradeId, out var og);
+                groupById.TryGetValue(origin.GroupId, out var opg);
+                rows.Add(new EnrollmentBulkRowDto
+                {
+                    StudentId = studentId,
+                    FullName = fullName,
+                    DocumentId = document,
+                    OriginGradeName = og?.Name ?? "",
+                    OriginGroupName = opg?.Name ?? "",
+                    Outcome = "Excluido",
+                    Eligible = false,
+                    Reason = "Estudiante retirado en el año de origen."
+                });
+                continue;
+            }
+            if (destByStudent.ContainsKey(studentId))
+            {
+                gradeById.TryGetValue(origin.GradeId, out var og2);
+                groupById.TryGetValue(origin.GroupId, out var opg2);
+                rows.Add(new EnrollmentBulkRowDto
+                {
+                    StudentId = studentId,
+                    FullName = fullName,
+                    DocumentId = document,
+                    OriginGradeName = og2?.Name ?? "",
+                    OriginGroupName = opg2?.Name ?? "",
+                    Outcome = "Excluido",
+                    Eligible = false,
+                    Reason = "Ya matriculado en el año de destino."
+                });
+                continue;
+            }
+
+            gradeById.TryGetValue(origin.GradeId, out var originGrade);
+            groupById.TryGetValue(origin.GroupId, out var originGroup);
+            failedMap.TryGetValue(studentId, out var failedSubjects);
+            var promotes = EnrollmentAcademicRules.Promotes(failedSubjects);
+            string destGradeName;
+            if (promotes)
+            {
+                destGradeName = EnrollmentAcademicRules.NextGradeName(originGrade?.Name) ?? "";
+                if (string.IsNullOrEmpty(destGradeName))
+                {
+                    rows.Add(new EnrollmentBulkRowDto
+                    {
+                        StudentId = studentId,
+                        FullName = fullName,
+                        DocumentId = document,
+                        OriginGradeName = originGrade?.Name ?? "",
+                        OriginGroupName = originGroup?.Name ?? "",
+                        FailedSubjects = failedSubjects,
+                        Outcome = "Excluido",
+                        Eligible = false,
+                        Reason = EnrollmentAcademicRules.IsLastGrade(originGrade?.Name)
+                            ? "Último grado del catálogo: no hay grado de promoción."
+                            : "No se pudo determinar el grado de promoción."
+                    });
+                    continue;
+                }
+            }
+            else
+            {
+                destGradeName = originGrade?.Name ?? "";
+            }
+
+            if (!gradeByName.TryGetValue(destGradeName, out var destGrade))
+            {
+                rows.Add(new EnrollmentBulkRowDto
+                {
+                    StudentId = studentId,
+                    FullName = fullName,
+                    DocumentId = document,
+                    OriginGradeName = originGrade?.Name ?? "",
+                    OriginGroupName = originGroup?.Name ?? "",
+                    FailedSubjects = failedSubjects,
+                    Outcome = "Excluido",
+                    Eligible = false,
+                    Reason = $"No existe el grado de destino {destGradeName} en el catálogo."
+                });
+                continue;
+            }
+
+            var destGroup = promotes ? promoteGroup : repeatGroup;
+            if (destGroup == null)
+            {
+                rows.Add(new EnrollmentBulkRowDto
+                {
+                    StudentId = studentId,
+                    FullName = fullName,
+                    DocumentId = document,
+                    OriginGradeName = originGrade?.Name ?? "",
+                    OriginGroupName = originGroup?.Name ?? "",
+                    FailedSubjects = failedSubjects,
+                    DestGradeId = destGrade.Id,
+                    DestGradeName = destGrade.Name,
+                    Outcome = EnrollmentAcademicRules.OutcomeLabel(failedSubjects),
+                    Eligible = false,
+                    Reason = "Debe indicar grupo de destino para promoción y para repitencia."
+                });
+                continue;
+            }
+
+            var catalogError = EnrollmentPlacementRules.ValidateCatalogScope(
+                destGrade.SchoolId, destGroup.SchoolId, destGroup.ShiftNavigation?.SchoolId,
+                request.SchoolId, destGrade.Id, destGroup.Id);
+            if (catalogError != null)
+            {
+                rows.Add(new EnrollmentBulkRowDto
+                {
+                    StudentId = studentId,
+                    FullName = fullName,
+                    DocumentId = document,
+                    OriginGradeName = originGrade?.Name ?? "",
+                    OriginGroupName = originGroup?.Name ?? "",
+                    FailedSubjects = failedSubjects,
+                    DestGradeId = destGrade.Id,
+                    DestGradeName = destGrade.Name,
+                    Outcome = EnrollmentAcademicRules.OutcomeLabel(failedSubjects),
+                    Eligible = false,
+                    Reason = catalogError
+                });
+                continue;
+            }
+
+            if (!EnrollmentAcademicRules.GroupMatchesGrade(destGroup.Grade, destGrade.Name))
+            {
+                rows.Add(new EnrollmentBulkRowDto
+                {
+                    StudentId = studentId,
+                    FullName = fullName,
+                    DocumentId = document,
+                    OriginGradeName = originGrade?.Name ?? "",
+                    OriginGroupName = originGroup?.Name ?? "",
+                    FailedSubjects = failedSubjects,
+                    DestGradeId = destGrade.Id,
+                    DestGradeName = destGrade.Name,
+                    DestGroupId = destGroup.Id,
+                    DestGroupName = destGroup.Name,
+                    Outcome = EnrollmentAcademicRules.OutcomeLabel(failedSubjects),
+                    Eligible = false,
+                    Reason = "Grupo o jornada inválidos para el grado de destino."
+                });
+                continue;
+            }
+
+            rows.Add(new EnrollmentBulkRowDto
+            {
+                StudentId = studentId,
+                FullName = fullName,
+                DocumentId = document,
+                OriginGradeName = originGrade?.Name ?? "",
+                OriginGroupName = originGroup?.Name ?? "",
+                FailedSubjects = failedSubjects,
+                Outcome = EnrollmentAcademicRules.OutcomeLabel(failedSubjects),
+                DestGradeId = destGrade.Id,
+                DestGradeName = destGrade.Name,
+                DestGroupId = destGroup.Id,
+                DestGroupName = destGroup.Name,
+                DestShiftId = destGroup.ShiftId,
+                DestShiftName = destGroup.ShiftNavigation?.Name ?? destGroup.Shift ?? "",
+                Eligible = true,
+                Reason = promotes
+                    ? $"Promociona ({failedSubjects} materias reprobadas)."
+                    : $"Repite ({failedSubjects} materias reprobadas, máximo {EnrollmentAcademicRules.MaxFailedSubjectsToPromote})."
+            });
+        }
+
+        return rows;
+    }
+
+    private async Task<Dictionary<Guid, int>> CountFailedSubjectsAsync(List<Guid> studentIds)
+    {
+        var scores = await _context.StudentActivityScores
+            .Include(s => s.Activity)
+            .Where(s => studentIds.Contains(s.StudentId) && s.Activity != null)
+            .ToListAsync();
+
+        var result = studentIds.ToDictionary(id => id, _ => 0);
+        foreach (var group in scores.Where(s => s.Activity!.SubjectId.HasValue).GroupBy(s => s.StudentId))
+        {
+            result[group.Key] = group
+                .GroupBy(s => s.Activity!.SubjectId!.Value)
+                .Select(g => g.Average(s => (decimal)(s.Score ?? 0)))
+                .Count(avg => avg < EnrollmentAcademicRules.MinPassingGrade);
+        }
+        return result;
+    }
+
+    private static EnrollmentBulkRowDto Excluded(Guid studentId, string name, string document, string reason) =>
+        new()
+        {
+            StudentId = studentId,
+            FullName = name,
+            DocumentId = document,
+            Outcome = "Excluido",
+            Eligible = false,
+            Reason = reason
+        };
+
+    private static EnrollmentBulkRowDto CloneBulkRow(
+        EnrollmentBulkRowDto row, bool success, bool skipped, string reason, Guid? assignmentId) =>
+        new()
+        {
+            StudentId = row.StudentId,
+            FullName = row.FullName,
+            DocumentId = row.DocumentId,
+            OriginGradeName = row.OriginGradeName,
+            OriginGroupName = row.OriginGroupName,
+            FailedSubjects = row.FailedSubjects,
+            Outcome = row.Outcome,
+            DestGradeId = row.DestGradeId,
+            DestGradeName = row.DestGradeName,
+            DestGroupId = row.DestGroupId,
+            DestGroupName = row.DestGroupName,
+            DestShiftId = row.DestShiftId,
+            DestShiftName = row.DestShiftName,
+            Eligible = row.Eligible,
+            Reason = reason,
+            Success = success,
+            SkippedDuplicate = skipped,
+            AssignmentId = assignmentId
+        };
+
+    private static string EventLabel(string eventType) => eventType switch
+    {
+        "Withdraw" => "Retiro",
+        "BulkPromote" => "Promoción masiva",
+        "BulkRepeat" => "Repitencia masiva",
+        "BulkRenewal" => "Renovación masiva",
+        _ => eventType
+    };
 
     private async Task AcquireStudentYearLockAsync(Guid studentId, Guid yearId)
     {
