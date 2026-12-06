@@ -1,380 +1,11 @@
-@model IEnumerable<SchoolManager.Models.User>
+﻿@model IEnumerable<SchoolManager.Models.User>
 @using SchoolManager.Services.Helpers
 @{
     ViewData["Title"] = "Usuarios";
     Layout = "_AdminLayout";
 }
 
-<style>
-    .portal-header {
-        background: var(--ep-surface, #fff);
-        color: var(--ep-text, #0f172a);
-        padding: 1.25rem 1.5rem;
-        border-radius: 0.85rem;
-        margin-bottom: 1.25rem;
-        border: 1px solid var(--ep-border, #e2e8f0);
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    }
-    .portal-header h3 {
-        margin: 0;
-        font-size: 1.45rem;
-        font-weight: 650;
-        letter-spacing: -0.02em;
-    }
-    .portal-header small {
-        color: var(--ep-muted, #64748b);
-        font-size: 0.9rem;
-    }
-    .card {
-        border-radius: 0.85rem;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-        border: 1px solid var(--ep-border, #e2e8f0);
-        margin-bottom: 1.25rem;
-    }
-    .card-header {
-        background: var(--ep-surface, #fff);
-        color: var(--ep-text, #0f172a);
-        border-bottom: 1px solid var(--ep-border, #e2e8f0);
-        border-radius: 0.85rem 0.85rem 0 0 !important;
-        font-weight: 600;
-        font-size: 1rem;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-    .card-header.bg-light {
-        background: #f1f5f9 !important;
-        color: #1e293b !important;
-    }
-    .card-body {
-        max-height: none;
-        overflow: visible;
-    }
-    .table-container {
-        background: var(--ks-surface, #fff);
-        border-radius: 1rem;
-        box-shadow: var(--ks-shadow, 0 1px 2px rgba(15, 23, 42, 0.05));
-        padding: 1.5rem;
-        margin-bottom: 2rem;
-        overflow: hidden;
-    }
-    .table-responsive {
-        border-radius: 0.75rem;
-        background: transparent;
-        margin-top: 1rem;
-        overflow-x: auto !important;
-        overflow-y: visible;
-        min-height: 400px;
-        -webkit-overflow-scrolling: touch; /* Para scroll suave en móviles */
-    }
-    .table {
-        margin-bottom: 0;
-        width: 100% !important;
-        min-width: 0;
-        font-size: 0.95rem;
-        border-collapse: separate;
-        border-spacing: 0;
-        table-layout: auto; /* Permite que las columnas se ajusten al contenido */
-    }
-    .table thead th {
-        background: #f1f5f9;
-        color: #475569;
-        font-weight: 600;
-        text-transform: uppercase;
-        font-size: 0.75rem;
-        letter-spacing: 0.05em;
-        padding: 0.75rem 1rem;
-        border-bottom: 2px solid #e2e8f0;
-        white-space: nowrap;
-    }
-    
-    .table thead th:last-child,
-    .table tbody td:last-child {
-        min-width: 118px;
-        width: 118px;
-    }
-    
-    /* Asegurar que las columnas de especialización tengan ancho mínimo */
-    .table thead th.specialization-column,
-    .table tbody td.specialization-column {
-        min-width: 120px;
-        width: 120px;
-    }
-    .table tbody tr {
-        transition: all 0.2s;
-    }
-    .table tbody tr:nth-child(even) {
-        background-color: #f8fafc;
-    }
-    .table tbody tr:hover {
-        background-color: #f1f5f9;
-    }
-    .table tbody td {
-        padding: 0.75rem 1rem;
-        vertical-align: middle;
-        border-bottom: 1px solid #e2e8f0;
-        color: #334155;
-        font-size: 0.875rem;
-        white-space: nowrap;
-    }
-    
-    /* Columna de Acciones pegada a la derecha */
-    .table thead th:last-child,
-    .table tbody td:last-child {
-        position: sticky;
-        right: 0;
-        background: var(--ks-surface, #fff);
-        z-index: 10;
-        box-shadow: -2px 0 4px rgba(0, 0, 0, 0.1);
-    }
-    .btn-primary, .btn-warning, .btn-info, .btn-danger {
-        border-radius: 0.5rem;
-        font-weight: 500;
-    }
-    .badge {
-        font-size: 0.75rem;
-        font-weight: 500;
-        padding: 0.25rem 0.5rem;
-        border-radius: 0.25rem;
-    }
-    .badge.bg-success {
-        background-color: #10b981 !important;
-    }
-    .badge.bg-danger {
-        background-color: #ef4444 !important;
-    }
-    .search-bar {
-        margin-bottom: 1.5rem;
-        position: relative;
-    }
-    .search-bar input[type="text"] {
-        width: 100%;
-        padding: 0.75rem 1rem 0.75rem 2.5rem;
-        border-radius: 0.75rem;
-        border: 1px solid var(--ks-border, #e2e8f0);
-        background-color: var(--ks-surface, #fff);
-        font-size: 0.95rem;
-        color: var(--ks-text, #1e293b);
-        transition: all 0.2s;
-    }
-    .search-bar input[type="text"]:focus {
-        outline: none;
-        border-color: var(--ks-primary, #4f46e5);
-        box-shadow: var(--ks-focus, 0 0 0 3px rgba(79, 70, 229, 0.22));
-    }
-    .search-bar .flex-grow-1 {
-        position: relative;
-    }
-    .search-bar .flex-grow-1::before {
-        content: "";
-        position: absolute;
-        left: 1rem;
-        top: 50%;
-        transform: translateY(-50%);
-        width: 1rem;
-        height: 1rem;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z'%3E%3C/path%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: center;
-        background-size: contain;
-        opacity: 0.5;
-        z-index: 10;
-        pointer-events: none;
-    }
-    .role-filter .form-select {
-        padding: 0.75rem 1rem;
-        border-radius: 0.75rem;
-        border: 1px solid #e2e8f0;
-        background-color: white;
-        font-size: 0.95rem;
-        color: #1e293b;
-        transition: all 0.2s;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: right 0.75rem center;
-        background-size: 1rem;
-        padding-right: 2.5rem;
-    }
-    .role-filter .form-select:focus {
-        outline: none;
-        border-color: #2563eb;
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-    }
-    .dataTables_wrapper {
-        display: flex;
-        flex-direction: column;
-    }
-    .dataTables_wrapper .dataTables_paginate {
-        padding: 1.5rem 0 0.5rem 0;
-        margin: 0;
-        display: flex;
-        justify-content: center;
-        gap: 0.25rem;
-        width: 100%;
-        border-top: 1px solid #e2e8f0;
-    }
-    .dataTables_wrapper .dataTables_paginate .paginate_button {
-        padding: 0.5rem 0.75rem;
-        margin: 0;
-        min-width: 2rem;
-        text-align: center;
-        border: none;
-        background: transparent !important;
-        color: #64748b !important;
-        font-weight: 500;
-        font-size: 0.875rem;
-    }
-    .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-        background: #f1f5f9 !important;
-        color: #2563eb !important;
-    }
-    .dataTables_wrapper .dataTables_paginate .paginate_button.current {
-        background: #2563eb !important;
-        color: white !important;
-        border-radius: 0.25rem;
-    }
-    .dataTables_wrapper .dataTables_paginate .paginate_button.disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-        pointer-events: none;
-    }
-    .dataTables_wrapper .dataTables_paginate .ellipsis {
-        padding: 0.5rem 0.75rem;
-        color: #64748b;
-    }
-    /* Ocultar elementos innecesarios */
-    .dataTables_length,
-    .dataTables_filter,
-    .dataTables_info {
-        display: none !important;
-    }
-    
-    /* Asegurar que el contenedor de la tabla permita scroll horizontal */
-    .dataTables_wrapper {
-        overflow-x: auto !important;
-    }
-    
-    /* Forzar que las columnas de especialización sean visibles */
-    .specialization-column {
-        display: table-cell !important;
-        visibility: visible !important;
-    }
-    @@media (max-width: 768px) {
-        .table thead th,
-        .table tbody td {
-            min-width: 120px; /* Ancho mínimo para celdas */
-        }
-        .table thead th:first-child,
-        .table tbody td:first-child {
-            position: sticky;
-            left: 0;
-            background: white;
-            z-index: 2;
-            box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1);
-        }
-        .table thead th:first-child {
-            background: #f1f5f9;
-        }
-        .table tbody tr:nth-child(even) td:first-child {
-            background-color: #f8fafc;
-        }
-        .table tbody tr:hover td:first-child {
-            background-color: #f1f5f9;
-        }
-        .table thead th:last-child,
-        .table tbody td:last-child {
-            position: sticky;
-            right: 0;
-            background: white;
-            z-index: 2;
-            box-shadow: -2px 0 4px rgba(0, 0, 0, 0.1);
-        }
-        .action-buttons {
-            white-space: nowrap;
-        }
-    }
-    .action-buttons {
-        display: flex;
-        gap: 0.3rem;
-        justify-content: center;
-    }
-    .btn-action {
-        padding: 0.3rem 0.7rem;
-        border-radius: 0.4rem;
-        font-weight: 500;
-        font-size: 0.85rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        transition: all 0.2s;
-        color: white;
-    }
-    .btn-action:hover {
-        transform: translateY(-1px);
-        color: white;
-    }
-    .btn-action i {
-        font-size: 0.85rem;
-    }
-    .btn-edit {
-        background-color: #2563eb;
-        border: none;
-    }
-    .btn-edit:hover {
-        background-color: #1e40af;
-    }
-    .btn-delete {
-        background-color: #ef4444;
-        border: none;
-    }
-    .btn-delete:hover {
-        background-color: #dc2626;
-    }
-    .btn-send-password {
-        background-color: #10b981;
-        border: none;
-    }
-    .btn-send-password:hover {
-        background-color: #059669;
-    }
-    .role-text {
-        font-weight: 600;
-        font-size: 0.875rem;
-        padding: 0.25rem 0;
-    }
-    .role-admin {
-        color: #7c3aed;
-    }
-    .role-teacher {
-        color: #0284c7;
-    }
-    .role-student {
-        color: #059669;
-    }
-    .role-parent {
-        color: #d97706;
-    }
-    .role-director {
-        color: #7c3aed;
-    }
-    .role-contable {
-        color: #0f766e;
-    }
-    .role-secretaria {
-        color: #0369a1;
-    }
-    .role-clubparentsadmin {
-        color: #059669;
-    }
-    .role-qlservices {
-        color: #0d9488;
-    }
-    .role-inspector {
-        color: #7c2d12;
-    }
-</style>
-
-<div class="ks-dir">
+<div class="ks-dir ks-crud">
 
     <div class="ks-drawer-scrim" id="ksUserDrawerScrim" hidden></div>
     <aside class="ks-drawer" id="ksUserDrawer" role="dialog" aria-modal="true" aria-labelledby="ksUserDrawerTitle" aria-hidden="true" tabindex="-1">
@@ -561,9 +192,9 @@
                 </div>
                 </div>
                 <div class="ks-drawer-actions">
+                    <button type="button" id="ksUserDrawerCancel" class="btn btn-outline-secondary">Cancelar</button>
                     <button type="button" id="btnCreateUser" class="btn btn-primary">Crear usuario</button>
                     <button type="button" id="btnUpdateUser" class="btn btn-primary d-none" disabled>Guardar cambios</button>
-                    <button type="button" id="ksUserDrawerCancel" class="btn btn-outline-secondary">Cancelar</button>
                 </div>
         </form>
     </aside>
@@ -721,32 +352,24 @@
                                 }
                             </td>
                             <td>
-                                <div class="action-buttons">
+                                <div class="ks-row-actions action-buttons">
                                     @if (user.Role?.ToLower() != "admin")
                                     {
-                                        <button type="button" class="btn btn-action btn-edit btn-edit-user" data-id="@user.Id" title="Editar" aria-label="Editar usuario">
-                                            <i class="fas fa-edit" aria-hidden="true"></i>
-                                        </button>
-                                        <button type="button" class="btn btn-action btn-delete btn-delete-user" data-id="@user.Id" title="Eliminar" aria-label="Eliminar usuario">
-                                            <i class="fas fa-trash" aria-hidden="true"></i>
-                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-primary btn-edit-user" data-id="@user.Id" title="Editar" aria-label="Editar"><i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span></button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger btn-delete-user" data-id="@user.Id" title="Eliminar" aria-label="Eliminar"><i class="bi bi-trash"></i><span class="ks-btn-label">Eliminar</span></button>
                                     }
                                     else
                                     {
-                                        <button type="button" class="btn btn-action btn-edit" disabled title="No se puede editar usuarios administradores" aria-label="Editar no disponible">
-                                            <i class="fas fa-edit" aria-hidden="true"></i>
-                                        </button>
-                                        <button type="button" class="btn btn-action btn-delete" disabled title="No se puede eliminar usuarios administradores" aria-label="Eliminar no disponible">
-                                            <i class="fas fa-trash" aria-hidden="true"></i>
-                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" disabled title="No se puede editar usuarios administradores" aria-label="Editar no disponible"><i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span></button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" disabled title="No se puede eliminar usuarios administradores" aria-label="Eliminar no disponible"><i class="bi bi-trash"></i><span class="ks-btn-label">Eliminar</span></button>
                                     }
-                                    <button type="button" class="btn btn-action btn-send-password" 
-                                            data-id="@user.Id" 
-                                            data-name="@user.Name" 
-                                            data-email="@user.Email" 
-                                            title="Enviar contraseña por email"
-                                            aria-label="Enviar contraseña por email">
-                                        <i class="fas fa-envelope" aria-hidden="true"></i>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-send-password"
+                                            data-id="@user.Id"
+                                            data-name="@user.Name"
+                                            data-email="@user.Email"
+                                            title="Enviar contraseña"
+                                            aria-label="Enviar contraseña">
+                                        <i class="bi bi-envelope"></i><span class="ks-btn-label">Enviar</span>
                                     </button>
                                 </div>
                                 </td>

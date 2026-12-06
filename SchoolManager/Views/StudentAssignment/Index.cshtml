@@ -177,25 +177,11 @@
     }
 </style>
 
-<div class="student-portal">
-    <div class="portal-header mb-4">
-        <div class="d-flex justify-content-between align-items-center">
-            <div>
-                <h3 class="mb-0"><i class="bi bi-mortarboard-fill me-2"></i>Asignación de Estudiantes</h3>
-            </div>
-            <div class="text-end">
-                <small class="opacity-75">@TimeZoneService.GetTodayLongString()</small>
-            </div>
-        </div>
-    </div>
+<div class="student-portal ks-crud">
 
     <div class="card mb-4">
-        <div class="card-header d-flex align-items-center gap-2">
-            <i class="bi bi-mortarboard-fill text-white fs-4"></i>
-            <span class="fw-bold fs-4">Asignaciones Actuales</span>
-        </div>
         <div class="card-body">
-            <form method="get" asp-controller="StudentAssignment" asp-action="Index" class="row g-3 mb-4 align-items-end">
+            <form method="get" asp-controller="StudentAssignment" asp-action="Index" class="search-bar ks-toolbar align-items-end">
                 <div class="col-md-3">
                     <label for="filterGradeId" class="form-label mb-1 text-secondary fw-semibold">Grado</label>
                     <select name="gradeId" id="filterGradeId" class="form-select">
@@ -248,18 +234,11 @@
                     </select>
                 </div>
                 <div class="col-md-3 d-flex flex-wrap gap-2">
-                    <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-funnel-fill me-1"></i> Filtrar
-                    </button>
+                    <input type="text" id="customSearch" class="form-control" placeholder="Buscar estudiante, correo o grupo..." autocomplete="off" />
+                    <button type="submit" class="btn btn-primary">Filtrar</button>
                     <a asp-controller="StudentAssignment" asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
                 </div>
             </form>
-            <div class="mb-4 d-flex justify-content-center">
-                <div class="search-input position-relative w-50">
-                    <i class="bi bi-search position-absolute" style="left: 1rem; top: 50%; transform: translateY(-50%); font-size: 1.3rem; color: var(--secondary-color);"></i>
-                    <input type="text" id="customSearch" class="form-control form-control-lg ps-5" placeholder="Buscar estudiante, correo o grupo..." autocomplete="off" />
-                </div>
-            </div>
             <div class="table-responsive">
                 <table class="table table-hover table-bordered align-middle text-center" id="asignacionesTable">
                     <thead class="table-primary">
@@ -333,11 +312,13 @@
                                     }
                                 </td>
                                 <td>
-                                    <button type="button" class="btn btn-primary btn-md me-2 px-3 py-1"
+                                    <span class="ks-row-actions">
+                                    <button type="button" class="btn btn-outline-primary btn-sm"
                                             data-bs-toggle="modal" data-bs-target="#gradeGroupModal"
                                             data-student-id="@est.StudentId" data-student-name="@est.FullName">
-                                        <i class="bi bi-pencil-square me-1"></i> Editar
+                                        <i class="bi bi-pencil-square"></i> <span class="ks-btn-label">Editar</span>
                                     </button>
+                                    </span>
                                 </td>
                             </tr>
                         }
@@ -370,9 +351,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-success" id="btnGuardarCambioGrupo">
-                    <i class="bi bi-check-circle me-1"></i> Guardar Cambios
-                </button>
+                <button type="button" class="btn btn-primary" id="btnGuardarCambioGrupo">Guardar cambios</button>
             </div>
         </div>
     </div>

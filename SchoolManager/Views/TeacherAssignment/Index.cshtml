@@ -161,29 +161,14 @@
     }
 </style>
 
-<div class="teacher-portal">
-    <div class="portal-header mb-4">
-        <div class="d-flex justify-content-between align-items-center">
-            <div>
-                <h3 class="mb-0"><i class="bi bi-person-lines-fill me-2"></i>Asignación de Docentes</h3>
-            </div>
-            <div class="text-end">
-                <small class="opacity-75">@TimeZoneService.GetTodayLongString()</small>
-            </div>
-        </div>
-    </div>
+<div class="teacher-portal ks-crud">
     <div class="card mb-4">
-        <div class="card-header d-flex align-items-center gap-2">
-            <i class="bi bi-person-lines-fill text-white fs-4"></i>
-            <span class="fw-bold fs-4">Asignaciones Actuales</span>
+        <div class="search-bar ks-toolbar">
+            <div class="flex-grow-1">
+                <input type="text" id="customSearch" class="form-control" placeholder="Buscar docente, correo o grupo..." autocomplete="off" />
+            </div>
         </div>
         <div class="card-body">
-            <div class="mb-4 d-flex justify-content-center">
-                <div class="search-input position-relative w-50">
-                    <i class="bi bi-search position-absolute" style="left: 1rem; top: 50%; transform: translateY(-50%); font-size: 1.3rem; color: var(--secondary-color);"></i>
-                    <input type="text" id="customSearch" class="form-control form-control-lg ps-5" placeholder="Buscar docente, correo o grupo..." autocomplete="off" />
-                </div>
-            </div>
             <div class="table-responsive">
                 <table class="table table-hover table-bordered align-middle text-center" id="asignacionesTable">
                     <thead class="table-primary">
@@ -251,16 +236,20 @@
                                         <em class="text-muted">Sin asignaciones</em>
                                     }
                                 </td>
-                                <td class="text-center">
-                                    <button type="button" class="btn btn-primary btn-md me-2 px-3 py-1"
+                                <td class="text-end">
+                                    <div class="ks-row-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-primary"
                                             data-bs-toggle="modal" data-bs-target="#editModal"
-                                            data-teacher-id="@t.TeacherId" data-teacher-name="@t.FullName">
-                                        <i class="bi bi-pencil-square me-1"></i> Editar
+                                            data-teacher-id="@t.TeacherId" data-teacher-name="@t.FullName"
+                                            aria-label="Editar" title="Editar">
+                                        <i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span>
                                     </button>
-                                    <button type="button" class="btn btn-danger btn-md px-3 py-1 delete-all-assignments"
-                                            data-teacher-id="@t.TeacherId" data-teacher-name="@t.FullName">
-                                        <i class="bi bi-trash-fill me-1"></i> Eliminar
+                                    <button type="button" class="btn btn-sm btn-outline-danger delete-all-assignments"
+                                            data-teacher-id="@t.TeacherId" data-teacher-name="@t.FullName"
+                                            aria-label="Eliminar" title="Eliminar">
+                                        <i class="bi bi-trash"></i><span class="ks-btn-label">Eliminar</span>
                                     </button>
+                                    </div>
                                 </td>
                             </tr>
                         }
@@ -301,8 +290,7 @@
                     <i class="bi bi-plus-circle me-1"></i> Agregar
                 </button>
                 <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button class="btn btn-success" id="btnSaveAssignments">
-                    <i class="bi bi-check-circle me-1"></i> Guardar Cambios
+                <button class="btn btn-primary" id="btnSaveAssignments">Guardar cambios
                 </button>
             </div>
         </div>

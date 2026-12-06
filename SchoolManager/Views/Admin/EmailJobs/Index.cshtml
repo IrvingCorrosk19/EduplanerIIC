@@ -7,25 +7,8 @@
     var isSuper = (bool)ViewBag.IsSuper;
 }
 
-<div class="content-wrapper">
-    <section class="content-header">
-        <div class="container-fluid">
-            <div class="row mb-2">
-                <div class="col-sm-6">
-                    <h1><i class="fas fa-envelope-open-text mr-2"></i>Lotes de Correo</h1>
-                </div>
-                <div class="col-sm-6">
-                    <ol class="breadcrumb float-sm-right">
-                        <li class="breadcrumb-item"><a href="@Url.Action("Index", "Home")">Inicio</a></li>
-                        <li class="breadcrumb-item active">Lotes de Correo</li>
-                    </ol>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section class="content">
-        <div class="container-fluid">
+<div class="ks-dir">
+        <div class="container-fluid px-0">
 
             @* Tarjetas de métricas *@
             <div class="row">
@@ -88,15 +71,13 @@
             </div>
 
             @* Tabla de lotes *@
+            <div class="search-bar ks-toolbar">
+                <div class="flex-grow-1"></div>
+                <button class="btn btn-outline-secondary" id="btnRefresh" title="Actualizar" type="button">
+                    <i class="fas fa-sync-alt me-1"></i> Actualizar
+                </button>
+            </div>
             <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title"><i class="fas fa-list mr-2"></i>Historial de lotes</h3>
-                    <div class="card-tools">
-                        <button class="btn btn-sm btn-outline-secondary" id="btnRefresh" title="Actualizar">
-                            <i class="fas fa-sync-alt"></i>
-                        </button>
-                    </div>
-                </div>
                 <div class="card-body table-responsive p-0">
                     <table id="tblJobs" class="table table-hover table-striped table-sm">
                         <thead>
@@ -152,7 +133,6 @@
             </div>
 
         </div>
-    </section>
 </div>
 
 @section Scripts {

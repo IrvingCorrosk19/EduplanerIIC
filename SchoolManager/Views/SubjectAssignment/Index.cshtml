@@ -2,7 +2,7 @@
 
 @{
     Layout = "_AdminLayout";
-    ViewData["Title"] = "Catálogo de Materias";
+    ViewData["Title"] = "Catálogo de asignaciones";
 }
 
 <style>
@@ -114,45 +114,22 @@
     }
 </style>
 
-<div class="container-fluid">
-    <!-- ENCABEZADO AZUL -->
-    <div class="portal-header d-flex justify-content-between align-items-center mb-4">
-        <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-journal-bookmark-fill fs-2 text-white"></i>
-            <h3 class="mb-0">Catálogo de Materias</h3>
-        </div>
-        <div class="text-end">
-            <small>@TimeZoneService.GetTodayLongString()</small>
-        </div>
-    </div>
-
+<div class="container-fluid ks-crud">
     <div class="card card-primary card-outline">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <div>
-                <i class="bi bi-journal-bookmark-fill me-2"></i> Asignaciones Actuales
+        <div class="search-bar ks-toolbar">
+            <div class="flex-grow-1">
+                <input type="text" id="searchAssignments" class="form-control" placeholder="Buscar por especialidad, área, materia, grado, grupo o estado..." autocomplete="off">
             </div>
-            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createModal">
-                <i class="bi bi-plus-circle me-2"></i> Crear Asignación
+            <button class="btn btn-outline-secondary" type="button" id="clearSearch" title="Limpiar búsqueda">Limpiar</button>
+            <button type="button" class="btn btn-outline-secondary" id="clearAllFilters" title="Limpiar todos los filtros">Filtros</button>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createModal">
+                <i class="bi bi-plus me-1"></i> Nueva asignación
             </button>
         </div>
-        <!-- Barra de búsqueda -->
-        <div class="search-bar d-flex justify-content-center align-items-center" style="margin-top: 1rem; margin-bottom: 1rem;">
-            <div class="input-group" style="max-width: 500px; width: 100%;">
-                <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
-                <input type="text" id="searchAssignments" class="form-control border-start-0" placeholder="Buscar por especialidad, área, materia, grado, grupo o estado..." autocomplete="off">
-                <button class="btn btn-outline-secondary border-start-0" type="button" id="clearSearch" title="Limpiar búsqueda">
-                    <i class="bi bi-x-circle"></i>
-                </button>
-            </div>
-        </div>
-        <!-- Contador de resultados y botón limpiar filtros -->
-        <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2 px-2">
             <small class="text-muted" id="searchResultsCount">
                 Mostrando <span id="visibleCount">@Model.Count()</span> de <span id="totalCount">@Model.Count()</span> asignaciones
             </small>
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="clearAllFilters" title="Limpiar todos los filtros">
-                <i class="bi bi-arrow-clockwise me-1"></i> Limpiar Filtros
-            </button>
         </div>
         <div class="card-body">
             <div class="table-responsive">
@@ -227,23 +204,25 @@
                                 </td>
                                 <td>@item.GradeLevelName</td>
                                 <td>@item.GroupName</td>
-                                <td class="d-flex justify-content-start align-items-center">
-                                    <button type="button" class="btn btn-sm btn-primary me-2" data-bs-toggle="modal" data-bs-target="#editModal"
+                                <td class="text-end">
+                                    <div class="ks-row-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal"
                                             data-assignment-id="@item.Id"
                                             data-specialty-name="@item.SpecialtyName"
                                             data-area-name="@item.AreaName"
                                             data-subject-name="@item.SubjectName"
                                             data-grade-name="@item.GradeLevelName"
-                                            data-group-name="@item.GroupName">
-                                        <i class="bi bi-pencil-square"></i> Editar
+                                            data-group-name="@item.GroupName"
+                                            aria-label="Editar" title="Editar">
+                                        <i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span>
                                     </button>
-                                    <a href="@Url.Action("ChangeStatus", new { id = item.Id })" class="btn btn-sm @(item.Status == "Active" ? "btn-danger" : "btn-success")">
-                                        <i class="bi @(item.Status == "Active" ? "bi-pause-circle" : "bi-play-circle")"></i>
-                                        @(item.Status == "Active" ? "Desactivar" : "Activar")
+                                    <a href="@Url.Action("ChangeStatus", new { id = item.Id })" class="btn btn-sm btn-outline-secondary" aria-label="@(item.Status == "Active" ? "Desactivar" : "Activar")">
+                                        <i class="bi @(item.Status == "Active" ? "bi-pause-circle" : "bi-play-circle")"></i><span class="ks-btn-label">@(item.Status == "Active" ? "Desactivar" : "Activar")</span>
                                     </a>
-                                    <button type="button" class="btn btn-sm btn-danger btn-delete-assignment ms-2" data-assignment-id="@item.Id">
-                                        <i class="bi bi-trash"></i> Eliminar
+                                    <button type="button" class="btn btn-sm btn-outline-danger btn-delete-assignment" data-assignment-id="@item.Id" aria-label="Eliminar" title="Eliminar">
+                                        <i class="bi bi-trash"></i><span class="ks-btn-label">Eliminar</span>
                                     </button>
+                                    </div>
                                 </td>
                             </tr>
                             i++;
@@ -297,7 +276,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="button" class="btn btn-success" id="btnSaveChanges">Guardar Cambios</button>
+                        <button type="button" class="btn btn-primary" id="btnSaveChanges">Guardar cambios</button>
                     </div>
                 </form>
             </div>
@@ -363,7 +342,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="button" class="btn btn-success" id="btnCreateAssignment">Crear Asignación</button>
+                        <button type="button" class="btn btn-primary" id="btnCreateAssignment">Crear asignación</button>
                     </div>
                 </form>
             </div>

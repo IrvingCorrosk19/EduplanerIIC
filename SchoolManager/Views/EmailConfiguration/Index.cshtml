@@ -1,26 +1,16 @@
 @model List<SchoolManager.Dtos.EmailConfigurationDto>
 @{
-    ViewData["Title"] = "Configuraciones de Email";
+    ViewData["Title"] = "Configuración de email";
     Layout = "_AdminLayout";
 }
 
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">
-                        <i class="fas fa-envelope me-2"></i>
-                        Configuraciones de Email
-                    </h3>
-                    <div class="card-tools">
-                        <a asp-action="Create" class="btn btn-primary">
-                            <i class="fas fa-plus me-1"></i>
-                            Nueva Configuración
-                        </a>
-                    </div>
-                </div>
-                <div class="card-body">
+<div class="ks-dir">
+            <div class="search-bar ks-toolbar">
+                <div class="flex-grow-1"></div>
+                <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus me-1"></i> Nueva configuración</a>
+            </div>
+            <div class="table-container">
+                <div class="card-body p-0">
                     @if (TempData["SuccessMessage"] != null)
                     {
                         <div class="alert alert-success alert-dismissible fade show" role="alert">

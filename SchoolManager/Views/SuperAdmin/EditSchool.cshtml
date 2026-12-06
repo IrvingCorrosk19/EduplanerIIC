@@ -5,7 +5,7 @@
     Layout = "_SuperAdminLayout";
 }
 
-<div class="container mt-4">
+<div class="container mt-4 ks-form" style="max-width:none">
     <div class="row justify-content-center">
         <div class="col-md-8">
             <div class="card shadow">
@@ -97,12 +97,8 @@
 
                         <div class="card-footer bg-transparent border-0">
                             <div class="d-flex justify-content-between">
-                                <a asp-action="ListSchools" class="btn btn-secondary">
-                                    <i class="fas fa-arrow-left me-2"></i>Volver
-                                </a>
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="fas fa-save me-2"></i>Guardar Cambios
-                                </button>
+                                <a asp-action="ListSchools" class="btn btn-outline-secondary">Cancelar</a>
+                                <button type="submit" class="btn btn-primary">Guardar cambios</button>
                             </div>
                         </div>
                     </form>

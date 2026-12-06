@@ -5,44 +5,18 @@
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
 }
 
-<div class="content-wrapper">
-    <div class="content-header">
-        <div class="container-fluid">
-            <div class="row mb-2">
-                <div class="col-sm-6">
-                    <h1 class="m-0">
-                        <i class="bi bi-people-fill me-2"></i>
-                        Asignaciones de Consejeros
-                    </h1>
-                </div>
-                <div class="col-sm-6">
-                    <ol class="breadcrumb float-sm-right">
-                        <li class="breadcrumb-item"><a href="@Url.Action("Index", "Home")">Inicio</a></li>
-                        <li class="breadcrumb-item active">Asignaciones de Consejeros</li>
-                    </ol>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <section class="content">
-        <div class="container-fluid">
-            <!-- Mensajes de éxito y error -->
+<div class="ks-dir">
             <div id="alertContainer"></div>
-
-            <div class="row">
-                <!-- Formulario de Asignación -->
-                <div class="col-md-4">
-                    <div class="card">
-                        <div class="card-header">
-                            <h3 class="card-title">
-                                <i class="bi bi-plus-circle me-2"></i>
-                                <span id="formTitle">Nueva Asignación</span>
-                            </h3>
-                        </div>
+            <div class="ks-drawer-scrim" id="ksCounselorDrawerScrim" hidden></div>
+            <aside class="ks-drawer" id="ksCounselorDrawer" role="dialog" aria-modal="true" aria-labelledby="formTitle" aria-hidden="true" tabindex="-1">
+                <div class="ks-drawer-h">
+                    <h2 id="formTitle">Nueva asignación</h2>
+                    <button type="button" class="ks-icon-btn" id="ksCounselorDrawerClose" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="ks-drawer-form">
                         <form id="assignmentForm">
                             @Html.AntiForgeryToken()
-                            <div class="card-body">
+                            <div class="ks-drawer-body">
                                 <div asp-validation-summary="ModelOnly" class="text-danger"></div>
                                 
                                 <!-- Usuario Consejero -->
@@ -123,38 +97,27 @@
                                 <input type="hidden" id="groupId" />
                                 <input type="hidden" id="schoolId" value="@ViewBag.SchoolId" />
                             </div>
-                            <div class="card-footer">
-                                <div class="d-flex justify-content-between">
-                                    <button type="button" id="cancelBtn" class="btn btn-secondary" style="display: none;">
-                                        <i class="bi bi-x-circle me-1"></i>
-                                        Cancelar
-                                    </button>
-                                    <button type="submit" id="submitBtn" class="btn btn-primary">
-                                        <i class="bi bi-check-circle me-1"></i>
-                                        <span id="submitText">Crear Asignación</span>
-                                    </button>
-                                </div>
+                            <div class="ks-drawer-actions">
+                                <button type="button" id="cancelBtn" class="btn btn-outline-secondary">Cancelar</button>
+                                <button type="submit" id="submitBtn" class="btn btn-primary">
+                                    <span id="submitText">Crear asignación</span>
+                                </button>
                             </div>
                         </form>
-                    </div>
                 </div>
+            </aside>
 
-                <!-- Lista de Asignaciones -->
-                <div class="col-md-8">
-                    <div class="card">
-                        <div class="card-header">
-                            <h3 class="card-title">
-                                <i class="bi bi-list-ul me-2"></i>
-                                Lista de Asignaciones
-                            </h3>
-                            <p class="card-text small text-muted mb-0 mt-1">
-                                Muestra todas las asignaciones registradas en esta escuela (activas e inactivas).
-                            </p>
-                        </div>
-                        <div class="card-body">
+            <div class="search-bar ks-toolbar">
+                <div class="flex-grow-1">
+                    <input type="text" id="searchCounselors" class="form-control" placeholder="Buscar consejero o combinación..." autocomplete="off">
+                </div>
+                <button type="button" class="btn btn-primary" id="btnNewCounselor" aria-haspopup="dialog" aria-controls="ksCounselorDrawer"><i class="bi bi-plus me-1"></i> Nueva asignación</button>
+            </div>
+            <div class="table-container">
+                        <div class="card-body p-0">
                             <div class="table-responsive">
                                 <table class="table table-striped table-hover" id="assignmentsTable">
-                                    <thead class="table-dark">
+                                    <thead>
                                         <tr>
                                             <th>
                                                 <i class="bi bi-person me-1"></i>
@@ -269,12 +232,7 @@
                                     </tbody>
                                 </table>
                             </div>
-                        </div>
-                    </div>
-                </div>
             </div>
-        </div>
-    </section>
 </div>
 
 @section Scripts {
@@ -283,6 +241,22 @@
             let isEditMode = false;
             let currentAssignmentId = null;
             const tempEditOptionClass = 'temp-edit-option';
+            var counselorUi = (window.KsCrud && KsCrud.bindDrawer) ? KsCrud.bindDrawer({
+                drawer: '#ksCounselorDrawer',
+                scrim: '#ksCounselorDrawerScrim',
+                close: '#ksCounselorDrawerClose',
+                title: '#formTitle'
+            }) : { open: function(){}, close: function(){} };
+            $('#btnNewCounselor').on('click', function () {
+                resetForm();
+                counselorUi.open({ title: 'Nueva asignación', createLabel: 'Crear asignación' });
+            });
+            $('#searchCounselors').on('input', function () {
+                var q = this.value.toLowerCase();
+                $('#assignmentsTable tbody tr').each(function () {
+                    $(this).toggle($(this).text().toLowerCase().indexOf(q) !== -1);
+                });
+            });
 
             // Manejar selección de combinación grado-grupo
             $('#gradeGroupCombination').on('change', function() {
@@ -330,6 +304,7 @@
                         if (response.success) {
                             showAlert('success', response.message);
                             resetForm();
+                            counselorUi.close();
                             loadAssignments();
                         } else {
                             showAlert('danger', response.message);
@@ -366,6 +341,7 @@
                         if (response.success) {
                             showAlert('success', response.message);
                             resetForm();
+                            counselorUi.close();
                             loadAssignments();
                         } else {
                             showAlert('danger', response.message);
@@ -454,14 +430,9 @@
                             }
 
                             // Cambiar el formulario a modo edición
-                            $('#formTitle').text('Editar Asignación');
-                            $('#submitText').text('Actualizar Asignación');
-                            $('#cancelBtn').show();
-
-                            // Scroll al formulario
-                            $('html, body').animate({
-                                scrollTop: $('#assignmentForm').offset().top - 100
-                            }, 500);
+                            $('#formTitle').text('Editar asignación');
+                            $('#submitText').text('Guardar cambios');
+                            counselorUi.open({ edit: true, title: 'Editar asignación', updateLabel: 'Guardar cambios' });
                         } else {
                             showAlert('danger', response.message);
                         }
@@ -512,6 +483,7 @@
             // Manejar clic en botón cancelar
             $('#cancelBtn').on('click', function() {
                 resetForm();
+                counselorUi.close();
             });
 
             // Función para resetear el formulario
@@ -521,9 +493,8 @@
                 $('#assignmentForm')[0].reset();
                 $('.' + tempEditOptionClass).remove();
                 $('#gradeId, #groupId').val('');
-                $('#formTitle').text('Nueva Asignación');
-                $('#submitText').text('Crear Asignación');
-                $('#cancelBtn').hide();
+                $('#formTitle').text('Nueva asignación');
+                $('#submitText').text('Crear asignación');
                 clearErrors();
             }
 

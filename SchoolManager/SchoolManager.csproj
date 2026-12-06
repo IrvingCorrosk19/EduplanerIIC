@@ -58,6 +58,8 @@
     <Content Remove="EVIDENCIAS_KRONOSCHOOL_REDISENO_GENERAL_UI_UX\**" />
     <Content Remove="EVIDENCIAS_KRONOSCHOOL_CATALOGO_ACADEMICO\**" />
     <Content Remove="KRONOSCHOOL_CATALOGO_ACADEMICO_UI_UX_QA\**" />
+    <Content Remove="EVIDENCIAS_KRONOSCHOOL_UNIFICACION_CRUD\**" />
+    <Content Remove="KRONOSCHOOL_UNIFICACION_CRUD_QA\**" />
     <Content Remove="KRONOSCHOOL_REDISENO_GENERAL_UI_UX_QA\**" />
     <Content Remove="LatoFont\**" />
   </ItemGroup>
