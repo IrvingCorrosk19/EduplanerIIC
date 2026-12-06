@@ -744,9 +744,25 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
   right: 0;
   min-width: 118px !important;
   width: 118px !important;
-  background: var(--ks-surface);
+  background: var(--ks-surface) !important;
   z-index: 2;
   box-shadow: -8px 0 8px -8px rgba(15, 23, 42, 0.12);
+}
+.ks-app .table-container,
+.ks-app .table-responsive,
+.ks-app .table {
+  background: var(--ks-surface) !important;
+}
+.ks-app .table thead th {
+  background: var(--ks-bg) !important;
+  color: var(--ks-muted) !important;
+}
+.ks-app .table tbody td {
+  color: var(--ks-text) !important;
+  background: transparent;
+}
+.ks-app .table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--ks-bg) 70%, var(--ks-surface)) !important;
 }
 .ks-app #users-table td { white-space: nowrap; }
 .ks-app #users-table td:first-child,
@@ -775,4 +791,9 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
 @media (max-width: 760px) {
   body.ks-app { overflow-x: hidden; }
   .ks-app .container-fluid { padding-left: 0; padding-right: 0; }
+  .ks-app #users-table thead th:last-child,
+  .ks-app #users-table tbody td:last-child {
+    position: static;
+    box-shadow: none;
+  }
 }

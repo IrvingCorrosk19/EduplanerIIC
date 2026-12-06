@@ -131,7 +131,7 @@
                 <div class="d-flex align-items-center gap-2 min-width-0">
                     <button type="button" class="ks-icon-btn ks-menu-mobile" id="ksMobileMenu" aria-label="Menú" aria-expanded="false" aria-controls="ksRail"><i class="fas fa-bars"></i></button>
                     <div class="ks-crumbs">
-                        <span class="ks-crumbs-path">@crumbSection / @crumbPage</span>
+                        <span class="ks-crumbs-path">@(controller == "Home" || string.Equals(crumbSection, crumbPage, StringComparison.OrdinalIgnoreCase) ? crumbPage : crumbSection + " / " + crumbPage)</span>
                         <h1>@crumbPage</h1>
                     </div>
                 </div>
