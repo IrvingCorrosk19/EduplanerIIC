@@ -18,7 +18,13 @@ public partial class Prematriculation
     
     public Guid PrematriculationPeriodId { get; set; }
     
-    public string Status { get; set; } = null!; // Pendiente, Prematriculado, Pagado, Matriculado, Rechazado
+    public string Status { get; set; } = null!; // Pendiente, Prematriculado, Aprobado, Pagado, Matriculado, Rechazado, Cancelado
+
+    public Guid? StudentAssignmentId { get; set; }
+
+    public Guid? ApprovedBy { get; set; }
+
+    public DateTime? ApprovedAt { get; set; }
     
     public int? FailedSubjectsCount { get; set; }
     
@@ -53,6 +59,10 @@ public partial class Prematriculation
     public virtual Group? Group { get; set; }
     
     public virtual PrematriculationPeriod PrematriculationPeriod { get; set; } = null!;
+
+    public virtual StudentAssignment? StudentAssignment { get; set; }
+
+    public virtual User? ApprovedByUser { get; set; }
     
     public virtual User? ConfirmedByUser { get; set; }
     

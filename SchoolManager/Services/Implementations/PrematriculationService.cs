@@ -264,80 +264,70 @@ public class PrematriculationService : IPrematriculationService
 
     public async Task<Prematriculation> CreatePrematriculationAsync(PrematriculationCreateDto dto, Guid? parentId)
     {
-        // Obtener el período de prematrícula activo
         var period = await _context.PrematriculationPeriods
-            .FirstOrDefaultAsync(p => p.Id == dto.PrematriculationPeriodId);
+            .Include(p => p.AcademicYear)
+            .FirstOrDefaultAsync(p => p.Id == dto.PrematriculationPeriodId)
+            ?? throw new Exception("Período de prematrícula no encontrado");
 
-        if (period == null)
-            throw new Exception("Período de prematrícula no encontrado");
-
-        // Verificar que el período esté activo
         var now = DateTime.UtcNow;
-        if (!period.IsActive || period.StartDate > now || period.EndDate < now)
+        if (!PrematriculationWorkflow.PeriodAcceptsRequests(period.IsActive, period.StartDate, period.EndDate, now))
             throw new Exception("El período de prematrícula no está disponible");
 
-        // Obtener información del estudiante y su escuela
-        var student = await _context.Users
-            .Include(u => u.SchoolNavigation)
-            .FirstOrDefaultAsync(u => u.Id == dto.StudentId);
-
-        if (student == null)
-            throw new Exception("Estudiante no encontrado");
-
+        var student = await _context.Users.FirstOrDefaultAsync(u => u.Id == dto.StudentId)
+            ?? throw new Exception("Estudiante no encontrado");
+        if (!GuardianLinkRules.IsStudentRole(student.Role))
+            throw new Exception("El usuario seleccionado no es un estudiante.");
         var schoolId = student.SchoolId ?? throw new Exception("Estudiante no tiene escuela asignada");
-
-        // Verificar que el estudiante pertenezca a la escuela del período
         if (period.SchoolId != schoolId)
             throw new Exception("El estudiante no pertenece a la escuela del período");
 
-        // Validar duplicados: verificar si el estudiante ya tiene una prematrícula activa para este período
+        if (dto.GradeId == Guid.Empty || dto.GroupId == Guid.Empty)
+            throw new Exception("Debe indicar grado y grupo del catálogo.");
+
+        var grade = await _context.GradeLevels.FirstOrDefaultAsync(g => g.Id == dto.GradeId);
+        var group = await _context.Groups.Include(g => g.ShiftNavigation)
+            .FirstOrDefaultAsync(g => g.Id == dto.GroupId);
+        if (grade == null || group == null)
+            throw new Exception("Grado o grupo no válido.");
+        var catalogError = EnrollmentPlacementRules.ValidateCatalogScope(
+            grade.SchoolId, group.SchoolId, group.ShiftNavigation?.SchoolId, schoolId, dto.GradeId, dto.GroupId);
+        if (catalogError != null)
+            throw new Exception(catalogError);
+        if (!string.IsNullOrWhiteSpace(group.Grade) &&
+            !string.Equals(group.Grade.Trim(), grade.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+            throw new Exception("El grupo no corresponde al grado seleccionado.");
+
         var existingPrematriculation = await _context.Prematriculations
-            .Where(p => p.StudentId == dto.StudentId 
+            .Where(p => p.StudentId == dto.StudentId
                 && p.PrematriculationPeriodId == dto.PrematriculationPeriodId
-                && p.Status != "Cancelado" && p.Status != "Rechazado")
+                && p.Status != PrematriculationWorkflow.Cancelado
+                && p.Status != PrematriculationWorkflow.Rechazado)
             .FirstOrDefaultAsync();
-
         if (existingPrematriculation != null)
-        {
             throw new Exception($"El estudiante ya tiene una prematrícula activa para este período con estado: {existingPrematriculation.Status}");
-        }
 
-        // Verificar si es estudiante nuevo
         var isNewStudent = await IsNewStudentAsync(dto.StudentId);
-
-        // Para estudiantes nuevos, validar documentos requeridos
         if (isNewStudent)
         {
             var hasDocuments = await ValidateRequiredDocumentsAsync(dto.StudentId);
             if (!hasDocuments)
                 throw new Exception("El estudiante de nuevo ingreso debe tener documentos completos (cédula, fecha de nacimiento, nombre completo y contacto)");
-
-            // Validar acudiente si es menor de edad
-            var parentValid = await ValidateParentRequiredAsync(dto.StudentId);
-            if (!parentValid)
-                throw new Exception("Los estudiantes menores de 18 años deben tener un acudiente asignado");
-
         }
 
-        // Validar condición académica (solo para estudiantes existentes)
         int failedSubjects = 0;
         bool academicConditionValid = true;
-        
         if (!isNewStudent)
         {
             failedSubjects = await GetFailedSubjectsCountAsync(dto.StudentId);
             academicConditionValid = failedSubjects <= 3;
-
             if (!academicConditionValid)
-            {
                 throw new Exception($"El estudiante no puede participar en la prematrícula por exceder el límite de materias reprobadas ({failedSubjects} materias reprobadas, máximo permitido: 3)");
-            }
         }
 
-        // Generar código de prematrícula
-        var prematriculationCode = await GeneratePrematriculationCodeAsync();
+        var hasCapacity = await CheckGroupCapacityAsync(dto.GroupId);
+        if (!hasCapacity)
+            throw new Exception("El grupo seleccionado no tiene cupos disponibles");
 
-        // Crear la prematrícula
         var prematriculation = new Prematriculation
         {
             Id = Guid.NewGuid(),
@@ -347,60 +337,33 @@ public class PrematriculationService : IPrematriculationService
             GradeId = dto.GradeId,
             GroupId = dto.GroupId,
             PrematriculationPeriodId = dto.PrematriculationPeriodId,
-            Status = "Pendiente",
+            Status = PrematriculationWorkflow.Prematriculado,
             FailedSubjectsCount = failedSubjects,
             AcademicConditionValid = academicConditionValid,
-            PrematriculationCode = prematriculationCode,
+            PrematriculationCode = await GeneratePrematriculationCodeAsync(),
             CreatedAt = DateTime.UtcNow
         };
-
-        // Log si es estudiante nuevo
-        if (isNewStudent)
-        {
-            _logger.LogInformation("Prematrícula para estudiante nuevo ingreso: {StudentId}", dto.StudentId);
-        }
-
-        // Si se especificó un grupo, verificar cupo
-        if (dto.GroupId.HasValue)
-        {
-            var hasCapacity = await CheckGroupCapacityAsync(dto.GroupId.Value);
-            if (!hasCapacity)
-                throw new Exception("El grupo seleccionado no tiene cupos disponibles");
-        }
-
         _context.Prematriculations.Add(prematriculation);
-        await _context.SaveChangesAsync();
-
-        // Si está habilitada la asignación automática, asignar grupo después de crear
-        if (period.AutoAssignByShift && !dto.GroupId.HasValue && dto.GradeId.HasValue)
+        try
         {
-            try
-            {
-                var assignedGroup = await AutoAssignGroupAsync(prematriculation.Id);
-                if (assignedGroup.GroupId.HasValue)
-                {
-                    prematriculation.GroupId = assignedGroup.GroupId;
-                    _context.Prematriculations.Update(prematriculation);
-                    await _context.SaveChangesAsync();
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "No se pudo asignar grupo automáticamente para prematrícula {PrematriculationId}", prematriculation.Id);
-            }
-        }
-
-        // Actualizar estado a Prematriculado si todo está bien
-        if (prematriculation.Status == "Pendiente")
-        {
-            prematriculation.Status = "Prematriculado";
-            _context.Prematriculations.Update(prematriculation);
             await _context.SaveChangesAsync();
         }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException pg && pg.SqlState == "23505")
+        {
+            throw new Exception("El estudiante ya tiene una prematrícula activa para este período.");
+        }
 
-        _logger.LogInformation("Prematrícula creada: {PrematriculationId} para estudiante {StudentId}", 
-            prematriculation.Id, dto.StudentId);
-
+        _context.PrematriculationHistories.Add(new PrematriculationHistory
+        {
+            Id = Guid.NewGuid(),
+            PrematriculationId = prematriculation.Id,
+            PreviousStatus = PrematriculationWorkflow.Pendiente,
+            NewStatus = PrematriculationWorkflow.Prematriculado,
+            ChangedBy = parentId,
+            ChangedAt = DateTime.UtcNow,
+            AdditionalInfo = "Solicitud enviada"
+        });
+        await _context.SaveChangesAsync();
         return prematriculation;
     }
 
@@ -498,6 +461,76 @@ public class PrematriculationService : IPrematriculationService
         return failedSubjects <= 3;
     }
 
+    public async Task<List<PrematriculationDto>> ListInboxAsync(
+        Guid schoolId, Guid? yearId, Guid? periodId, string? status, string? search)
+    {
+        var query = _context.Prematriculations
+            .Include(p => p.Student)
+            .Include(p => p.Grade)
+            .Include(p => p.Group).ThenInclude(g => g!.ShiftNavigation)
+            .Include(p => p.PrematriculationPeriod).ThenInclude(pe => pe.AcademicYear)
+            .Include(p => p.Parent)
+            .Where(p => p.SchoolId == schoolId);
+
+        if (periodId.HasValue)
+            query = query.Where(p => p.PrematriculationPeriodId == periodId.Value);
+        if (yearId.HasValue)
+            query = query.Where(p => p.PrematriculationPeriod.AcademicYearId == yearId.Value);
+        if (!string.IsNullOrWhiteSpace(status))
+            query = query.Where(p => p.Status == status);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var q = search.Trim().ToLower();
+            query = query.Where(p =>
+                (p.Student.Name + " " + p.Student.LastName).ToLower().Contains(q)
+                || (p.Student.DocumentId ?? "").ToLower().Contains(q)
+                || (p.PrematriculationCode ?? "").ToLower().Contains(q));
+        }
+
+        var rows = await query.OrderByDescending(p => p.CreatedAt).ToListAsync();
+        return rows.Select(MapDto).ToList();
+    }
+
+    public async Task<PrematriculationDto?> GetDetailDtoAsync(Guid schoolId, Guid id)
+    {
+        var row = await _context.Prematriculations
+            .Include(p => p.Student)
+            .Include(p => p.Grade)
+            .Include(p => p.Group).ThenInclude(g => g!.ShiftNavigation)
+            .Include(p => p.PrematriculationPeriod).ThenInclude(pe => pe.AcademicYear)
+            .Include(p => p.Parent)
+            .Include(p => p.Payments)
+            .FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId);
+        return row == null ? null : MapDto(row);
+    }
+
+    public async Task<Prematriculation> ApprovePrematriculationAsync(Guid prematriculationId, Guid approvedBy)
+    {
+        var prematriculation = await _context.Prematriculations
+            .FirstOrDefaultAsync(p => p.Id == prematriculationId)
+            ?? throw new Exception("Prematrícula no encontrada");
+        if (!PrematriculationWorkflow.CanApprove(prematriculation.Status))
+            throw new Exception("La solicitud no puede aprobarse en su estado actual.");
+
+        var previous = prematriculation.Status;
+        prematriculation.Status = PrematriculationWorkflow.Aprobado;
+        prematriculation.ApprovedBy = approvedBy;
+        prematriculation.ApprovedAt = DateTime.UtcNow;
+        prematriculation.UpdatedAt = DateTime.UtcNow;
+        _context.PrematriculationHistories.Add(new PrematriculationHistory
+        {
+            Id = Guid.NewGuid(),
+            PrematriculationId = prematriculation.Id,
+            PreviousStatus = previous,
+            NewStatus = PrematriculationWorkflow.Aprobado,
+            ChangedBy = approvedBy,
+            ChangedAt = DateTime.UtcNow,
+            AdditionalInfo = "Solicitud aprobada. La matrícula se confirma de forma manual."
+        });
+        await _context.SaveChangesAsync();
+        return prematriculation;
+    }
+
     public async Task<Prematriculation> ConfirmMatriculationAsync(Guid prematriculationId, Guid? confirmedBy = null)
     {
         var prematriculation = await _context.Prematriculations
@@ -506,267 +539,58 @@ public class PrematriculationService : IPrematriculationService
             .Include(p => p.Grade)
             .Include(p => p.Group)
             .Include(p => p.PrematriculationPeriod)
-            .FirstOrDefaultAsync(p => p.Id == prematriculationId);
+            .FirstOrDefaultAsync(p => p.Id == prematriculationId)
+            ?? throw new Exception("Prematrícula no encontrada");
 
-        if (prematriculation == null)
-            throw new Exception("Prematrícula no encontrada");
+        if (prematriculation.Status == PrematriculationWorkflow.Matriculado)
+            return prematriculation;
+        if (!PrematriculationWorkflow.CanConfirm(prematriculation.Status))
+            throw new Exception("Solo se confirma una solicitud aprobada. El pago no sustituye la confirmación.");
 
-        // Validar que el estado permita la confirmación de matrícula
-        if (prematriculation.Status == "Matriculado")
-            throw new Exception("La matrícula ya está confirmada");
+        var period = prematriculation.PrematriculationPeriod
+            ?? await _context.PrematriculationPeriods.FirstOrDefaultAsync(p => p.Id == prematriculation.PrematriculationPeriodId)
+            ?? throw new Exception("Período de prematrícula no encontrado");
+        if (!period.AcademicYearId.HasValue)
+            throw new Exception("El período no tiene año lectivo de destino.");
 
-        if (prematriculation.Status == "Rechazado")
-            throw new Exception("No se puede confirmar una prematrícula rechazada");
+        var destYear = await _context.AcademicYears.FirstOrDefaultAsync(y => y.Id == period.AcademicYearId.Value)
+            ?? throw new Exception("El año lectivo de destino no existe.");
+        if (destYear.SchoolId != prematriculation.SchoolId)
+            throw new Exception("El año lectivo no pertenece al colegio.");
+        if (destYear.ClosedAt.HasValue)
+            throw new Exception("No se puede confirmar la matrícula en un año lectivo cerrado.");
 
-        if (prematriculation.Status == "Cancelado")
-            throw new Exception("No se puede confirmar una prematrícula cancelada");
+        if (!prematriculation.GradeId.HasValue || !prematriculation.GroupId.HasValue)
+            throw new Exception("La solicitud debe tener grado y grupo del catálogo.");
 
-        // ASIGNACIÓN AUTOMÁTICA DE GRADO Y GRUPO si no están asignados
+        var grade = await _context.GradeLevels.FirstOrDefaultAsync(g => g.Id == prematriculation.GradeId.Value);
+        var group = await _context.Groups.Include(g => g.ShiftNavigation)
+            .FirstOrDefaultAsync(g => g.Id == prematriculation.GroupId.Value);
+        if (grade == null || group == null)
+            throw new Exception("Grado o grupo no válido.");
+        var catalogError = EnrollmentPlacementRules.ValidateCatalogScope(
+            grade.SchoolId, group.SchoolId, group.ShiftNavigation?.SchoolId,
+            prematriculation.SchoolId, grade.Id, group.Id);
+        if (catalogError != null)
+            throw new Exception(catalogError);
 
-        // Función helper para extraer número del grado (ej: "5°" -> 5)
-        int? ExtractGradeNumber(string? gradeName)
-        {
-            if (string.IsNullOrEmpty(gradeName))
-                return null;
-            
-            var match = System.Text.RegularExpressions.Regex.Match(gradeName, @"(\d+)");
-            if (match.Success && int.TryParse(match.Value, out int gradeNum))
-                return gradeNum;
-            
-            return null;
-        }
-
-        // Asignar grado automáticamente si no está asignado
-        if (!prematriculation.GradeId.HasValue)
-        {
-            // Obtener el grado actual del estudiante
-            var currentGrade = await _context.StudentAssignments
-                .Where(sa => sa.StudentId == prematriculation.StudentId)
-                .OrderByDescending(sa => sa.CreatedAt)
-                .Include(sa => sa.Grade)
-                .Select(sa => sa.Grade)
-                .FirstOrDefaultAsync();
-
-            if (currentGrade != null)
-            {
-                var currentGradeNum = ExtractGradeNumber(currentGrade.Name);
-                var allGrades = await _context.GradeLevels.ToListAsync();
-
-                if (currentGradeNum.HasValue)
-                {
-                    // Buscar el siguiente nivel o el mismo (repetir)
-                    var nextGrade = allGrades.FirstOrDefault(g =>
-                    {
-                        var gradeNum = ExtractGradeNumber(g.Name);
-                        return gradeNum.HasValue && gradeNum.Value == currentGradeNum.Value + 1; // Siguiente
-                    });
-
-                    if (nextGrade != null)
-                    {
-                        prematriculation.GradeId = nextGrade.Id;
-                        _logger.LogInformation("Grado {GradeName} asignado automáticamente al estudiante {StudentId} (siguiente nivel desde {CurrentGrade})",
-                            nextGrade.Name, prematriculation.StudentId, currentGrade.Name);
-                    }
-                    else
-                    {
-                        // Si no hay siguiente nivel, asignar el mismo (repetir)
-                        prematriculation.GradeId = currentGrade.Id;
-                        _logger.LogInformation("Grado {GradeName} asignado automáticamente al estudiante {StudentId} (repetir mismo grado)",
-                            currentGrade.Name, prematriculation.StudentId);
-                    }
-                }
-                else
-                {
-                    // Si no se puede extraer el número, usar el primer grado disponible
-                    var firstGrade = allGrades.FirstOrDefault();
-                    if (firstGrade != null)
-                    {
-                        prematriculation.GradeId = firstGrade.Id;
-                        _logger.LogWarning("No se pudo determinar el siguiente grado para {StudentId}, se asignó el primer grado disponible {GradeName}",
-                            prematriculation.StudentId, firstGrade.Name);
-                    }
-                }
-            }
-            else
-            {
-                // Si no tiene grado actual, verificar si es estudiante nuevo
-                var isNewStudent = await IsNewStudentAsync(prematriculation.StudentId);
-                
-                if (isNewStudent)
-                {
-                    // Para estudiantes nuevos, NO se asigna grado automáticamente
-                    // El administrador debe asignarlo manualmente
-                    var studentName = prematriculation.Student != null 
-                        ? $"{prematriculation.Student.Name} {prematriculation.Student.LastName}" 
-                        : "Estudiante";
-                    
-                    throw new Exception($"El estudiante {studentName} es de nuevo ingreso y requiere asignación manual de grado. Por favor, asigne un grado antes de confirmar la matrícula.");
-                }
-                else
-                {
-                    // Para estudiantes existentes sin grado actual (caso raro), usar el primer grado
-                    var allGrades = await _context.GradeLevels.ToListAsync();
-                    var firstGrade = allGrades.OrderBy(g =>
-                    {
-                        var num = ExtractGradeNumber(g.Name);
-                        return num ?? int.MaxValue; // Ordenar por número, los que no tienen número al final
-                    }).FirstOrDefault();
-
-                    if (firstGrade != null)
-                    {
-                        prematriculation.GradeId = firstGrade.Id;
-                        _logger.LogWarning("Grado {GradeName} asignado automáticamente al estudiante {StudentId} (no tenía grado previo registrado)",
-                            firstGrade.Name, prematriculation.StudentId);
-                    }
-                }
-            }
-
-            if (prematriculation.GradeId.HasValue)
-            {
-                prematriculation.UpdatedAt = DateTime.UtcNow;
-                _context.Prematriculations.Update(prematriculation);
-                await _context.SaveChangesAsync();
-            }
-        }
-
-        // Validar que tenga grado asignado (después de intentar asignar automáticamente)
-        if (!prematriculation.GradeId.HasValue)
-            throw new Exception("No se puede confirmar la matrícula sin un grado asignado. No se pudo asignar un grado automáticamente.");
-
-        // Asignar grupo automáticamente si no está asignado
-        if (!prematriculation.GroupId.HasValue && prematriculation.GradeId.HasValue)
-        {
-            try
-            {
-                await AutoAssignGroupAsync(prematriculationId);
-                
-                // Recargar la prematrícula para obtener el grupo asignado
-                prematriculation = await _context.Prematriculations
-                    .Include(p => p.Payments)
-                    .Include(p => p.Student)
-                    .Include(p => p.Grade)
-                    .Include(p => p.Group)
-                    .Include(p => p.PrematriculationPeriod)
-                    .FirstOrDefaultAsync(p => p.Id == prematriculationId);
-                
-                _logger.LogInformation("Grupo asignado automáticamente a la prematrícula {PrematriculationId}",
-                    prematriculationId);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al asignar grupo automáticamente para prematrícula {PrematriculationId}",
-                    prematriculationId);
-                throw new Exception($"No se puede confirmar la matrícula. No se pudo asignar un grupo automáticamente: {ex.Message}");
-            }
-        }
-
-        // Validar que tenga grupo asignado (después de intentar asignar automáticamente)
-        if (!prematriculation.GroupId.HasValue)
-            throw new Exception("No se puede confirmar la matrícula sin un grupo asignado. No se pudo asignar un grupo automáticamente.");
-
-        // Verificar si es estudiante nuevo (puede haber cambiado desde la creación)
-        var isNewStudentAtConfirm = await IsNewStudentAsync(prematriculation.StudentId);
-
-        // Validar condición académica NUEVAMENTE antes de confirmar la matrícula
-        // (solo para estudiantes existentes, nuevo ingreso no requiere esta validación)
-        int failedSubjects = 0;
-        bool academicConditionValid = true;
-        
-        if (!isNewStudentAtConfirm)
-        {
-            failedSubjects = await GetFailedSubjectsCountAsync(prematriculation.StudentId);
-            academicConditionValid = failedSubjects <= 3;
-
-            if (!academicConditionValid)
-            {
-                // Actualizar el registro de la prematrícula con la condición académica actualizada
-                prematriculation.FailedSubjectsCount = failedSubjects;
-                prematriculation.AcademicConditionValid = false;
-                prematriculation.Status = "Rechazado";
-                prematriculation.RejectionReason = $"El estudiante excede el límite de materias reprobadas ({failedSubjects} materias reprobadas, máximo permitido: 3)";
-                prematriculation.UpdatedAt = DateTime.UtcNow;
-                _context.Prematriculations.Update(prematriculation);
-                await _context.SaveChangesAsync();
-
-                throw new Exception($"No se puede confirmar la matrícula. El estudiante tiene {failedSubjects} materias reprobadas (máximo permitido: 3).");
-            }
-        }
-
-        // Actualizar el conteo de materias reprobadas
-        prematriculation.FailedSubjectsCount = failedSubjects;
-        prematriculation.AcademicConditionValid = academicConditionValid;
-
-        // Validar pago completo (verificar que la suma de pagos confirmados alcance el monto requerido)
-        var period = await _context.PrematriculationPeriods
-            .FirstOrDefaultAsync(p => p.Id == prematriculation.PrematriculationPeriodId);
-        
-        if (period == null)
-            throw new Exception("Período de prematrícula no encontrado");
-
+        var requiredAmount = period.RequiredAmount > 0 ? period.RequiredAmount : 0;
         var totalPaid = prematriculation.Payments
             .Where(p => p.PaymentStatus == "Confirmado")
             .Sum(p => p.Amount);
+        if (!PrematriculationWorkflow.PaymentMeetsRequirement(requiredAmount, totalPaid))
+            throw new Exception($"El pago no está completo. Monto requerido: {requiredAmount:C}, pagado: {totalPaid:C}.");
 
-        var requiredAmount = period.RequiredAmount > 0 ? period.RequiredAmount : 0;
-
-        if (requiredAmount > 0 && totalPaid < requiredAmount)
+        var previousStatus = prematriculation.Status;
+        await using var tx = _context.Database.IsRelational()
+            ? await _context.Database.BeginTransactionAsync()
+            : null;
+        try
         {
-            throw new Exception($"El pago no está completo. Monto requerido: {requiredAmount:C}, Monto pagado: {totalPaid:C}, Faltante: {requiredAmount - totalPaid:C}");
-        }
-
-        // Verificar que tenga al menos un pago confirmado
-        var hasConfirmedPayment = prematriculation.Payments.Any(p => p.PaymentStatus == "Confirmado");
-
-        if (!hasConfirmedPayment)
-            throw new Exception("No se puede confirmar la matrícula sin un pago confirmado");
-
-        // Validar que el grupo tenga cupos disponibles (considerando prematrículas reservadas)
-        var hasCapacity = await CheckGroupCapacityAsync(prematriculation.GroupId.Value, prematriculationId);
-        if (!hasCapacity)
-        {
-            // Revisar si hay cupos considerando prematrículas reservadas
-            var group = await _context.Groups
-                .FirstOrDefaultAsync(g => g.Id == prematriculation.GroupId.Value);
-
-            if (group != null)
-            {
-                // MEJORADO: Contar solo estudiantes activos directamente desde la BD
-                // Esto evita problemas cuando academic_year_id aún no existe
-                var currentStudents = await _context.StudentAssignments
-                    .CountAsync(sa => sa.GroupId == group.Id && sa.IsActive);
-                
-                // Contar prematrículas que reservan cupos (excluyendo la actual si no está matriculada)
-                var reservedSpots = await _context.Prematriculations
-                    .CountAsync(p => p.GroupId == prematriculation.GroupId.Value
-                        && p.Id != prematriculationId
-                        && (p.Status == "Prematriculado" || p.Status == "Pagado" || p.Status == "Matriculado"));
-
-                var totalOccupied = currentStudents + reservedSpots;
-                var maxCapacity = group.MaxCapacity ?? int.MaxValue;
-                var availableSpots = maxCapacity - totalOccupied;
-
-                if (availableSpots <= 0)
-                    throw new Exception("El grupo no tiene cupos disponibles para matricular al estudiante");
-            }
-        }
-
-        // Actualizar estado a Matriculado
-        prematriculation.Status = "Matriculado";
-        prematriculation.MatriculationDate = DateTime.UtcNow;
-        prematriculation.UpdatedAt = DateTime.UtcNow;
-
-        if (prematriculation.GroupId.HasValue && prematriculation.GradeId.HasValue)
-        {
-            var destYear = await _academicYearService.GetActiveAcademicYearAsync(prematriculation.SchoolId)
-                ?? throw new Exception("No hay un año lectivo operativo para confirmar la matrícula.");
-
             var hasOtherYear = await _context.StudentAssignments.AnyAsync(sa =>
                 sa.StudentId == prematriculation.StudentId
                 && sa.IsActive
                 && sa.AcademicYearId != destYear.Id);
-
-            var group = await _context.Groups
-                .FirstOrDefaultAsync(g => g.Id == prematriculation.GroupId.Value);
 
             var placement = await _enrollmentPlacementService.PlaceAsync(new EnrollmentPlacementRequest
             {
@@ -775,141 +599,103 @@ public class PrematriculationService : IPrematriculationService
                 AcademicYearId = destYear.Id,
                 GradeId = prematriculation.GradeId.Value,
                 GroupId = prematriculation.GroupId.Value,
-                ShiftId = group?.ShiftId,
+                ShiftId = group.ShiftId,
                 Operation = hasOtherYear ? EnrollmentOperation.Renewal : EnrollmentOperation.NewIntake,
                 OperatorUserId = confirmedBy
             });
 
-            if (!placement.Success && !placement.DuplicateRejected)
-                throw new Exception(placement.Message);
-        }
-
-        // Registrar historial de cambio de estado
-        var previousStatus = prematriculation.Status;
-        var history = new PrematriculationHistory
-        {
-            Id = Guid.NewGuid(),
-            PrematriculationId = prematriculationId,
-            PreviousStatus = previousStatus,
-            NewStatus = "Matriculado",
-            ChangedAt = DateTime.UtcNow,
-            AdditionalInfo = $"Matrícula confirmada. Grado: {prematriculation.Grade?.Name}, Grupo: {prematriculation.Group?.Name}"
-        };
-
-        // Registrar usuario que confirma (si se proporciona)
-        if (confirmedBy.HasValue)
-        {
-            prematriculation.ConfirmedBy = confirmedBy.Value;
-            history.ChangedBy = confirmedBy.Value;
-        }
-
-        _context.PrematriculationHistories.Add(history);
-
-        // Actualizar estado a Matriculado
-        prematriculation.Status = "Matriculado";
-        prematriculation.MatriculationDate = DateTime.UtcNow;
-        prematriculation.UpdatedAt = DateTime.UtcNow;
-
-        _context.Prematriculations.Update(prematriculation);
-        await _context.SaveChangesAsync();
-
-        _logger.LogInformation("Matrícula confirmada para prematrícula {PrematriculationId}", prematriculationId);
-
-        // Enviar email de confirmación al acudiente
-        if (_emailService != null)
-        {
-            try
+            Guid? assignmentId = placement.AssignmentId;
+            if (!placement.Success)
             {
-                var emailSent = await _emailService.SendMatriculationConfirmationEmailAsync(prematriculationId);
-                if (emailSent)
+                if (placement.DuplicateRejected)
                 {
-                    _logger.LogInformation("Email de confirmación de matrícula enviado exitosamente para prematrícula {PrematriculationId}", prematriculationId);
+                    var existing = await _context.StudentAssignments
+                        .Where(sa => sa.StudentId == prematriculation.StudentId
+                            && sa.AcademicYearId == destYear.Id
+                            && sa.IsActive)
+                        .OrderByDescending(sa => sa.CreatedAt)
+                        .FirstOrDefaultAsync();
+                    if (existing == null)
+                        throw new Exception(placement.Message);
+                    assignmentId = existing.Id;
                 }
                 else
                 {
-                    _logger.LogWarning("No se pudo enviar email de confirmación de matrícula para prematrícula {PrematriculationId}", prematriculationId);
+                    throw new Exception(placement.Message);
                 }
             }
-            catch (Exception ex)
+
+            prematriculation.Status = PrematriculationWorkflow.Matriculado;
+            prematriculation.MatriculationDate = DateTime.UtcNow;
+            prematriculation.UpdatedAt = DateTime.UtcNow;
+            prematriculation.StudentAssignmentId = assignmentId;
+            if (confirmedBy.HasValue)
+                prematriculation.ConfirmedBy = confirmedBy.Value;
+
+            _context.PrematriculationHistories.Add(new PrematriculationHistory
             {
-                _logger.LogError(ex, "Error al enviar email de confirmación de matrícula para prematrícula {PrematriculationId}", prematriculationId);
-                // No lanzar excepción para que la matrícula se complete aunque falle el email
-            }
+                Id = Guid.NewGuid(),
+                PrematriculationId = prematriculation.Id,
+                PreviousStatus = previousStatus,
+                NewStatus = PrematriculationWorkflow.Matriculado,
+                ChangedBy = confirmedBy,
+                ChangedAt = DateTime.UtcNow,
+                AdditionalInfo = $"Matrícula confirmada. Grado: {grade.Name}, Grupo: {group.Name}, Año: {destYear.Name}"
+            });
+            await _context.SaveChangesAsync();
+            if (tx != null)
+                await tx.CommitAsync();
         }
-
-        // Enviar notificación en plataforma al acudiente o estudiante
-        if (_messagingService != null && prematriculation != null)
+        catch
         {
-            try
-            {
-                // Obtener el usuario destinatario (acudiente o estudiante)
-                Guid? recipientId = null;
-                if (prematriculation.ParentId.HasValue)
-                {
-                    recipientId = prematriculation.ParentId.Value;
-                }
-                else if (prematriculation.StudentId != Guid.Empty)
-                {
-                    recipientId = prematriculation.StudentId;
-                }
-
-                // Obtener el ID del administrador del sistema o de la escuela como remitente
-                var adminUser = await _context.Users
-                    .Where(u => (u.Role.ToLower() == "admin" || u.Role.ToLower() == "superadmin") 
-                        && u.SchoolId == prematriculation.SchoolId)
-                    .FirstOrDefaultAsync();
-
-                if (recipientId.HasValue && adminUser != null)
-                {
-                    var studentName = prematriculation.Student != null ? 
-                        $"{prematriculation.Student.Name} {prematriculation.Student.LastName}" : "Estudiante";
-                    var prematriculationCode = prematriculation.PrematriculationCode ?? "N/A";
-
-                    var messageModel = new SchoolManager.ViewModels.SendMessageViewModel
-                    {
-                        RecipientType = "Individual",
-                        RecipientId = recipientId,
-                        Subject = $"✅ Matrícula Confirmada - {studentName}",
-                        Content = $@"
-<h3>🎓 Confirmación de Matrícula</h3>
-<p>Estimado/a acudiente/estudiante,</p>
-<p>Nos complace informarle que la matrícula de <strong>{studentName}</strong> ha sido confirmada exitosamente.</p>
-
-<h4>📋 Información de la Matrícula:</h4>
-<ul>
-    <li><strong>Código de Prematrícula:</strong> {prematriculationCode}</li>
-    <li><strong>Estudiante:</strong> {studentName}</li>
-    <li><strong>Grado:</strong> {prematriculation.Grade?.Name ?? "No asignado"}</li>
-    <li><strong>Grupo:</strong> {prematriculation.Group?.Name ?? "No asignado"}</li>
-    <li><strong>Fecha de Matrícula:</strong> {prematriculation.MatriculationDate?.ToString("dd/MM/yyyy HH:mm") ?? DateTime.UtcNow.ToString("dd/MM/yyyy HH:mm")}</li>
-</ul>
-
-<p>Puede consultar más detalles y descargar el comprobante de matrícula desde la plataforma.</p>
-
-<p><strong>¡Bienvenido al nuevo año académico!</strong></p>
-"
-                    };
-
-                    var notificationSent = await _messagingService.SendMessageAsync(messageModel, adminUser.Id);
-                    if (notificationSent)
-                    {
-                        _logger.LogInformation("Notificación en plataforma enviada exitosamente para prematrícula {PrematriculationId}", prematriculationId);
-                    }
-                    else
-                    {
-                        _logger.LogWarning("No se pudo enviar notificación en plataforma para prematrícula {PrematriculationId}", prematriculationId);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al enviar notificación en plataforma para prematrícula {PrematriculationId}", prematriculationId);
-                // No lanzar excepción para que la matrícula se complete aunque falle la notificación
-            }
+            if (tx != null)
+                await tx.RollbackAsync();
+            throw;
         }
 
         return prematriculation;
     }
+
+    private static PrematriculationDto MapDto(Prematriculation p) => new()
+    {
+        Id = p.Id,
+        SchoolId = p.SchoolId,
+        StudentId = p.StudentId,
+        StudentName = p.Student == null ? "" : $"{p.Student.Name} {p.Student.LastName}".Trim(),
+        StudentDocumentId = p.Student?.DocumentId ?? "",
+        ParentId = p.ParentId,
+        ParentName = p.Parent == null ? null : $"{p.Parent.Name} {p.Parent.LastName}".Trim(),
+        GradeId = p.GradeId,
+        GradeName = p.Grade?.Name,
+        GroupId = p.GroupId,
+        GroupName = p.Group?.Name,
+        ShiftId = p.Group?.ShiftId,
+        ShiftName = p.Group?.ShiftNavigation?.Name ?? p.Group?.Shift ?? "",
+        PrematriculationPeriodId = p.PrematriculationPeriodId,
+        PeriodLabel = p.PrematriculationPeriod == null
+            ? ""
+            : $"{p.PrematriculationPeriod.StartDate:dd/MM/yyyy} – {p.PrematriculationPeriod.EndDate:dd/MM/yyyy}",
+        AcademicYearId = p.PrematriculationPeriod?.AcademicYearId,
+        AcademicYearName = p.PrematriculationPeriod?.AcademicYear?.Name ?? "",
+        StudentAssignmentId = p.StudentAssignmentId,
+        Status = p.Status,
+        FailedSubjectsCount = p.FailedSubjectsCount,
+        AcademicConditionValid = p.AcademicConditionValid,
+        RejectionReason = p.RejectionReason,
+        PrematriculationCode = p.PrematriculationCode,
+        CreatedAt = p.CreatedAt,
+        PaymentDate = p.PaymentDate,
+        MatriculationDate = p.MatriculationDate,
+        Payments = p.Payments?.Select(pay => new PaymentDto
+        {
+            Id = pay.Id,
+            Amount = pay.Amount,
+            ReceiptNumber = pay.ReceiptNumber,
+            PaymentStatus = pay.PaymentStatus,
+            PaymentDate = pay.PaymentDate,
+            CreatedAt = pay.CreatedAt
+        }).ToList()
+    };
 
     public async Task<bool> CheckGroupCapacityAsync(Guid groupId, Guid? excludePrematriculationId = null)
     {
@@ -925,7 +711,10 @@ public class PrematriculationService : IPrematriculationService
         var reservedSpots = await _context.Prematriculations
             .CountAsync(p => p.GroupId == groupId
                 && (excludePrematriculationId == null || p.Id != excludePrematriculationId.Value)
-                && (p.Status == "Prematriculado" || p.Status == "Pagado" || p.Status == "Matriculado"));
+                && (p.Status == PrematriculationWorkflow.Prematriculado
+                    || p.Status == PrematriculationWorkflow.Aprobado
+                    || p.Status == PrematriculationWorkflow.Pagado
+                    || p.Status == PrematriculationWorkflow.Matriculado));
 
         var totalOccupied = currentStudents + reservedSpots;
         var maxCapacity = group.MaxCapacity ?? int.MaxValue;
@@ -1080,14 +869,8 @@ public class PrematriculationService : IPrematriculationService
             throw new Exception("Prematrícula no encontrada");
 
         // Validar que el estado permita el rechazo
-        if (prematriculation.Status == "Matriculado")
-            throw new Exception("No se puede rechazar una matrícula ya confirmada");
-
-        if (prematriculation.Status == "Rechazado")
-            throw new Exception("La prematrícula ya está rechazada");
-
-        if (prematriculation.Status == "Cancelado")
-            throw new Exception("No se puede rechazar una prematrícula cancelada");
+        if (!PrematriculationWorkflow.CanReject(prematriculation.Status))
+            throw new Exception("La solicitud no puede rechazarse en su estado actual.");
 
         // Registrar historial de cambio de estado
         var previousStatus = prematriculation.Status;
@@ -1173,11 +956,8 @@ public class PrematriculationService : IPrematriculationService
             throw new Exception("Prematrícula no encontrada");
 
         // Validar que el estado permita la cancelación
-        if (prematriculation.Status == "Matriculado")
-            throw new Exception("No se puede cancelar una matrícula ya confirmada. Use un proceso de baja/retiro.");
-
-        if (prematriculation.Status == "Cancelado")
-            throw new Exception("La prematrícula ya está cancelada");
+        if (!PrematriculationWorkflow.CanCancel(prematriculation.Status))
+            throw new Exception("La solicitud no puede cancelarse en su estado actual.");
 
         // Registrar historial de cambio de estado
         var previousStatus = prematriculation.Status;
@@ -1251,4 +1031,3 @@ public class PrematriculationService : IPrematriculationService
         return prematriculation;
     }
 }
-

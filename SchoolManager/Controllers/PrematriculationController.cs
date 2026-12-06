@@ -1,11 +1,10 @@
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SchoolManager.Dtos;
 using SchoolManager.Models;
+using SchoolManager.Services.Helpers;
 using SchoolManager.Services.Interfaces;
-using SchoolManager.Interfaces;
-using SchoolManager.Scripts;
 
 namespace SchoolManager.Controllers;
 
@@ -15,8 +14,10 @@ public class PrematriculationController : Controller
     private readonly IPrematriculationService _prematriculationService;
     private readonly IPrematriculationPeriodService _periodService;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IStudentService _studentService;
     private readonly IGradeLevelService _gradeLevelService;
+    private readonly IGuardianLinkService _guardianLinks;
+    private readonly IEnrollmentPlacementService _enrollment;
+    private readonly IAcademicYearService _academicYearService;
     private readonly SchoolDbContext _context;
     private readonly ILogger<PrematriculationController> _logger;
 
@@ -24,613 +25,339 @@ public class PrematriculationController : Controller
         IPrematriculationService prematriculationService,
         IPrematriculationPeriodService periodService,
         ICurrentUserService currentUserService,
-        IStudentService studentService,
         IGradeLevelService gradeLevelService,
+        IGuardianLinkService guardianLinks,
+        IEnrollmentPlacementService enrollment,
+        IAcademicYearService academicYearService,
         SchoolDbContext context,
         ILogger<PrematriculationController> logger)
     {
         _prematriculationService = prematriculationService;
         _periodService = periodService;
         _currentUserService = currentUserService;
-        _studentService = studentService;
         _gradeLevelService = gradeLevelService;
+        _guardianLinks = guardianLinks;
+        _enrollment = enrollment;
+        _academicYearService = academicYearService;
         _context = context;
         _logger = logger;
     }
 
-    // Vista para estudiantes/acudientes: ver prematrículas del estudiante
     [Authorize(Roles = "acudiente,parent,student,estudiante")]
     public async Task<IActionResult> MyPrematriculations()
     {
-        var currentUser = await _currentUserService.GetCurrentUserAsync();
-        if (currentUser == null)
+        var user = await _currentUserService.GetCurrentUserAsync();
+        if (user?.SchoolId == null)
             return Unauthorized();
 
-        // Si el usuario es estudiante, buscar prematrículas donde él es el estudiante
-        // Si es acudiente, buscar prematrículas donde él es el padre
-        var userRole = currentUser.Role?.ToLower() ?? "";
-        List<PrematriculationDto> prematriculations;
-        
-        if (userRole == "student" || userRole == "estudiante")
+        var role = (user.Role ?? "").ToLower();
+        List<PrematriculationDto> rows;
+        var linked = new List<GuardianStudentOptionDto>();
+        if (role is "student" or "estudiante")
         {
-            // El usuario actual es estudiante, buscar sus propias prematrículas
-            prematriculations = await _prematriculationService.GetByStudentAsync(currentUser.Id);
+            rows = await _prematriculationService.GetByStudentAsync(user.Id);
         }
         else
         {
-            // El usuario es acudiente/padre, buscar prematrículas de sus hijos
-            prematriculations = await _prematriculationService.GetByParentAsync(currentUser.Id);
+            linked = await _guardianLinks.ListLinkedStudentsAsync(user.SchoolId.Value, user.Id);
+            ViewBag.HasLinkedStudents = linked.Count > 0;
+            ViewBag.LinkedStudents = linked;
+            if (linked.Count == 0)
+            {
+                ViewBag.EmptyReason = "No tiene estudiantes asociados. Solicite a Secretaría el vínculo acudiente–estudiante.";
+                return View(new List<PrematriculationDto>());
+            }
+            var ids = linked.Select(s => s.Id).ToHashSet();
+            var all = await _prematriculationService.ListInboxAsync(user.SchoolId.Value, null, null, null, null);
+            rows = all.Where(r => ids.Contains(r.StudentId)).ToList();
         }
-        
-        return View(prematriculations);
+        return View(rows);
     }
 
-    // Vista para estudiantes/acudientes: crear nueva prematrícula
     [Authorize(Roles = "acudiente,parent,student,estudiante")]
     public async Task<IActionResult> Create()
     {
-        var currentUser = await _currentUserService.GetCurrentUserAsync();
-        if (currentUser?.SchoolId == null)
+        var user = await _currentUserService.GetCurrentUserAsync();
+        if (user?.SchoolId == null)
             return Unauthorized();
 
-        // Verificar si hay un período activo
-        var activePeriod = await _periodService.GetActivePeriodAsync(currentUser.SchoolId.Value);
+        var activePeriod = await _periodService.GetActivePeriodAsync(user.SchoolId.Value);
         if (activePeriod == null)
         {
             TempData["ErrorMessage"] = "El período de prematrícula no está disponible";
             return RedirectToAction(nameof(MyPrematriculations));
         }
-
         ViewBag.ActivePeriod = activePeriod;
-        
-        var userRole = currentUser.Role?.ToLower() ?? "";
-        var currentUserId = await _currentUserService.GetCurrentUserIdAsync();
-        ViewBag.CurrentUserId = currentUserId;
-        ViewBag.IsStudentUser = (userRole == "student" || userRole == "estudiante");
-        
-        // Si el usuario es estudiante, solo puede prematricularse a sí mismo
-        if (userRole == "student" || userRole == "estudiante")
+        var role = (user.Role ?? "").ToLower();
+        ViewBag.IsStudentUser = role is "student" or "estudiante";
+        if (ViewBag.IsStudentUser)
         {
-            ViewBag.Students = new[] { new { Id = currentUser.Id, Name = $"{currentUser.Name} {currentUser.LastName}" } };
+            ViewBag.Students = new[] { new GuardianStudentOptionDto { Id = user.Id, Name = $"{user.Name} {user.LastName}" } };
         }
         else
         {
-            // Si es acudiente, obtener estudiantes asociados (hijos)
-            if (currentUserId.HasValue && currentUser.SchoolId.HasValue)
+            var linked = await _guardianLinks.ListLinkedStudentsAsync(user.SchoolId.Value, user.Id);
+            ViewBag.Students = linked;
+            if (linked.Count == 0)
             {
-                // Obtener estudiantes de la tabla Students que tengan este usuario como padre
-                var studentsFromStudentsTable = await _context.Students
-                    .Where(s => s.ParentId == currentUserId.Value)
-                    .Select(s => new { s.Id, s.Name })
-                    .ToListAsync();
-                
-                // También buscar en Users estudiantes de la misma escuela
-                // (esto es un fallback si no están en la tabla Students)
-                var studentsFromUsers = await _context.Users
-                    .Where(u => (u.Role.ToLower() == "student" || u.Role.ToLower() == "estudiante")
-                        && u.SchoolId == currentUser.SchoolId.Value)
-                    .Select(u => new { Id = u.Id, Name = $"{u.Name} {u.LastName}" })
-                    .ToListAsync();
-                
-                // Si hay estudiantes en la tabla Students con ParentId, usarlos
-                // Si no, usar todos los estudiantes de la escuela (mejorar con relación Parent-Student)
-                ViewBag.Students = studentsFromStudentsTable.Any() ? studentsFromStudentsTable : studentsFromUsers;
+                ViewBag.EmptyReason = "No tiene estudiantes asociados.";
             }
         }
-        
-        // Obtener grados disponibles
-        var allGrades = await _gradeLevelService.GetAllAsync();
-        
-        // Si hay un estudiante seleccionado (o es estudiante), filtrar grados disponibles
-        List<GradeLevel> availableGrades = new List<GradeLevel>();
-        
-        // Función helper para extraer número del grado (ej: "5°" -> 5)
-        int? ExtractGradeNumber(string gradeName)
-        {
-            if (string.IsNullOrEmpty(gradeName))
-                return null;
-            
-            // Extraer número del nombre del grado (ej: "5°", "10°", "11°")
-            var match = System.Text.RegularExpressions.Regex.Match(gradeName, @"(\d+)");
-            if (match.Success && int.TryParse(match.Value, out int gradeNum))
-                return gradeNum;
-            
-            return null;
-        }
-        
-        // Si es estudiante, obtener su grado actual
-        if (userRole == "student" || userRole == "estudiante")
-        {
-            var currentStudentId = currentUser.Id;
-            var currentGrade = await _context.StudentAssignments
-                .Where(sa => sa.StudentId == currentStudentId)
-                .OrderByDescending(sa => sa.CreatedAt)
-                .Include(sa => sa.Grade)
-                .Select(sa => sa.Grade)
-                .FirstOrDefaultAsync();
-            
-            if (currentGrade != null)
-            {
-                var currentGradeNum = ExtractGradeNumber(currentGrade.Name);
-                if (currentGradeNum.HasValue)
-                {
-                    // Permitir solo el siguiente nivel (o el mismo si reprueba)
-                    // Por ejemplo: si está en 5°, solo puede elegir 6° o 5° (repetir)
-                    var allowedGrades = allGrades.Where(g => 
-                    {
-                        var gradeNum = ExtractGradeNumber(g.Name);
-                        return gradeNum.HasValue && 
-                               (gradeNum.Value == currentGradeNum.Value || // Repetir
-                                gradeNum.Value == currentGradeNum.Value + 1); // Siguiente
-                    }).ToList();
-                    
-                    availableGrades = allowedGrades;
-                }
-                else
-                {
-                    // Si no se puede extraer el número, mostrar todos los grados
-                    availableGrades = allGrades.ToList();
-                }
-            }
-            else
-            {
-                // Si no tiene grado actual, mostrar todos los grados (estudiante nuevo)
-                availableGrades = allGrades.ToList();
-            }
-        }
-        else
-        {
-            // Para acudientes, mostrar todos los grados (se validará cuando seleccionen estudiante)
-            availableGrades = allGrades.ToList();
-        }
-        
-        ViewBag.Grades = availableGrades;
-        
-        // Proyectar a objetos simples para evitar ciclos de referencia en JSON
-        ViewBag.AllGrades = allGrades.Select(g => new { id = g.Id, name = g.Name }).ToList();
-
-        // Logs de depuración
-        Console.WriteLine($"[DEBUG] Prematriculation/Create - Total grados: {allGrades.Count()}");
-        Console.WriteLine($"[DEBUG] Prematriculation/Create - Grados disponibles: {availableGrades.Count()}");
-        Console.WriteLine($"[DEBUG] Prematriculation/Create - ViewBag.Grades es null: {ViewBag.Grades == null}");
-        if (availableGrades != null && availableGrades.Any())
-        {
-            Console.WriteLine($"[DEBUG] Prematriculation/Create - Primer grado disponible: {availableGrades.First().Name} (ID: {availableGrades.First().Id})");
-        }
-        else
-        {
-            Console.WriteLine("[DEBUG] Prematriculation/Create - ¡NO HAY GRADOS DISPONIBLES!");
-            _logger.LogWarning("Prematriculation/Create - No hay grados disponibles para mostrar. Total grados en sistema: {TotalGrades}, Grados disponibles filtrados: {AvailableGrades}", 
-                allGrades.Count(), availableGrades?.Count() ?? 0);
-        }
-
+        ViewBag.Grades = await _context.GradeLevels.AsNoTracking()
+            .Where(g => g.SchoolId == user.SchoolId)
+            .OrderBy(g => g.Name)
+            .ToListAsync();
         return View();
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [Authorize(Roles = "acudiente,parent,student,estudiante")]
     public async Task<IActionResult> Create(PrematriculationCreateDto dto)
     {
-        if (!ModelState.IsValid)
-            return View(dto);
-
-        var currentUser = await _currentUserService.GetCurrentUserAsync();
-        if (currentUser == null)
+        var user = await _currentUserService.GetCurrentUserAsync();
+        if (user?.SchoolId == null)
             return Unauthorized();
-
         try
         {
-            // Validar que el período esté activo
-            var activePeriod = await _periodService.GetActivePeriodAsync(currentUser.SchoolId!.Value);
-            if (activePeriod == null)
-            {
-                ModelState.AddModelError("", "El período de prematrícula no está disponible");
-                return View(dto);
-            }
-
-            dto.PrematriculationPeriodId = activePeriod.Id;
-
-            // Validar condición académica
-            var isValid = await _prematriculationService.ValidateAcademicConditionAsync(dto.StudentId);
-            if (!isValid)
-            {
-                var failedCount = await _prematriculationService.GetFailedSubjectsCountAsync(dto.StudentId);
-                ModelState.AddModelError("", 
-                    $"El estudiante no puede participar en la prematrícula por exceder el límite de materias reprobadas ({failedCount} materias reprobadas)");
-                return View(dto);
-            }
-
-            // Validar que el grado seleccionado sea válido para el estudiante
-            if (dto.GradeId.HasValue)
-            {
-                var studentCurrentGrade = await _context.StudentAssignments
-                    .Where(sa => sa.StudentId == dto.StudentId)
-                    .OrderByDescending(sa => sa.CreatedAt)
-                    .Include(sa => sa.Grade)
-                    .Select(sa => sa.Grade)
-                    .FirstOrDefaultAsync();
-
-                if (studentCurrentGrade != null)
-                {
-                    var selectedGrade = await _gradeLevelService.GetByIdAsync(dto.GradeId.Value);
-                    if (selectedGrade != null)
-                    {
-                        // Función helper para extraer número del grado
-                        int? ExtractGradeNumber(string gradeName)
-                        {
-                            if (string.IsNullOrEmpty(gradeName))
-                                return null;
-                            var match = System.Text.RegularExpressions.Regex.Match(gradeName, @"(\d+)");
-                            if (match.Success && int.TryParse(match.Value, out int gradeNum))
-                                return gradeNum;
-                            return null;
-                        }
-
-                        var currentGradeNum = ExtractGradeNumber(studentCurrentGrade.Name);
-                        var selectedGradeNum = ExtractGradeNumber(selectedGrade.Name);
-
-                        if (currentGradeNum.HasValue && selectedGradeNum.HasValue)
-                        {
-                            // Solo puede elegir el siguiente nivel o el mismo (repetir)
-                            if (selectedGradeNum.Value < currentGradeNum.Value)
-                            {
-                                ModelState.AddModelError("GradeId", 
-                                    $"El estudiante no puede retroceder de nivel. Actualmente está en {studentCurrentGrade.Name} y solo puede prematricularse para el siguiente nivel o repetir el mismo.");
-                                // Recargar datos necesarios para la vista
-                                var allGrades = await _gradeLevelService.GetAllAsync();
-                                ViewBag.Grades = allGrades;
-                                // Proyectar a objetos simples para evitar ciclos de referencia en JSON
-                                ViewBag.AllGrades = allGrades.Select(g => new { id = g.Id, name = g.Name }).ToList();
-                                return View(dto);
-                            }
-                            else if (selectedGradeNum.Value > currentGradeNum.Value + 1)
-                            {
-                                ModelState.AddModelError("GradeId", 
-                                    $"El estudiante no puede saltar niveles. Actualmente está en {studentCurrentGrade.Name} y solo puede prematricularse para el siguiente nivel o repetir el mismo.");
-                                // Recargar datos necesarios para la vista
-                                var allGrades = await _gradeLevelService.GetAllAsync();
-                                ViewBag.Grades = allGrades;
-                                // Proyectar a objetos simples para evitar ciclos de referencia en JSON
-                                ViewBag.AllGrades = allGrades.Select(g => new { id = g.Id, name = g.Name }).ToList();
-                                return View(dto);
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Si el usuario es estudiante y se prematricula a sí mismo, ParentId será null
-            // Si es acudiente prematriculando a su hijo, usar currentUser.Id como parentId
-            var userRole = currentUser.Role?.ToLower() ?? "";
+            var role = (user.Role ?? "").ToLower();
             Guid? parentId = null;
-            
-            // Si el estudiante se prematricula a sí mismo (mismo ID), no hay parentId
-            if (dto.StudentId == currentUser.Id)
+            if (role is "student" or "estudiante")
             {
-                // El estudiante se prematricula a sí mismo, ParentId es null
-                parentId = null;
-            }
-            else if (userRole == "parent" || userRole == "acudiente")
-            {
-                // Es acudiente prematriculando a su hijo
-                parentId = currentUser.Id;
-            }
-            
-            var prematriculation = await _prematriculationService.CreatePrematriculationAsync(dto, parentId);
-            
-            TempData["SuccessMessage"] = $"Prematrícula creada exitosamente. Código: {prematriculation.PrematriculationCode}";
-            return RedirectToAction("PayWithCard", "Payment", new { prematriculationId = prematriculation.Id });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error al crear prematrícula");
-            ModelState.AddModelError("", "Error al crear la prematrícula: " + ex.Message);
-            return View(dto);
-        }
-    }
-
-    // Obtener grados disponibles para un estudiante (AJAX)
-    [HttpGet]
-    [Authorize(Roles = "acudiente,parent,student,estudiante,admin,superadmin")]
-    public async Task<IActionResult> GetAvailableGrades(Guid? studentId)
-    {
-        if (!studentId.HasValue)
-            return Json(new List<object>());
-
-        var allGrades = await _gradeLevelService.GetAllAsync();
-        var availableGrades = new List<object>();
-
-        // Función helper para extraer número del grado
-        int? ExtractGradeNumber(string gradeName)
-        {
-            if (string.IsNullOrEmpty(gradeName))
-                return null;
-            var match = System.Text.RegularExpressions.Regex.Match(gradeName, @"(\d+)");
-            if (match.Success && int.TryParse(match.Value, out int gradeNum))
-                return gradeNum;
-            return null;
-        }
-
-        // Obtener grado actual del estudiante
-        var currentGrade = await _context.StudentAssignments
-            .Where(sa => sa.StudentId == studentId.Value)
-            .OrderByDescending(sa => sa.CreatedAt)
-            .Include(sa => sa.Grade)
-            .Select(sa => sa.Grade)
-            .FirstOrDefaultAsync();
-
-        if (currentGrade != null)
-        {
-            var currentGradeNum = ExtractGradeNumber(currentGrade.Name);
-            if (currentGradeNum.HasValue)
-            {
-                // Permitir solo el siguiente nivel (o el mismo si reprueba)
-                availableGrades = allGrades
-                    .Where(g =>
-                    {
-                        var gradeNum = ExtractGradeNumber(g.Name);
-                        return gradeNum.HasValue &&
-                               (gradeNum.Value == currentGradeNum.Value || // Repetir
-                                gradeNum.Value == currentGradeNum.Value + 1); // Siguiente
-                    })
-                    .Select(g => new { id = g.Id, name = g.Name })
-                    .Cast<object>()
-                    .ToList();
+                if (dto.StudentId != user.Id)
+                    throw new Exception("Solo puede solicitar prematrícula para su propia ficha.");
             }
             else
             {
-                // Si no se puede extraer el número, mostrar todos los grados
-                availableGrades = allGrades
-                    .Select(g => new { id = g.Id, name = g.Name })
-                    .Cast<object>()
-                    .ToList();
+                var linked = await _guardianLinks.IsLinkedAsync(user.SchoolId.Value, user.Id, dto.StudentId);
+                if (!linked)
+                    throw new Exception("El estudiante no está vinculado a su cuenta.");
+                parentId = user.Id;
             }
-        }
-        else
-        {
-            // Si no tiene grado actual, mostrar todos los grados (estudiante nuevo)
-            availableGrades = allGrades
-                .Select(g => new { id = g.Id, name = g.Name })
-                .Cast<object>()
-                .ToList();
-        }
 
-        return Json(availableGrades);
+            var period = await _periodService.GetActivePeriodAsync(user.SchoolId.Value)
+                ?? throw new Exception("El período de prematrícula no está disponible");
+            dto.PrematriculationPeriodId = period.Id;
+            var created = await _prematriculationService.CreatePrematriculationAsync(dto, parentId);
+            TempData["SuccessMessage"] = $"Solicitud registrada. Código: {created.PrematriculationCode}";
+            return RedirectToAction(nameof(MyPrematriculations));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error al crear prematrícula");
+            TempData["ErrorMessage"] = ex.Message;
+            return RedirectToAction(nameof(Create));
+        }
     }
 
-    // Obtener grupos disponibles para un grado (AJAX)
     [HttpGet]
-    [Authorize(Roles = "acudiente,parent,student,estudiante,admin,superadmin")]
+    [Authorize(Roles = "acudiente,parent,student,estudiante,admin,secretaria,superadmin")]
+    public async Task<IActionResult> GetAvailableGrades()
+    {
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        if (school == null)
+            return Json(Array.Empty<object>());
+        var grades = await _context.GradeLevels.AsNoTracking()
+            .Where(g => g.SchoolId == school.Id)
+            .OrderBy(g => g.Name)
+            .Select(g => new { id = g.Id, name = g.Name })
+            .ToListAsync();
+        return Json(grades);
+    }
+
+    [HttpGet]
+    [Authorize(Roles = "acudiente,parent,student,estudiante,admin,secretaria,superadmin")]
     public async Task<IActionResult> GetAvailableGroups(Guid? gradeId)
     {
-        var currentUser = await _currentUserService.GetCurrentUserAsync();
-        if (currentUser?.SchoolId == null)
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        if (school == null)
             return Unauthorized();
-
-        var groups = await _prematriculationService.GetAvailableGroupsAsync(currentUser.SchoolId.Value, gradeId);
+        var groups = await _enrollment.GetGroupOptionsAsync(school.Id, gradeId);
         return Json(groups);
     }
 
-    // Vista para administradores: ver todas las prematrículas
-    [Authorize(Roles = "admin,superadmin")]
-    public async Task<IActionResult> Index()
+    [Authorize(Roles = "admin,secretaria")]
+    public async Task<IActionResult> Index(Guid? yearId, Guid? periodId, string? status, string? q)
     {
-        var currentUser = await _currentUserService.GetCurrentUserAsync();
-        if (currentUser?.SchoolId == null)
-            return Unauthorized();
-
-        var activePeriod = await _periodService.GetActivePeriodAsync(currentUser.SchoolId.Value);
-        if (activePeriod == null)
-        {
-            TempData["InfoMessage"] = "No hay un período de prematrícula activo";
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        if (school == null)
             return View(new List<PrematriculationDto>());
-        }
 
-        var prematriculations = await _prematriculationService.GetByPeriodAsync(activePeriod.Id);
-        return View(prematriculations);
+        var years = await _academicYearService.GetAllBySchoolAsync(school.Id);
+        var periods = await _periodService.GetAllAsync(school.Id);
+        var rows = await _prematriculationService.ListInboxAsync(school.Id, yearId, periodId, status, q);
+
+        ViewBag.Years = years;
+        ViewBag.Periods = periods;
+        ViewBag.SelectedYearId = yearId;
+        ViewBag.SelectedPeriodId = periodId;
+        ViewBag.SelectedStatus = status ?? "";
+        ViewBag.Search = q ?? "";
+        ViewBag.Grades = await _context.GradeLevels.AsNoTracking()
+            .Where(g => g.SchoolId == school.Id).OrderBy(g => g.Name).ToListAsync();
+        ViewBag.Students = await _context.Users.AsNoTracking()
+            .Where(u => u.SchoolId == school.Id && (u.Role.ToLower() == "estudiante" || u.Role.ToLower() == "student"))
+            .OrderBy(u => u.LastName)
+            .Select(u => new { u.Id, Name = u.Name + " " + u.LastName, u.DocumentId })
+            .ToListAsync();
+        ViewBag.OpenPeriods = periods.Where(p => p.IsPeriodActive).ToList();
+        return View(rows);
     }
 
-    // Vista para administradores: confirmar matrícula
     [HttpPost]
-    [Authorize(Roles = "admin,superadmin")]
-    public async Task<IActionResult> ConfirmMatriculation(Guid id)
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "admin,secretaria")]
+    public async Task<IActionResult> StaffCreate(PrematriculationCreateDto dto)
     {
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        var user = await _currentUserService.GetCurrentUserAsync();
+        if (school == null || user == null)
+            return Json(new { success = false, message = "Sesión no válida." });
         try
         {
-            await _prematriculationService.ConfirmMatriculationAsync(id);
-            TempData["SuccessMessage"] = "Matrícula confirmada exitosamente";
+            var student = await _context.Users.AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Id == dto.StudentId);
+            if (student?.SchoolId != school.Id)
+                return Json(new { success = false, message = "El estudiante no pertenece al colegio." });
+            var created = await _prematriculationService.CreatePrematriculationAsync(dto, null);
+            return Json(new { success = true, message = "Solicitud registrada.", code = created.PrematriculationCode });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error al confirmar matrícula");
-            TempData["ErrorMessage"] = "Error al confirmar la matrícula: " + ex.Message;
+            return Json(new { success = false, message = ex.Message });
         }
-
-        return RedirectToAction(nameof(Index));
     }
 
-    // Vista para docentes: seleccionar grupo para ver prematrículas
-    [Authorize(Roles = "teacher,docente")]
-    public async Task<IActionResult> SelectGroup()
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "admin,secretaria")]
+    public async Task<IActionResult> Approve(Guid id)
     {
-        var currentUser = await _currentUserService.GetCurrentUserAsync();
-        if (currentUser == null)
-            return Unauthorized();
-
-        // Obtener grupos asignados al docente a través de sus asignaciones académicas
-        var groups = await _context.TeacherAssignments
-            .Where(ta => ta.TeacherId == currentUser.Id)
-            .Include(ta => ta.SubjectAssignment)
-                .ThenInclude(sa => sa.Group)
-            .Include(ta => ta.SubjectAssignment)
-                .ThenInclude(sa => sa.GradeLevel)
-            .Select(ta => new
-            {
-                Group = ta.SubjectAssignment.Group,
-                GradeLevel = ta.SubjectAssignment.GradeLevel
-            })
-            .Where(x => x.Group != null)
-            .Distinct()
-            .Select(x => new
-            {
-                x.Group.Id,
-                GroupName = x.Group.Name,
-                GradeName = x.GradeLevel != null ? x.GradeLevel.Name : (x.Group.Grade ?? "Sin grado"),
-                DisplayName = (x.GradeLevel != null ? x.GradeLevel.Name : (x.Group.Grade ?? "Sin grado")) + " - " + x.Group.Name
-            })
-            .ToListAsync();
-
-        ViewBag.Groups = groups;
-        return View();
+        return await StaffAction(id, user => _prematriculationService.ApprovePrematriculationAsync(id, user.Id), "Solicitud aprobada.");
     }
 
-    // Vista para docentes: ver estudiantes prematriculados/matriculados por grupo
-    [Authorize(Roles = "teacher,docente,admin,superadmin")]
-    public async Task<IActionResult> ByGroup(Guid groupId)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "admin,secretaria")]
+    public async Task<IActionResult> Reject(Guid id, string reason)
     {
-        var currentUser = await _currentUserService.GetCurrentUserAsync();
-        if (currentUser == null)
-            return Unauthorized();
+        if (string.IsNullOrWhiteSpace(reason))
+            return Json(new { success = false, message = "Indique el motivo del rechazo." });
+        return await StaffAction(id, user => _prematriculationService.RejectPrematriculationAsync(id, reason, user.Id), "Solicitud rechazada.");
+    }
 
-        var userRole = currentUser.Role?.ToLower() ?? "";
-        
-        // Si es docente, verificar que tenga acceso al grupo
-        if (userRole == "teacher" || userRole == "docente")
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "admin,secretaria,acudiente,parent")]
+    public async Task<IActionResult> Cancel(Guid id, string? reason)
+    {
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        var user = await _currentUserService.GetCurrentUserAsync();
+        if (school == null || user == null)
+            return Json(new { success = false, message = "Sesión no válida." });
+        var row = await _prematriculationService.GetByIdAsync(id);
+        if (row == null || row.SchoolId != school.Id)
+            return Json(new { success = false, message = "Solicitud no encontrada." });
+        var role = (user.Role ?? "").ToLower();
+        if (GuardianLinkRules.IsGuardianRole(role))
         {
-            var hasAccess = await _context.TeacherAssignments
-                .Include(ta => ta.SubjectAssignment)
-                .AnyAsync(ta => ta.TeacherId == currentUser.Id && 
-                              ta.SubjectAssignment != null && 
-                              ta.SubjectAssignment.GroupId == groupId);
-
-            if (!hasAccess)
-                return Forbid();
+            var linked = await _guardianLinks.IsLinkedAsync(school.Id, user.Id, row.StudentId);
+            if (!linked)
+                return Json(new { success = false, message = "No autorizado." });
         }
-
-        var group = await _context.Groups
-            .FirstOrDefaultAsync(g => g.Id == groupId);
-
-        if (group == null)
-            return NotFound();
-
-        var prematriculations = await _prematriculationService.GetByGroupAsync(groupId);
-        ViewBag.Group = group;
-        return View(prematriculations);
-    }
-
-    // Comprobante de matrícula (PDF/Vista imprimible)
-    [Authorize]
-    public async Task<IActionResult> Certificate(Guid id)
-    {
-        var prematriculation = await _prematriculationService.GetByIdAsync(id);
-        if (prematriculation == null)
-            return NotFound();
-
-        // Verificar que el usuario tenga acceso (acudiente, estudiante o admin)
-        var currentUser = await _currentUserService.GetCurrentUserAsync();
-        if (currentUser == null)
-            return Unauthorized();
-
-        var userRole = currentUser.Role?.ToLower() ?? "";
-        var isAuthorized = userRole == "admin" || userRole == "superadmin" ||
-                          prematriculation.StudentId == currentUser.Id ||
-                          prematriculation.ParentId == currentUser.Id;
-
-        if (!isAuthorized)
-            return Forbid();
-
-        // Solo mostrar si está matriculado
-        if (prematriculation.Status != "Matriculado")
+        try
         {
-            TempData["ErrorMessage"] = "Solo se puede generar el comprobante de matrícula para estudiantes matriculados";
-            return RedirectToAction(nameof(Details), new { id });
+            await _prematriculationService.CancelPrematriculationAsync(id, reason, user.Id);
+            return Json(new { success = true, message = "Solicitud cancelada." });
         }
-
-        return View(prematriculation);
+        catch (Exception ex)
+        {
+            return Json(new { success = false, message = ex.Message });
+        }
     }
 
-    // Detalles de una prematrícula
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "admin,secretaria")]
+    public async Task<IActionResult> ConfirmMatriculation(Guid id)
+    {
+        var user = await _currentUserService.GetCurrentUserAsync();
+        return await StaffAction(id, _ => _prematriculationService.ConfirmMatriculationAsync(id, user?.Id), "Matrícula confirmada.");
+    }
+
     public async Task<IActionResult> Details(Guid id)
     {
-        var prematriculation = await _prematriculationService.GetByIdAsync(id);
-        if (prematriculation == null)
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        var user = await _currentUserService.GetCurrentUserAsync();
+        if (school == null || user == null)
+            return Unauthorized();
+        var dto = await _prematriculationService.GetDetailDtoAsync(school.Id, id);
+        if (dto == null)
             return NotFound();
 
-        var dto = new PrematriculationDto
+        var role = (user.Role ?? "").ToLower();
+        if (GuardianLinkRules.IsGuardianRole(role))
         {
-            Id = prematriculation.Id,
-            StudentId = prematriculation.StudentId,
-            StudentName = $"{prematriculation.Student.Name} {prematriculation.Student.LastName}",
-            StudentDocumentId = prematriculation.Student.DocumentId ?? "",
-            Status = prematriculation.Status,
-            PrematriculationCode = prematriculation.PrematriculationCode,
-            FailedSubjectsCount = prematriculation.FailedSubjectsCount,
-            AcademicConditionValid = prematriculation.AcademicConditionValid,
-            CreatedAt = prematriculation.CreatedAt,
-            PaymentDate = prematriculation.PaymentDate,
-            MatriculationDate = prematriculation.MatriculationDate
-        };
+            if (!await _guardianLinks.IsLinkedAsync(school.Id, user.Id, dto.StudentId))
+                return NotFound();
+        }
+        else if (role is "student" or "estudiante")
+        {
+            if (dto.StudentId != user.Id)
+                return NotFound();
+        }
+        else if (!GuardianLinkRules.IsStaffRole(role))
+        {
+            return Forbid();
+        }
 
+        var history = await _context.PrematriculationHistories.AsNoTracking()
+            .Where(h => h.PrematriculationId == id)
+            .OrderByDescending(h => h.ChangedAt)
+            .ToListAsync();
+        ViewBag.History = history;
+        ViewBag.IsStaff = GuardianLinkRules.IsStaffRole(role);
         return View(dto);
     }
 
-    // Endpoint temporal para aplicar cambios a la base de datos
-    // TODO: Remover después de aplicar los cambios
-    [Authorize(Roles = "admin,superadmin")]
-    [HttpPost]
-    [Route("/Prematriculation/ApplyDatabaseChanges")]
-    public async Task<IActionResult> ApplyDatabaseChanges()
+    [Authorize]
+    public async Task<IActionResult> Certificate(Guid id)
     {
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        var user = await _currentUserService.GetCurrentUserAsync();
+        if (school == null || user == null)
+            return Unauthorized();
+        var dto = await _prematriculationService.GetDetailDtoAsync(school.Id, id);
+        if (dto == null || dto.Status != PrematriculationWorkflow.Matriculado)
+            return NotFound();
+        var role = (user.Role ?? "").ToLower();
+        var allowed = GuardianLinkRules.IsStaffRole(role)
+            || dto.StudentId == user.Id
+            || await _guardianLinks.IsLinkedAsync(school.Id, user.Id, dto.StudentId);
+        if (!allowed)
+            return Forbid();
+        var entity = await _prematriculationService.GetByIdAsync(id);
+        return View(entity);
+    }
+
+    private async Task<IActionResult> StaffAction(Guid id, Func<User, Task> action, string ok)
+    {
+        var school = await _currentUserService.GetCurrentUserSchoolAsync();
+        var user = await _currentUserService.GetCurrentUserAsync();
+        if (school == null || user == null)
+            return Json(new { success = false, message = "Sesión no válida." });
+        var row = await _prematriculationService.GetByIdAsync(id);
+        if (row == null || row.SchoolId != school.Id)
+            return Json(new { success = false, message = "Solicitud no encontrada." });
         try
         {
-            await SchoolManager.Scripts.ApplyDatabaseChanges.ApplyPrematriculationChangesAsync(_context);
-            TempData["Success"] = "Cambios aplicados correctamente a la base de datos";
-            return Json(new { success = true, message = "Cambios aplicados correctamente" });
+            await action(user);
+            return Json(new { success = true, message = ok });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error al aplicar cambios a la base de datos");
-            TempData["Error"] = $"Error al aplicar cambios: {ex.Message}";
+            _logger.LogWarning(ex, "Acción de prematrícula {Id}", id);
             return Json(new { success = false, message = ex.Message });
         }
-    }
-
-    [Authorize(Roles = "admin,superadmin")]
-    [HttpGet]
-    [Route("/Prematriculation/ApplyDatabaseChanges")]
-    public IActionResult ApplyDatabaseChangesPage()
-    {
-        return View("ApplyDatabaseChanges");
-    }
-
-    // Endpoint para aplicar cambios de Año Académico
-    [Authorize(Roles = "admin,superadmin")]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    [Route("/Prematriculation/ApplyAcademicYearChanges")]
-    public async Task<IActionResult> ApplyAcademicYearChanges()
-    {
-        try
-        {
-            _logger.LogInformation("Aplicando cambios de Año Académico desde la interfaz web");
-            await SchoolManager.Scripts.ApplyAcademicYearChanges.ApplyAsync(_context);
-            TempData["Success"] = "Cambios de Año Académico aplicados correctamente a la base de datos";
-            return Json(new { success = true, message = "Cambios de Año Académico aplicados correctamente" });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error al aplicar cambios de Año Académico");
-            TempData["Error"] = $"Error al aplicar cambios: {ex.Message}";
-            return Json(new { success = false, message = ex.Message });
-        }
-    }
-
-    [Authorize(Roles = "admin,superadmin")]
-    [HttpGet]
-    [Route("/Prematriculation/ApplyAcademicYearChanges")]
-    public IActionResult ApplyAcademicYearChangesPage()
-    {
-        return View("ApplyAcademicYearChanges");
     }
 }
-

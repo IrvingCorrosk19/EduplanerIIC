@@ -1,156 +1,208 @@
-@model IEnumerable<SchoolManager.Dtos.PrematriculationDto>
+@model List<SchoolManager.Dtos.PrematriculationDto>
+@using SchoolManager.Models
+@using SchoolManager.Dtos
+@using SchoolManager.Services.Helpers
 @{
+    ViewData["Title"] = "Prematrícula";
     Layout = "_AdminLayout";
-    ViewData["Title"] = "Prematrículas";
+    var years = ViewBag.Years as List<AcademicYear> ?? new();
+    var periods = ViewBag.Periods as List<PrematriculationPeriodDto> ?? new();
+    var grades = ViewBag.Grades as List<GradeLevel> ?? new();
+    var openPeriods = ViewBag.OpenPeriods as List<PrematriculationPeriodDto> ?? new();
+    var yearId = ViewBag.SelectedYearId as Guid?;
+    var periodId = ViewBag.SelectedPeriodId as Guid?;
+    var status = ViewBag.SelectedStatus as string ?? "";
+    var search = ViewBag.Search as string ?? "";
 }
 
-<div class="container-fluid">
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="portal-header">
-                <h3><i class="fas fa-list-alt mr-2"></i>Gestión de Prematrículas</h3>
-                <small>Administración y seguimiento de prematrículas del período actual</small>
-            </div>
+<div class="ks-dir ks-crud">
+    <div class="ks-drawer-scrim" id="ksPreDrawerScrim" hidden></div>
+    <aside class="ks-drawer" id="ksPreDrawer" role="dialog" aria-modal="true">
+        <div class="ks-drawer-h">
+            <h2>Registrar solicitud</h2>
+            <button type="button" class="ks-icon-btn" id="ksPreDrawerClose" aria-label="Cerrar"><i class="fas fa-times"></i></button>
         </div>
-    </div>
-
-    @if (TempData["SuccessMessage"] != null)
-    {
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="fas fa-check-circle mr-2"></i>@TempData["SuccessMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
-    @if (TempData["InfoMessage"] != null)
-    {
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
-            <i class="fas fa-info-circle mr-2"></i>@TempData["InfoMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
-    <div class="row">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-list mr-2"></i>Lista de Prematrículas</h5>
+        <form id="staffCreateForm" class="ks-drawer-form" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="ks-drawer-body">
+                <div class="form-group mb-3">
+                    <label>Período</label>
+                    <select class="form-select" name="prematriculationPeriodId" id="staffPeriod" required>
+                        @foreach (var p in openPeriods)
+                        {
+                            <option value="@p.Id">@p.AcademicYearName (@p.StartDate.ToString("dd/MM") – @p.EndDate.ToString("dd/MM"))</option>
+                        }
+                    </select>
                 </div>
-                <div class="card-body">
-                    @if (!Model.Any())
-                    {
-                        <div class="alert alert-info">
-                            <i class="fas fa-info-circle mr-2"></i>No hay prematrículas registradas para el período actual.
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="table-responsive">
-                            <table class="table table-hover" id="prematriculationsTable">
-                                <thead>
-                                    <tr>
-                                        <th>Estudiante</th>
-                                        <th>Documento</th>
-                                        <th>Grado</th>
-                                        <th>Grupo</th>
-                                        <th>Estado</th>
-                                        <th>Código</th>
-                                        <th>Materias Fracasadas</th>
-                                        <th>Fecha</th>
-                                        <th>Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var item in Model)
-                                    {
-                                        <tr>
-                                            <td>@item.StudentName</td>
-                                            <td>@item.StudentDocumentId</td>
-                                            <td>@(item.GradeName ?? "N/A")</td>
-                                            <td>@(item.GroupName ?? "Pendiente")</td>
-                                            <td>
-                                                @switch (item.Status)
-                                                {
-                                                    case "Pendiente":
-                                                        <span class="badge bg-warning">Pendiente</span>
-                                                        break;
-                                                    case "Prematriculado":
-                                                        <span class="badge bg-info">Prematriculado</span>
-                                                        break;
-                                                    case "Pagado":
-                                                        <span class="badge bg-primary">Pagado</span>
-                                                        break;
-                                                    case "Matriculado":
-                                                        <span class="badge bg-success">Matriculado</span>
-                                                        break;
-                                                    case "Rechazado":
-                                                        <span class="badge bg-danger">Rechazado</span>
-                                                        break;
-                                                    default:
-                                                        <span class="badge bg-secondary">@item.Status</span>
-                                                        break;
-                                                }
-                                            </td>
-                                            <td><code>@item.PrematriculationCode</code></td>
-                                            <td>
-                                                @if (item.FailedSubjectsCount.HasValue)
-                                                {
-                                                    if (item.FailedSubjectsCount.Value <= 3)
-                                                    {
-                                                        <span class="badge bg-success">@item.FailedSubjectsCount</span>
-                                                    }
-                                                    else
-                                                    {
-                                                        <span class="badge bg-danger">@item.FailedSubjectsCount</span>
-                                                    }
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge bg-secondary">N/A</span>
-                                                }
-                                            </td>
-                                            <td>@TimeZoneService.ToLocalDisplayString(item.CreatedAt, "dd/MM/yyyy")</td>
-                                            <td>
-                                                <a href="@Url.Action("Details", new { id = item.Id })" class="btn btn-sm btn-info" title="Ver detalles">
-                                                    <i class="fas fa-eye"></i>
-                                                </a>
-                                                @if (item.Status == "Pagado")
-                                                {
-                                                    <form method="post" action="@Url.Action("ConfirmMatriculation", new { id = item.Id })" style="display:inline;">
-                                                        <button type="submit" class="btn btn-sm btn-success" title="Confirmar matrícula">
-                                                            <i class="fas fa-check"></i>
-                                                        </button>
-                                                    </form>
-                                                }
-                                                @if (item.Status == "Matriculado")
-                                                {
-                                                    <a href="@Url.Action("Certificate", new { id = item.Id })" class="btn btn-sm btn-primary" target="_blank" title="Ver comprobante">
-                                                        <i class="fas fa-file-pdf"></i>
-                                                    </a>
-                                                }
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
+                <div class="form-group mb-3">
+                    <label>Estudiante</label>
+                    <select class="form-select" name="studentId" id="staffStudent" required>
+                        <option value="">Seleccione</option>
+                        @if (ViewBag.Students != null)
+                        {
+                            foreach (var s in ViewBag.Students)
+                            {
+                                <option value="@s.Id">@s.Name @s.DocumentId</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="form-group mb-3">
+                    <label>Grado</label>
+                    <select class="form-select" name="gradeId" id="staffGrade" required>
+                        <option value="">Seleccione</option>
+                        @foreach (var g in grades)
+                        {
+                            <option value="@g.Id">@g.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-group mb-3">
+                    <label>Grupo</label>
+                    <select class="form-select" name="groupId" id="staffGroup" required>
+                        <option value="">Seleccione grado primero</option>
+                    </select>
                 </div>
             </div>
+            <div class="ks-drawer-actions">
+                <button type="button" class="btn btn-outline-secondary" id="ksPreDrawerCancel">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Registrar</button>
+            </div>
+        </form>
+    </aside>
+    <div class="table-container">
+        <form method="get" class="search-bar ks-toolbar">
+            <select name="yearId" class="form-select" style="max-width:11rem" onchange="this.form.submit()">
+                <option value="">Todos los años</option>
+                @foreach (var y in years)
+                {
+                    <option value="@y.Id" selected="@(yearId == y.Id ? "selected" : null)">@y.Name</option>
+                }
+            </select>
+            <select name="periodId" class="form-select" style="max-width:12rem" onchange="this.form.submit()">
+                <option value="">Todos los períodos</option>
+                @foreach (var p in periods)
+                {
+                    <option value="@p.Id" selected="@(periodId == p.Id ? "selected" : null)">@p.AcademicYearName @p.Status</option>
+                }
+            </select>
+            <select name="status" class="form-select" style="max-width:11rem" onchange="this.form.submit()">
+                <option value="">Todos los estados</option>
+                @foreach (var st in new[] { "Prematriculado", "Aprobado", "Pagado", "Matriculado", "Rechazado", "Cancelado" })
+                {
+                    <option value="@st" selected="@(status == st ? "selected" : null)">@st</option>
+                }
+            </select>
+            <input type="search" name="q" class="form-control" placeholder="Buscar por nombre, documento o código" value="@search">
+            <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+            <button type="button" class="btn btn-primary" id="btnNewPre">+ Registrar solicitud</button>
+        </form>
+        <div class="table-responsive">
+            <table class="table align-middle" id="preTable">
+                <thead>
+                    <tr>
+                        <th>Estudiante</th>
+                        <th>Documento</th>
+                        <th>Año</th>
+                        <th>Grado</th>
+                        <th>Grupo</th>
+                        <th>Estado</th>
+                        <th>Código</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="8" class="text-muted">No hay solicitudes con esos filtros.</td></tr>
+                }
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td>@item.StudentName</td>
+                        <td>@item.StudentDocumentId</td>
+                        <td>@item.AcademicYearName</td>
+                        <td>@(item.GradeName ?? "—")</td>
+                        <td>@(item.GroupName ?? "—")</td>
+                        <td><span class="badge @(item.Status == PrematriculationWorkflow.Matriculado ? "bg-success" : item.Status == PrematriculationWorkflow.Rechazado ? "bg-danger" : "bg-info")">@item.Status</span></td>
+                        <td><code>@item.PrematriculationCode</code></td>
+                        <td class="text-end">
+                            <div class="ks-row-actions">
+                                <a class="btn btn-sm btn-outline-primary" href="@Url.Action("Details", new { id = item.Id })">Detalle</a>
+                                @if (PrematriculationWorkflow.CanApprove(item.Status))
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-primary btn-approve" data-id="@item.Id">Aprobar</button>
+                                }
+                                @if (PrematriculationWorkflow.CanConfirm(item.Status))
+                                {
+                                    <button type="button" class="btn btn-sm btn-primary btn-confirm" data-id="@item.Id">Confirmar matrícula</button>
+                                }
+                                @if (PrematriculationWorkflow.CanReject(item.Status))
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger btn-reject" data-id="@item.Id">Rechazar</button>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
-
 @section Scripts {
-    <script>
-        $(document).ready(function() {
-            $('#prematriculationsTable').DataTable({
-                "language": {
-                    "url": "//cdn.datatables.net/plug-ins/1.11.5/i18n/es-ES.json"
-                },
-                "order": [[7, "desc"]]
-            });
+<script>
+(function () {
+    const token = document.querySelector('#staffCreateForm input[name="__RequestVerificationToken"]').value;
+    const drawer = document.getElementById('ksPreDrawer');
+    const scrim = document.getElementById('ksPreDrawerScrim');
+    const open = () => { drawer.classList.add('is-open'); scrim.hidden = false; scrim.classList.add('is-on'); };
+    const close = () => { drawer.classList.remove('is-open'); scrim.hidden = true; scrim.classList.remove('is-on'); };
+    document.getElementById('btnNewPre').addEventListener('click', open);
+    document.getElementById('ksPreDrawerClose').addEventListener('click', close);
+    document.getElementById('ksPreDrawerCancel').addEventListener('click', close);
+    scrim.addEventListener('click', close);
+    document.getElementById('staffGrade').addEventListener('change', async function () {
+        const res = await fetch('@Url.Action("GetAvailableGroups")?gradeId=' + this.value);
+        const groups = await res.json();
+        const sel = document.getElementById('staffGroup');
+        sel.innerHTML = '<option value="">Seleccione</option>';
+        groups.forEach(g => {
+            const o = document.createElement('option');
+            o.value = g.id; o.textContent = g.display || g.name;
+            sel.appendChild(o);
         });
-    </script>
+    });
+    document.getElementById('staffCreateForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const res = await fetch('@Url.Action("StaffCreate")', { method: 'POST', headers: { 'RequestVerificationToken': token }, body: new URLSearchParams(new FormData(this)) });
+        const data = await res.json();
+        if (data.success) location.reload(); else Swal.fire('No se pudo registrar', data.message, 'warning');
+    });
+    async function post(url, body, title) {
+        const ok = await Swal.fire({ title, icon: 'question', showCancelButton: true, confirmButtonText: 'Continuar' });
+        if (!ok.isConfirmed) return;
+        body.append('__RequestVerificationToken', token);
+        const res = await fetch(url, { method: 'POST', headers: { 'RequestVerificationToken': token }, body });
+        const data = await res.json();
+        if (data.success) location.reload(); else Swal.fire('No se pudo completar', data.message, 'warning');
+    }
+    document.querySelectorAll('.btn-approve').forEach(b => b.addEventListener('click', () => {
+        const body = new URLSearchParams({ id: b.dataset.id });
+        post('@Url.Action("Approve")', body, '¿Aprobar esta solicitud?');
+    }));
+    document.querySelectorAll('.btn-confirm').forEach(b => b.addEventListener('click', () => {
+        const body = new URLSearchParams({ id: b.dataset.id });
+        post('@Url.Action("ConfirmMatriculation")', body, '¿Confirmar matrícula de forma manual?');
+    }));
+    document.querySelectorAll('.btn-reject').forEach(b => b.addEventListener('click', async () => {
+        const { value } = await Swal.fire({ title: 'Motivo del rechazo', input: 'text', showCancelButton: true });
+        if (!value) return;
+        const body = new URLSearchParams({ id: b.dataset.id, reason: value, __RequestVerificationToken: token });
+        const res = await fetch('@Url.Action("Reject")', { method: 'POST', headers: { 'RequestVerificationToken': token }, body });
+        const data = await res.json();
+        if (data.success) location.reload(); else Swal.fire('No se pudo rechazar', data.message, 'warning');
+    }));
+})();
+</script>
 }
-

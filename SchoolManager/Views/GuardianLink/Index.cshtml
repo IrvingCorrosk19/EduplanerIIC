@@ -1,0 +1,124 @@
+@model List<SchoolManager.Dtos.GuardianStudentLinkDto>
+@{
+    ViewData["Title"] = "Vínculos acudiente–estudiante";
+    Layout = "_AdminLayout";
+}
+
+<div class="ks-dir ks-crud">
+    <div class="ks-drawer-scrim" id="ksLinkDrawerScrim" hidden></div>
+    <aside class="ks-drawer" id="ksLinkDrawer" role="dialog" aria-modal="true">
+        <div class="ks-drawer-h">
+            <h2>Registrar vínculo</h2>
+            <button type="button" class="ks-icon-btn" id="ksLinkDrawerClose" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="linkForm" class="ks-drawer-form">
+            @Html.AntiForgeryToken()
+            <div class="ks-drawer-body">
+                <div class="form-group mb-3">
+                    <label>Acudiente</label>
+                    <select class="form-select" name="guardianUserId" required>
+                        <option value="">Seleccione</option>
+                        @if (ViewBag.Guardians != null)
+                        {
+                            foreach (var g in ViewBag.Guardians)
+                            {
+                                <option value="@g.Id">@g.Name</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="form-group mb-3">
+                    <label>Estudiante</label>
+                    <select class="form-select" name="studentUserId" required>
+                        <option value="">Seleccione</option>
+                        @if (ViewBag.Students != null)
+                        {
+                            foreach (var s in ViewBag.Students)
+                            {
+                                <option value="@s.Id">@s.Name @s.DocumentId</option>
+                            }
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="ks-drawer-actions">
+                <button type="button" class="btn btn-outline-secondary" id="ksLinkDrawerCancel">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </form>
+    </aside>
+    <div class="table-container">
+        <form method="get" class="search-bar ks-toolbar">
+            <input type="search" name="q" class="form-control" placeholder="Buscar acudiente o estudiante" value="@ViewBag.Search">
+            <button class="btn btn-outline-primary" type="submit">Filtrar</button>
+            <button type="button" class="btn btn-primary" id="btnNewLink">+ Registrar vínculo</button>
+        </form>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>Acudiente</th>
+                        <th>Estudiante</th>
+                        <th>Documento</th>
+                        <th>Estado</th>
+                        <th>Alta</th>
+                        <th>Baja</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="7" class="text-muted">No hay vínculos. Registre el acudiente y el estudiante del colegio.</td></tr>
+                }
+                @foreach (var row in Model)
+                {
+                    <tr>
+                        <td>@row.GuardianName</td>
+                        <td>@row.StudentName</td>
+                        <td>@row.StudentDocumentId</td>
+                        <td>@(row.IsActive ? "Activo" : "Inactivo")</td>
+                        <td>@row.CreatedAt.ToString("dd/MM/yyyy") @row.CreatedByName</td>
+                        <td>@(row.DeactivatedAt?.ToString("dd/MM/yyyy") ?? "—")</td>
+                        <td>
+                            @if (row.IsActive)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-unlink" data-id="@row.Id">Dar de baja</button>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+@section Scripts {
+<script>
+(function () {
+    const token = document.querySelector('#linkForm input[name="__RequestVerificationToken"]').value;
+    const drawer = document.getElementById('ksLinkDrawer');
+    const scrim = document.getElementById('ksLinkDrawerScrim');
+    const open = () => { drawer.classList.add('is-open'); scrim.hidden = false; scrim.classList.add('is-on'); };
+    const close = () => { drawer.classList.remove('is-open'); scrim.hidden = true; scrim.classList.remove('is-on'); };
+    document.getElementById('btnNewLink').addEventListener('click', open);
+    document.getElementById('ksLinkDrawerClose').addEventListener('click', close);
+    document.getElementById('ksLinkDrawerCancel').addEventListener('click', close);
+    scrim.addEventListener('click', close);
+    document.getElementById('linkForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const res = await fetch('@Url.Action("Link")', { method: 'POST', headers: { 'RequestVerificationToken': token }, body: new URLSearchParams(new FormData(this)) });
+        const data = await res.json();
+        if (data.success) location.reload(); else Swal.fire('No se pudo guardar', data.message, 'warning');
+    });
+    document.querySelectorAll('.btn-unlink').forEach(b => b.addEventListener('click', async () => {
+        const { value } = await Swal.fire({ title: 'Motivo de la baja', input: 'text', showCancelButton: true });
+        if (value === undefined) return;
+        const body = new URLSearchParams({ id: b.dataset.id, reason: value || 'Baja', __RequestVerificationToken: token });
+        const res = await fetch('@Url.Action("Unlink")', { method: 'POST', headers: { 'RequestVerificationToken': token }, body });
+        const data = await res.json();
+        if (data.success) location.reload(); else Swal.fire('No se pudo dar de baja', data.message, 'warning');
+    }));
+})();
+</script>
+}

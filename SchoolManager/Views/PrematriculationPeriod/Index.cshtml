@@ -1,128 +1,144 @@
-@model IEnumerable<SchoolManager.Dtos.PrematriculationPeriodDto>
+@model List<SchoolManager.Dtos.PrematriculationPeriodDto>
+@using SchoolManager.Models
 @{
+    ViewData["Title"] = "Períodos de prematrícula";
     Layout = "_AdminLayout";
-    ViewData["Title"] = "Períodos de Prematrícula";
+    var years = ViewBag.Years as List<AcademicYear> ?? new List<AcademicYear>();
 }
 
-<div class="container-fluid">
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="portal-header">
-                <h3><i class="fas fa-calendar-alt mr-2"></i>Gestión de Períodos de Prematrícula</h3>
-                <small>Configuración y administración de períodos de prematrícula</small>
-            </div>
+<div class="ks-dir ks-crud">
+    <div class="ks-drawer-scrim" id="ksPeriodDrawerScrim" hidden></div>
+    <aside class="ks-drawer" id="ksPeriodDrawer" role="dialog" aria-modal="true" aria-labelledby="ksPeriodDrawerTitle" aria-hidden="true">
+        <div class="ks-drawer-h">
+            <h2 id="ksPeriodDrawerTitle">Nuevo período</h2>
+            <button type="button" class="ks-icon-btn" id="ksPeriodDrawerClose" aria-label="Cerrar"><i class="fas fa-times"></i></button>
         </div>
-    </div>
-
-    @if (TempData["SuccessMessage"] != null)
-    {
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="fas fa-check-circle mr-2"></i>@TempData["SuccessMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
-    @if (TempData["ErrorMessage"] != null)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-circle mr-2"></i>@TempData["ErrorMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
-
-    <div class="row">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0"><i class="fas fa-list mr-2"></i>Lista de Períodos</h5>
-                        <a href="@Url.Action("Create")" class="btn btn-light btn-sm">
-                            <i class="fas fa-plus mr-2"></i>Nuevo Período
-                        </a>
-                    </div>
+        <form id="periodForm" class="ks-drawer-form" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="ks-drawer-body">
+                <div class="form-group mb-3">
+                    <label for="academicYearId">Año lectivo de destino</label>
+                    <select class="form-select" id="academicYearId" name="academicYearId" required>
+                        <option value="">Seleccione</option>
+                        @foreach (var y in years)
+                        {
+                            <option value="@y.Id">@y.Name @(y.ClosedAt.HasValue ? "(cerrado)" : y.IsActive ? "(activo)" : "(planificado)")</option>
+                        }
+                    </select>
                 </div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-hover" id="periodsTable">
-                            <thead>
-                                <tr>
-                                    <th>Fecha Inicio</th>
-                                    <th>Fecha Fin</th>
-                                    <th>Estado</th>
-                                    <th>Cupo Máximo</th>
-                                    <th>Asignación Auto</th>
-                                    <th>Período Activo</th>
-                                    <th>Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var period in Model)
+                <div class="form-group mb-3">
+                    <label for="startDate">Inicio</label>
+                    <input type="date" class="form-control" id="startDate" name="startDate" required>
+                </div>
+                <div class="form-group mb-3">
+                    <label for="endDate">Fin</label>
+                    <input type="date" class="form-control" id="endDate" name="endDate" required>
+                </div>
+                <div class="form-group mb-3">
+                    <label for="maxCapacityPerGroup">Cupo por grupo</label>
+                    <input type="number" class="form-control" id="maxCapacityPerGroup" name="maxCapacityPerGroup" value="30" min="1">
+                </div>
+                <div class="form-group mb-3">
+                    <label for="requiredAmount">Monto requerido (0 = sin cobro)</label>
+                    <input type="number" class="form-control" id="requiredAmount" name="requiredAmount" value="0" min="0" step="0.01">
+                </div>
+            </div>
+            <div class="ks-drawer-actions">
+                <button type="button" class="btn btn-outline-secondary" id="ksPeriodDrawerCancel">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </form>
+    </aside>
+    <div class="table-container">
+        <div class="search-bar ks-toolbar">
+            <input type="text" id="searchPeriods" class="form-control" placeholder="Buscar período..." autocomplete="off">
+            <button type="button" class="btn btn-primary" id="btnNewPeriod"><i class="bi bi-plus me-1"></i> Nuevo período</button>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle" id="periodsTable">
+                <thead>
+                    <tr>
+                        <th>Año destino</th>
+                        <th>Inicio</th>
+                        <th>Fin</th>
+                        <th>Estado</th>
+                        <th>Cupo</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="6" class="text-muted">No hay períodos. Cree uno para el año de destino.</td></tr>
+                }
+                @foreach (var p in Model)
+                {
+                    <tr data-name="@p.AcademicYearName @p.Status">
+                        <td>@(string.IsNullOrEmpty(p.AcademicYearName) ? "Sin año" : p.AcademicYearName)</td>
+                        <td>@p.StartDate.ToString("dd/MM/yyyy")</td>
+                        <td>@p.EndDate.ToString("dd/MM/yyyy")</td>
+                        <td>
+                            @if (p.Status == "Abierto")
+                            { <span class="badge bg-success">Abierto</span> }
+                            else if (p.Status == "Cerrado")
+                            { <span class="badge bg-secondary">Cerrado</span> }
+                            else
+                            { <span class="badge bg-info text-dark">@p.Status</span> }
+                        </td>
+                        <td>@p.MaxCapacityPerGroup</td>
+                        <td class="text-end">
+                            <div class="ks-row-actions">
+                                @if (!p.IsActive)
                                 {
-                                    <tr>
-                                        <td>@TimeZoneService.ToLocalDisplayString(period.StartDate, "dd/MM/yyyy HH:mm")</td>
-                                        <td>@TimeZoneService.ToLocalDisplayString(period.EndDate, "dd/MM/yyyy HH:mm")</td>
-                                        <td>
-                                            @if (period.IsActive)
-                                            {
-                                                <span class="badge bg-success">Activo</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-secondary">Inactivo</span>
-                                            }
-                                        </td>
-                                        <td>@period.MaxCapacityPerGroup</td>
-                                        <td>
-                                            @if (period.AutoAssignByShift)
-                                            {
-                                                <span class="badge bg-info">Sí</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-secondary">No</span>
-                                            }
-                                        </td>
-                                        <td>
-                                            @if (period.IsPeriodActive)
-                                            {
-                                                <span class="badge bg-success">En Curso</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-secondary">Finalizado/No Iniciado</span>
-                                            }
-                                        </td>
-                                        <td>
-                                            <a href="@Url.Action("Edit", new { id = period.Id })" class="btn btn-sm btn-primary">
-                                                <i class="fas fa-edit"></i>
-                                            </a>
-                                            <form method="post" action="@Url.Action("Delete", new { id = period.Id })" style="display:inline;" onsubmit="return confirm('¿Está seguro de eliminar este período?');">
-                                                <button type="submit" class="btn btn-sm btn-danger">
-                                                    <i class="fas fa-trash"></i>
-                                                </button>
-                                            </form>
-                                        </td>
-                                    </tr>
+                                    <button type="button" class="btn btn-sm btn-outline-primary btn-open" data-id="@p.Id">Abrir</button>
                                 }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+                                else
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger btn-close-period" data-id="@p.Id">Cerrar</button>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
-
 @section Scripts {
-    <script>
-        $(document).ready(function() {
-            $('#periodsTable').DataTable({
-                "language": {
-                    "url": "//cdn.datatables.net/plug-ins/1.11.5/i18n/es-ES.json"
-                },
-                "order": [[0, "desc"]]
-            });
+<script>
+(function () {
+    const token = document.querySelector('#periodForm input[name="__RequestVerificationToken"]').value;
+    const drawer = document.getElementById('ksPeriodDrawer');
+    const scrim = document.getElementById('ksPeriodDrawerScrim');
+    const open = () => { drawer.classList.add('is-open'); scrim.hidden = false; scrim.classList.add('is-on'); };
+    const close = () => { drawer.classList.remove('is-open'); scrim.hidden = true; scrim.classList.remove('is-on'); };
+    document.getElementById('btnNewPeriod').addEventListener('click', open);
+    document.getElementById('ksPeriodDrawerClose').addEventListener('click', close);
+    document.getElementById('ksPeriodDrawerCancel').addEventListener('click', close);
+    scrim.addEventListener('click', close);
+    document.getElementById('searchPeriods').addEventListener('input', function () {
+        const q = this.value.toLowerCase();
+        document.querySelectorAll('#periodsTable tbody tr').forEach(tr => {
+            tr.style.display = (tr.dataset.name || '').toLowerCase().includes(q) ? '' : 'none';
         });
-    </script>
+    });
+    document.getElementById('periodForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const res = await fetch('@Url.Action("Create")', { method: 'POST', headers: { 'RequestVerificationToken': token }, body: new URLSearchParams(new FormData(this)) });
+        const data = await res.json();
+        if (data.success) location.reload(); else Swal.fire('No se pudo guardar', data.message, 'warning');
+    });
+    async function post(url, id, text) {
+        const ok = await Swal.fire({ title: text, icon: 'question', showCancelButton: true, confirmButtonText: 'Continuar' });
+        if (!ok.isConfirmed) return;
+        const body = new URLSearchParams({ id, __RequestVerificationToken: token });
+        const res = await fetch(url, { method: 'POST', headers: { 'RequestVerificationToken': token }, body });
+        const data = await res.json();
+        if (data.success) location.reload(); else Swal.fire('No se pudo completar', data.message, 'warning');
+    }
+    document.querySelectorAll('.btn-open').forEach(b => b.addEventListener('click', () => post('@Url.Action("Open")', b.dataset.id, '¿Abrir este período?')));
+    document.querySelectorAll('.btn-close-period').forEach(b => b.addEventListener('click', () => post('@Url.Action("Close")', b.dataset.id, '¿Cerrar? No se aceptarán solicitudes nuevas.')));
+})();
+</script>
 }
-

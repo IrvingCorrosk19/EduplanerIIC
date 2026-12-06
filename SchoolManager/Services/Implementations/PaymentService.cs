@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SchoolManager.Dtos;
 using SchoolManager.Models;
+using SchoolManager.Services.Helpers;
 using SchoolManager.Services.Interfaces;
 
 namespace SchoolManager.Services.Implementations;
@@ -227,31 +228,16 @@ public class PaymentService : IPaymentService
         _logger.LogInformation("Pago creado: {PaymentId} - Método: {Method} - Estado: {Status}", 
             payment.Id, dto.PaymentMethod ?? "N/A", payment.PaymentStatus);
 
-        // Si se confirmó automáticamente (Tarjeta), activar matrícula si corresponde
         if (payment.PaymentStatus == "Confirmado" && dto.PrematriculationId.HasValue)
         {
             var prematriculation = await _context.Prematriculations
                 .FirstOrDefaultAsync(p => p.Id == dto.PrematriculationId.Value);
-
-            if (prematriculation != null && prematriculation.Status == "Prematriculado")
+            if (prematriculation != null)
             {
-                prematriculation.Status = "Pagado";
                 prematriculation.PaymentDate = DateTime.UtcNow;
                 prematriculation.UpdatedAt = DateTime.UtcNow;
-                _context.Prematriculations.Update(prematriculation);
+                prematriculation.Status = PrematriculationWorkflow.StatusAfterPayment(prematriculation.Status);
                 await _context.SaveChangesAsync();
-
-                // Activar matrícula automáticamente
-                try
-                {
-                    await _prematriculationService.ConfirmMatriculationAsync(prematriculation.Id);
-                    _logger.LogInformation("Matrícula activada automáticamente para prematrícula {PrematriculationId}", 
-                        prematriculation.Id);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Error al activar matrícula automáticamente");
-                }
             }
         }
 
@@ -280,37 +266,12 @@ public class PaymentService : IPaymentService
         if (prematriculation != null)
         {
             prematriculation.PaymentDate = DateTime.UtcNow;
-            if (prematriculation.Status == "Prematriculado")
-            {
-                prematriculation.Status = "Pagado";
-            }
             prematriculation.UpdatedAt = DateTime.UtcNow;
-
-            _context.Prematriculations.Update(prematriculation);
+            prematriculation.Status = PrematriculationWorkflow.StatusAfterPayment(prematriculation.Status);
         }
 
         _context.Payments.Update(payment);
         await _context.SaveChangesAsync();
-
-        // Enviar notificación al acudiente/estudiante cuando se confirma el pago
-        // (La notificación de matrícula se enviará desde ConfirmMatriculationAsync)
-        
-        // Activar automáticamente la matrícula si el pago está confirmado
-        // El email se enviará automáticamente desde ConfirmMatriculationAsync
-        if (prematriculation != null && prematriculation.Status == "Pagado")
-        {
-            try
-            {
-                await _prematriculationService.ConfirmMatriculationAsync(prematriculation.Id);
-                _logger.LogInformation("Matrícula activada automáticamente para prematrícula {PrematriculationId}", 
-                    prematriculation.Id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al activar matrícula automáticamente para prematrícula {PrematriculationId}", 
-                    prematriculation.Id);
-            }
-        }
 
         _logger.LogInformation("Pago confirmado: {PaymentId}", paymentId);
 

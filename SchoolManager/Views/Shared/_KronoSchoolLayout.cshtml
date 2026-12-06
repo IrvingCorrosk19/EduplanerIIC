@@ -31,7 +31,7 @@
     {
         "Home" => "Inicio",
         "SuperAdmin" => "Superadministración",
-        "User" or "AcademicCatalog" or "AcademicYear" or "Enrollment" or "SubjectAssignment" or "TeacherAssignment" or "StudentAssignment" or "Prematriculation" or "EmailJobs" or "EmailConfiguration" or "CounselorAssignment" or "AcademicAssignment" => "Administración",
+        "User" or "AcademicCatalog" or "AcademicYear" or "Enrollment" or "Prematriculation" or "PrematriculationPeriod" or "GuardianLink" or "SubjectAssignment" or "TeacherAssignment" or "StudentAssignment" or "EmailJobs" or "EmailConfiguration" or "CounselorAssignment" or "AcademicAssignment" => "Administración",
         "Attendance" => "Asistencia",
         "Reportes" or "AprobadosReprobados" or "HabitosActitudesReport" or "CalificacionesInforme" or "FormatoCarpetasReport" => "Reportes",
         "Schedule" or "ScheduleConfiguration" or "TimeSlot" => "Horarios",
@@ -60,7 +60,7 @@
         "SuperAdmin" => pageTitle,
         _ => pageTitle
     };
-    var isCrud = controller is "User" or "AcademicCatalog" or "AcademicYear" or "Enrollment" or "SubjectAssignment" or "TeacherAssignment" or "StudentAssignment" or "CounselorAssignment" or "EmailJobs" or "EmailConfiguration" or "AcademicAssignment" or "Prematriculation" or "TimeSlot" or "ScheduleConfiguration" or "SuperAdmin" or "Messaging" or "ChangePassword" or "StudentProfile" or "StaffInstitutionalProfile" or "StudentIdCard" or "InstitutionalCredential" or "UserPasswordManagement";
+    var isCrud = controller is "User" or "AcademicCatalog" or "AcademicYear" or "Enrollment" or "Prematriculation" or "PrematriculationPeriod" or "GuardianLink" or "SubjectAssignment" or "TeacherAssignment" or "StudentAssignment" or "CounselorAssignment" or "EmailJobs" or "EmailConfiguration" or "AcademicAssignment" or "TimeSlot" or "ScheduleConfiguration" or "SuperAdmin" or "Messaging" or "ChangePassword" or "StudentProfile" or "StaffInstitutionalProfile" or "StudentIdCard" or "InstitutionalCredential" or "UserPasswordManagement";
 }
 <!DOCTYPE html>
 <html lang="es">

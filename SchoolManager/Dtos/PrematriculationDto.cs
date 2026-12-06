@@ -14,7 +14,13 @@ public class PrematriculationDto
     public Guid? GroupId { get; set; }
     public string? GroupName { get; set; }
     public Guid PrematriculationPeriodId { get; set; }
-    public string Status { get; set; } = ""; // Pendiente, Prematriculado, Pagado, Matriculado, Rechazado
+    public string PeriodLabel { get; set; } = "";
+    public Guid? AcademicYearId { get; set; }
+    public string AcademicYearName { get; set; } = "";
+    public Guid? ShiftId { get; set; }
+    public string ShiftName { get; set; } = "";
+    public Guid? StudentAssignmentId { get; set; }
+    public string Status { get; set; } = "";
     public int? FailedSubjectsCount { get; set; }
     public bool? AcademicConditionValid { get; set; }
     public string? RejectionReason { get; set; }

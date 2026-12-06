@@ -14,8 +14,11 @@ public interface IPrematriculationService
     Task<List<AvailableGroupsDto>> GetAvailableGroupsAsync(Guid schoolId, Guid? gradeId);
     Task<int> GetFailedSubjectsCountAsync(Guid studentId);
     Task<Prematriculation> CreatePrematriculationAsync(PrematriculationCreateDto dto, Guid? parentId);
+    Task<List<PrematriculationDto>> ListInboxAsync(Guid schoolId, Guid? yearId, Guid? periodId, string? status, string? search);
+    Task<PrematriculationDto?> GetDetailDtoAsync(Guid schoolId, Guid id);
     Task<Prematriculation> AutoAssignGroupAsync(Guid prematriculationId);
     Task<bool> ValidateAcademicConditionAsync(Guid studentId);
+    Task<Prematriculation> ApprovePrematriculationAsync(Guid prematriculationId, Guid approvedBy);
     Task<Prematriculation> ConfirmMatriculationAsync(Guid prematriculationId, Guid? confirmedBy = null);
     Task<bool> CheckGroupCapacityAsync(Guid groupId, Guid? excludePrematriculationId = null);
     Task<string> GeneratePrematriculationCodeAsync();

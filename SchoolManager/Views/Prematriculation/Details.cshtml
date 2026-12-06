@@ -1,179 +1,108 @@
 @model SchoolManager.Dtos.PrematriculationDto
+@using SchoolManager.Services.Helpers
+@using SchoolManager.Models
 @{
+    ViewData["Title"] = "Detalle de prematrícula";
     Layout = "_AdminLayout";
-    ViewData["Title"] = "Detalles de Prematrícula";
+    var history = ViewBag.History as List<PrematriculationHistory> ?? new();
+    var isStaff = ViewBag.IsStaff as bool? ?? false;
 }
 
-<div class="container-fluid">
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="portal-header">
-                <h3><i class="fas fa-info-circle mr-2"></i>Detalles de Prematrícula</h3>
-                <small>Información completa de la prematrícula</small>
+<div class="ks-dir ks-crud">
+    <div class="table-container">
+        <div class="search-bar ks-toolbar">
+            <div class="flex-grow-1">
+                <strong>@Model.StudentName</strong>
+                <span class="text-muted">@Model.StudentDocumentId · @Model.PrematriculationCode</span>
             </div>
+            <a class="btn btn-outline-secondary" href="@(isStaff ? Url.Action("Index") : Url.Action("MyPrematriculations"))">Volver</a>
         </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-8 offset-md-2">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-file-alt mr-2"></i>Información de la Prematrícula</h5>
-                </div>
-                <div class="card-body">
-                    <dl class="row">
-                        <dt class="col-sm-4">Código de Prematrícula:</dt>
-                        <dd class="col-sm-8"><code>@Model.PrematriculationCode</code></dd>
-
-                        <dt class="col-sm-4">Estudiante:</dt>
-                        <dd class="col-sm-8">@Model.StudentName</dd>
-
-                        <dt class="col-sm-4">Documento:</dt>
-                        <dd class="col-sm-8">@Model.StudentDocumentId</dd>
-
-                        <dt class="col-sm-4">Grado:</dt>
-                        <dd class="col-sm-8">@(Model.GradeName ?? "No asignado")</dd>
-
-                        <dt class="col-sm-4">Grupo:</dt>
-                        <dd class="col-sm-8">@(Model.GroupName ?? "No asignado")</dd>
-
-                        <dt class="col-sm-4">Estado:</dt>
-                        <dd class="col-sm-8">
-                            @switch (Model.Status)
-                            {
-                                case "Pendiente":
-                                    <span class="badge bg-warning">Pendiente</span>
-                                    break;
-                                case "Prematriculado":
-                                    <span class="badge bg-info">Prematriculado</span>
-                                    break;
-                                case "Pagado":
-                                    <span class="badge bg-primary">Pagado</span>
-                                    break;
-                                case "Matriculado":
-                                    <span class="badge bg-success">Matriculado</span>
-                                    break;
-                                case "Rechazado":
-                                    <span class="badge bg-danger">Rechazado</span>
-                                    break;
-                                default:
-                                    <span class="badge bg-secondary">@Model.Status</span>
-                                    break;
-                            }
-                        </dd>
-
-                        <dt class="col-sm-4">Materias Fracasadas:</dt>
-                        <dd class="col-sm-8">
-                            @if (Model.FailedSubjectsCount.HasValue)
-                            {
-                                if (Model.FailedSubjectsCount.Value <= 3)
-                                {
-                                    <span class="badge bg-success">@Model.FailedSubjectsCount</span>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-danger">@Model.FailedSubjectsCount</span>
-                                }
-                            }
-                            else
-                            {
-                                <span class="badge bg-secondary">N/A</span>
-                            }
-                        </dd>
-
-                        <dt class="col-sm-4">Condición Académica:</dt>
-                        <dd class="col-sm-8">
-                            @if (Model.AcademicConditionValid == true)
-                            {
-                                <span class="badge bg-success">Válida</span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-danger">No válida</span>
-                            }
-                        </dd>
-
-                        @if (!string.IsNullOrEmpty(Model.RejectionReason))
-                        {
-                            <dt class="col-sm-4">Motivo de Rechazo:</dt>
-                            <dd class="col-sm-8">@Model.RejectionReason</dd>
-                        }
-
-                        <dt class="col-sm-4">Fecha de Creación:</dt>
-                        <dd class="col-sm-8">@TimeZoneService.ToLocalDisplayString(Model.CreatedAt, "dd/MM/yyyy HH:mm")</dd>
-
-                        @if (Model.PaymentDate.HasValue)
-                        {
-                            <dt class="col-sm-4">Fecha de Pago:</dt>
-                            <dd class="col-sm-8">@TimeZoneService.ToLocalDisplayString(Model.PaymentDate, "dd/MM/yyyy HH:mm")</dd>
-                        }
-
-                        @if (Model.MatriculationDate.HasValue)
-                        {
-                            <dt class="col-sm-4">Fecha de Matrícula:</dt>
-                            <dd class="col-sm-8">@TimeZoneService.ToLocalDisplayString(Model.MatriculationDate, "dd/MM/yyyy HH:mm")</dd>
-                        }
-                    </dl>
-
-                    @if (Model.Payments != null && Model.Payments.Any())
-                    {
-                        <h5 class="mt-4">Pagos Registrados</h5>
-                        <div class="table-responsive">
-                            <table class="table table-sm">
-                                <thead>
-                                    <tr>
-                                        <th>Recibo</th>
-                                        <th>Monto</th>
-                                        <th>Fecha</th>
-                                        <th>Estado</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var payment in Model.Payments)
-                                    {
-                                        <tr>
-                                            <td>@payment.ReceiptNumber</td>
-                                            <td>@payment.Amount.ToString("C")</td>
-                                            <td>@TimeZoneService.ToLocalDisplayString(payment.PaymentDate, "dd/MM/yyyy")</td>
-                                            <td>
-                                                @if (payment.PaymentStatus == "Confirmado")
-                                                {
-                                                    <span class="badge bg-success">Confirmado</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge bg-warning">Pendiente</span>
-                                                }
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
-
-                    @if (Model.Status == "Matriculado")
-                    {
-                        <div class="mt-4 d-flex justify-content-between">
-                            <a href="@Url.Action("Index")" class="btn btn-secondary">
-                                <i class="fas fa-arrow-left mr-2"></i>Volver
-                            </a>
-                            <a href="@Url.Action("Certificate", new { id = Model.Id })" class="btn btn-primary" target="_blank">
-                                <i class="fas fa-file-pdf mr-2"></i>Ver Comprobante de Matrícula
-                            </a>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="mt-4">
-                            <a href="@Url.Action("Index")" class="btn btn-secondary">
-                                <i class="fas fa-arrow-left mr-2"></i>Volver
-                            </a>
-                        </div>
-                    }
-                </div>
+        <dl class="row p-3 mb-0">
+            <dt class="col-sm-3">Estado</dt>
+            <dd class="col-sm-9"><span class="badge bg-info">@Model.Status</span></dd>
+            <dt class="col-sm-3">Año destino</dt>
+            <dd class="col-sm-9">@Model.AcademicYearName</dd>
+            <dt class="col-sm-3">Grado / grupo</dt>
+            <dd class="col-sm-9">@Model.GradeName · @Model.GroupName @Model.ShiftName</dd>
+            <dt class="col-sm-3">Asignación</dt>
+            <dd class="col-sm-9">@(Model.StudentAssignmentId.HasValue ? Model.StudentAssignmentId.ToString() : "Pendiente de confirmación")</dd>
+            @if (!string.IsNullOrEmpty(Model.RejectionReason))
+            {
+                <dt class="col-sm-3">Motivo</dt>
+                <dd class="col-sm-9">@Model.RejectionReason</dd>
+            }
+        </dl>
+        @if (isStaff)
+        {
+            <div class="ks-row-actions p-3">
+                @Html.AntiForgeryToken()
+                @if (PrematriculationWorkflow.CanApprove(Model.Status))
+                {
+                    <button type="button" class="btn btn-outline-primary" id="btnApprove">Aprobar</button>
+                }
+                @if (PrematriculationWorkflow.CanConfirm(Model.Status))
+                {
+                    <button type="button" class="btn btn-primary" id="btnConfirm">Confirmar matrícula</button>
+                }
+                @if (PrematriculationWorkflow.CanReject(Model.Status))
+                {
+                    <button type="button" class="btn btn-outline-danger" id="btnReject">Rechazar</button>
+                }
+                @if (PrematriculationWorkflow.CanCancel(Model.Status))
+                {
+                    <button type="button" class="btn btn-outline-secondary" id="btnCancel">Cancelar</button>
+                }
             </div>
+        }
+        <h3 class="h6 px-3">Historial de decisiones</h3>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr><th>De</th><th>A</th><th>Fecha</th><th>Motivo</th></tr></thead>
+                <tbody>
+                @if (!history.Any())
+                {
+                    <tr><td colspan="4" class="text-muted">Sin movimientos.</td></tr>
+                }
+                @foreach (var h in history)
+                {
+                    <tr>
+                        <td>@h.PreviousStatus</td>
+                        <td>@h.NewStatus</td>
+                        <td>@h.ChangedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@(h.Reason ?? h.AdditionalInfo)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
-
+@section Scripts {
+@if (isStaff)
+{
+<script>
+(function () {
+    const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+    async function post(url, extra, title) {
+        const ok = await Swal.fire({ title, icon: 'question', showCancelButton: true, confirmButtonText: 'Continuar' });
+        if (!ok.isConfirmed) return;
+        const body = new URLSearchParams(Object.assign({ id: '@Model.Id', __RequestVerificationToken: token }, extra || {}));
+        const res = await fetch(url, { method: 'POST', headers: { 'RequestVerificationToken': token }, body });
+        const data = await res.json();
+        if (data.success) location.reload(); else Swal.fire('No se pudo completar', data.message, 'warning');
+    }
+    const a = document.getElementById('btnApprove');
+    if (a) a.addEventListener('click', () => post('@Url.Action("Approve")', null, '¿Aprobar?'));
+    const c = document.getElementById('btnConfirm');
+    if (c) c.addEventListener('click', () => post('@Url.Action("ConfirmMatriculation")', null, '¿Confirmar matrícula?'));
+    const r = document.getElementById('btnReject');
+    if (r) r.addEventListener('click', async () => {
+        const { value } = await Swal.fire({ title: 'Motivo', input: 'text', showCancelButton: true });
+        if (value) post('@Url.Action("Reject")', { reason: value }, '¿Rechazar?');
+    });
+    const k = document.getElementById('btnCancel');
+    if (k) k.addEventListener('click', () => post('@Url.Action("Cancel")', null, '¿Cancelar solicitud?'));
+})();
+</script>
+}
+}

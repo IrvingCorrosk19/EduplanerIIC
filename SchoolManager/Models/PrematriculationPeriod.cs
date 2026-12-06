@@ -7,6 +7,8 @@ public partial class PrematriculationPeriod
     public Guid Id { get; set; }
     
     public Guid SchoolId { get; set; }
+
+    public Guid? AcademicYearId { get; set; }
     
     public DateTime StartDate { get; set; }
     
@@ -29,6 +31,8 @@ public partial class PrematriculationPeriod
     public Guid? UpdatedBy { get; set; }
     
     public virtual School School { get; set; } = null!;
+
+    public virtual AcademicYear? AcademicYear { get; set; }
     
     public virtual User? CreatedByUser { get; set; }
     

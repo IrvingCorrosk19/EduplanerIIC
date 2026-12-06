@@ -22,7 +22,11 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
         if (request.StudentId == Guid.Empty || request.AcademicYearId == Guid.Empty)
             return EnrollmentPlacementResult.Fail("Debe indicar estudiante y año lectivo.");
 
-        await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        var existingTx = _context.Database.CurrentTransaction;
+        var ownsTx = existingTx == null && _context.Database.IsRelational();
+        var tx = existingTx;
+        if (ownsTx)
+            tx = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
         try
         {
             await AcquireStudentYearLockAsync(request.StudentId, request.AcademicYearId);
@@ -30,27 +34,27 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             var year = await _context.AcademicYears
                 .FirstOrDefaultAsync(y => y.Id == request.AcademicYearId);
             if (year == null)
-                return await FailAndRollback(tx, "El año lectivo no existe.");
+                return await FailAndRollback(tx, ownsTx, "El año lectivo no existe.");
 
             var yearError = EnrollmentPlacementRules.ValidateDestinationYear(
                 year.SchoolId, request.SchoolId, year.ClosedAt);
             if (yearError != null)
-                return await FailAndRollback(tx, yearError);
+                return await FailAndRollback(tx, ownsTx, yearError);
 
             var student = await _context.Users.FirstOrDefaultAsync(u => u.Id == request.StudentId);
             if (student == null)
-                return await FailAndRollback(tx, "Estudiante no encontrado.");
+                return await FailAndRollback(tx, ownsTx, "Estudiante no encontrado.");
 
             var studentError = EnrollmentPlacementRules.ValidateStudentScope(
                 student.SchoolId, request.SchoolId, student.Role);
             if (studentError != null)
-                return await FailAndRollback(tx, studentError);
+                return await FailAndRollback(tx, ownsTx, studentError);
 
             var grade = await _context.GradeLevels.FirstOrDefaultAsync(g => g.Id == request.GradeId);
             var group = await _context.Groups.Include(g => g.ShiftNavigation)
                 .FirstOrDefaultAsync(g => g.Id == request.GroupId);
             if (grade == null || group == null)
-                return await FailAndRollback(tx, "Grado o grupo no válido.");
+                return await FailAndRollback(tx, ownsTx, "Grado o grupo no válido.");
 
             Shift? shift = null;
             var shiftId = request.ShiftId ?? group.ShiftId;
@@ -60,12 +64,12 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             var catalogError = EnrollmentPlacementRules.ValidateCatalogScope(
                 grade.SchoolId, group.SchoolId, shift?.SchoolId, request.SchoolId, request.GradeId, request.GroupId);
             if (catalogError != null)
-                return await FailAndRollback(tx, catalogError);
+                return await FailAndRollback(tx, ownsTx, catalogError);
 
             if (!string.IsNullOrWhiteSpace(group.Grade) &&
                 !string.Equals(group.Grade.Trim(), grade.Name.Trim(), StringComparison.OrdinalIgnoreCase))
             {
-                return await FailAndRollback(tx, "El grupo no corresponde al grado seleccionado.");
+                return await FailAndRollback(tx, ownsTx, "El grupo no corresponde al grado seleccionado.");
             }
 
             var current = await _context.StudentAssignments
@@ -86,7 +90,7 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                 request.Operation, current, request.StudentId, request.AcademicYearId,
                 request.GradeId, request.GroupId, shiftId);
             if (opError != null)
-                return await FailAndRollback(tx, opError, duplicate: opError.Contains("ya tiene matrícula", StringComparison.OrdinalIgnoreCase)
+                return await FailAndRollback(tx, ownsTx, opError, duplicate: opError.Contains("ya tiene matrícula", StringComparison.OrdinalIgnoreCase)
                     || opError.Contains("ya está matriculado", StringComparison.OrdinalIgnoreCase)
                     || opError.Contains("ya está en ese grado", StringComparison.OrdinalIgnoreCase));
 
@@ -118,7 +122,8 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             };
             _context.StudentAssignments.Add(assignment);
             await _context.SaveChangesAsync();
-            await tx.CommitAsync();
+            if (ownsTx && tx != null)
+                await tx.CommitAsync();
 
             var message = request.Operation switch
             {
@@ -130,14 +135,16 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
-            await tx.RollbackAsync();
+            if (ownsTx && tx != null)
+                await tx.RollbackAsync();
             return EnrollmentPlacementResult.Fail(
                 "El estudiante ya tiene una matrícula activa en ese año lectivo.",
                 duplicate: true);
         }
         catch
         {
-            await tx.RollbackAsync();
+            if (ownsTx && tx != null)
+                await tx.RollbackAsync();
             throw;
         }
     }
@@ -344,6 +351,8 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
     {
         try
         {
+            if (!_context.Database.IsRelational())
+                return;
             await _context.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT pg_advisory_xact_lock(hashtext({studentId.ToString()}), hashtext({yearId.ToString()}))");
         }
@@ -362,9 +371,10 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
     }
 
     private static async Task<EnrollmentPlacementResult> FailAndRollback(
-        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction tx, string message, bool duplicate = false)
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? tx, bool ownsTx, string message, bool duplicate = false)
     {
-        await tx.RollbackAsync();
+        if (ownsTx && tx != null)
+            await tx.RollbackAsync();
         return EnrollmentPlacementResult.Fail(message, duplicate);
     }
 }

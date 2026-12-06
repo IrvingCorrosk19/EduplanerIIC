@@ -79,6 +79,8 @@ public partial class SchoolDbContext : DbContext
 
     public virtual DbSet<PrematriculationHistory> PrematriculationHistories { get; set; }
 
+    public virtual DbSet<GuardianStudentLink> GuardianStudentLinks { get; set; }
+
     public virtual DbSet<StudentIdCard> StudentIdCards { get; set; }
 
     public virtual DbSet<StudentPaymentAccess> StudentPaymentAccesses { get; set; }
@@ -1782,6 +1784,11 @@ public partial class SchoolDbContext : DbContext
             entity.Property(e => e.SchoolId)
                 .HasColumnName("school_id");
 
+            entity.Property(e => e.AcademicYearId)
+                .HasColumnName("academic_year_id");
+
+            entity.HasIndex(e => e.AcademicYearId, "ix_prematriculation_periods_academic_year_id");
+
             entity.Property(e => e.StartDate)
                 .HasColumnType("timestamp with time zone")
                 .HasColumnName("start_date");
@@ -1828,6 +1835,12 @@ public partial class SchoolDbContext : DbContext
                 .HasConstraintName("prematriculation_periods_school_id_fkey")
                 .OnDelete(DeleteBehavior.Cascade);
 
+            entity.HasOne(d => d.AcademicYear)
+                .WithMany()
+                .HasForeignKey(d => d.AcademicYearId)
+                .HasConstraintName("prematriculation_periods_academic_year_id_fkey")
+                .OnDelete(DeleteBehavior.Restrict);
+
             entity.HasOne(d => d.CreatedByUser)
                 .WithMany()
                 .HasForeignKey(d => d.CreatedBy)
@@ -1849,6 +1862,9 @@ public partial class SchoolDbContext : DbContext
             entity.HasIndex(e => e.StudentId, "IX_prematriculations_student_id");
             entity.HasIndex(e => e.PrematriculationPeriodId, "IX_prematriculations_period_id");
             entity.HasIndex(e => e.PrematriculationCode, "IX_prematriculations_code").IsUnique();
+            entity.HasIndex(e => new { e.StudentId, e.PrematriculationPeriodId }, "ux_prematriculations_student_period_open")
+                .IsUnique()
+                .HasFilter("status <> 'Cancelado' AND status <> 'Rechazado'");
 
             entity.Property(e => e.Id)
                 .HasDefaultValueSql("uuid_generate_v4()")
@@ -1916,6 +1932,16 @@ public partial class SchoolDbContext : DbContext
             entity.Property(e => e.CancelledBy)
                 .HasColumnName("cancelled_by");
 
+            entity.Property(e => e.StudentAssignmentId)
+                .HasColumnName("student_assignment_id");
+
+            entity.Property(e => e.ApprovedBy)
+                .HasColumnName("approved_by");
+
+            entity.Property(e => e.ApprovedAt)
+                .HasColumnType("timestamp with time zone")
+                .HasColumnName("approved_at");
+
             entity.HasOne(d => d.School)
                 .WithMany()
                 .HasForeignKey(d => d.SchoolId)
@@ -1966,6 +1992,43 @@ public partial class SchoolDbContext : DbContext
                 .HasForeignKey(d => d.CancelledBy)
                 .HasConstraintName("prematriculations_cancelled_by_fkey")
                 .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(d => d.StudentAssignment)
+                .WithMany()
+                .HasForeignKey(d => d.StudentAssignmentId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(d => d.ApprovedByUser)
+                .WithMany()
+                .HasForeignKey(d => d.ApprovedBy)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<GuardianStudentLink>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("guardian_student_links");
+            entity.HasIndex(e => new { e.SchoolId, e.GuardianUserId, e.StudentUserId }, "ux_guardian_student_links_active")
+                .IsUnique()
+                .HasFilter("is_active = true");
+            entity.HasIndex(e => e.GuardianUserId, "ix_guardian_student_links_guardian");
+            entity.Property(e => e.Id).HasColumnName("id").HasDefaultValueSql("uuid_generate_v4()");
+            entity.Property(e => e.SchoolId).HasColumnName("school_id");
+            entity.Property(e => e.GuardianUserId).HasColumnName("guardian_user_id");
+            entity.Property(e => e.StudentUserId).HasColumnName("student_user_id");
+            entity.Property(e => e.IsActive).HasColumnName("is_active").HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamp with time zone");
+            entity.Property(e => e.UpdatedBy).HasColumnName("updated_by");
+            entity.Property(e => e.DeactivatedAt).HasColumnName("deactivated_at").HasColumnType("timestamp with time zone");
+            entity.Property(e => e.DeactivatedBy).HasColumnName("deactivated_by");
+            entity.Property(e => e.Reason).HasColumnName("reason");
+            entity.HasOne(d => d.School).WithMany().HasForeignKey(d => d.SchoolId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(d => d.GuardianUser).WithMany().HasForeignKey(d => d.GuardianUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(d => d.StudentUser).WithMany().HasForeignKey(d => d.StudentUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(d => d.CreatedByUser).WithMany().HasForeignKey(d => d.CreatedBy).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(d => d.DeactivatedByUser).WithMany().HasForeignKey(d => d.DeactivatedBy).OnDelete(DeleteBehavior.SetNull);
         });
 
         // Configuración de Payment

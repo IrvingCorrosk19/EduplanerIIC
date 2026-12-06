@@ -10,6 +10,8 @@ public interface IPrematriculationPeriodService
     Task<List<PrematriculationPeriodDto>> GetAllAsync(Guid schoolId);
     Task<PrematriculationPeriod> CreateAsync(PrematriculationPeriod period, Guid createdBy);
     Task<PrematriculationPeriod> UpdateAsync(PrematriculationPeriod period, Guid updatedBy);
+    Task OpenAsync(Guid schoolId, Guid periodId, Guid userId);
+    Task CloseAsync(Guid schoolId, Guid periodId, Guid userId);
     Task<bool> DeleteAsync(Guid id);
     Task<bool> IsPeriodActiveAsync(Guid periodId);
 }
