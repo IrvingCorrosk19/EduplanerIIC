@@ -31,7 +31,8 @@
     {
         "Home" => "Inicio",
         "SuperAdmin" => "Superadministración",
-        "User" or "AcademicCatalog" or "SubjectAssignment" or "TeacherAssignment" or "StudentAssignment" or "Prematriculation" or "EmailJobs" or "EmailConfiguration" or "CounselorAssignment" => "Administración",
+        "User" or "AcademicCatalog" or "SubjectAssignment" or "TeacherAssignment" or "StudentAssignment" or "Prematriculation" or "EmailJobs" or "EmailConfiguration" or "CounselorAssignment" or "AcademicAssignment" => "Administración",
+        "Attendance" => "Asistencia",
         "Reportes" or "AprobadosReprobados" or "HabitosActitudesReport" or "CalificacionesInforme" or "FormatoCarpetasReport" => "Reportes",
         "Schedule" or "ScheduleConfiguration" or "TimeSlot" => "Horarios",
         "Messaging" => "Comunicación",
@@ -46,7 +47,7 @@
     var crumbPage = controller switch
     {
         "Home" => "Inicio",
-        "User" => "Usuarios",
+        "User" => action == "Edit" ? "Editar usuario" : action == "Create" ? "Nuevo usuario" : "Usuarios",
         "AcademicCatalog" => "Catálogo académico",
         "SubjectAssignment" => "Catálogo de asignaciones",
         "TeacherAssignment" => "Asignar docentes",
@@ -85,7 +86,7 @@
     </script>
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body class="ks-app">
+<body class="ks-app ks-page-@controller">
     <partial name="_QaBanner" />
     <div class="ks-nav-scrim" id="ksNavScrim" hidden></div>
     <div class="ks-shell" id="ksShell">
@@ -131,7 +132,10 @@
                 <div class="d-flex align-items-center gap-2 min-width-0">
                     <button type="button" class="ks-icon-btn ks-menu-mobile" id="ksMobileMenu" aria-label="Menú" aria-expanded="false" aria-controls="ksRail"><i class="fas fa-bars"></i></button>
                     <div class="ks-crumbs">
-                        <span class="ks-crumbs-path">@(controller == "Home" || string.Equals(crumbSection, crumbPage, StringComparison.OrdinalIgnoreCase) ? crumbPage : crumbSection + " / " + crumbPage)</span>
+                        @if (!string.Equals(crumbSection, crumbPage, StringComparison.OrdinalIgnoreCase) && controller != "Home")
+                        {
+                            <span class="ks-loc">@crumbSection</span>
+                        }
                         <h1>@crumbPage</h1>
                     </div>
                 </div>

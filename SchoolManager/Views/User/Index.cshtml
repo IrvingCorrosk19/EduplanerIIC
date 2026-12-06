@@ -51,16 +51,16 @@
         overflow: visible;
     }
     .table-container {
-        background: white;
+        background: var(--ks-surface, #fff);
         border-radius: 1rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        box-shadow: var(--ks-shadow, 0 1px 2px rgba(15, 23, 42, 0.05));
         padding: 1.5rem;
         margin-bottom: 2rem;
         overflow: hidden;
     }
     .table-responsive {
         border-radius: 0.75rem;
-        background: white;
+        background: transparent;
         margin-top: 1rem;
         overflow-x: auto !important;
         overflow-y: visible;
@@ -123,21 +123,9 @@
     .table tbody td:last-child {
         position: sticky;
         right: 0;
-        background: white;
+        background: var(--ks-surface, #fff);
         z-index: 10;
         box-shadow: -2px 0 4px rgba(0, 0, 0, 0.1);
-    }
-    
-    .table thead th:last-child {
-        background: #f1f5f9;
-    }
-    
-    .table tbody tr:nth-child(even) td:last-child {
-        background-color: #f8fafc;
-    }
-    
-    .table tbody tr:hover td:last-child {
-        background-color: #f1f5f9;
     }
     .btn-primary, .btn-warning, .btn-info, .btn-danger {
         border-radius: 0.5rem;
@@ -163,16 +151,16 @@
         width: 100%;
         padding: 0.75rem 1rem 0.75rem 2.5rem;
         border-radius: 0.75rem;
-        border: 1px solid #e2e8f0;
-        background-color: white;
+        border: 1px solid var(--ks-border, #e2e8f0);
+        background-color: var(--ks-surface, #fff);
         font-size: 0.95rem;
-        color: #1e293b;
+        color: var(--ks-text, #1e293b);
         transition: all 0.2s;
     }
     .search-bar input[type="text"]:focus {
         outline: none;
-        border-color: #2563eb;
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        border-color: var(--ks-primary, #4f46e5);
+        box-shadow: var(--ks-focus, 0 0 0 3px rgba(79, 70, 229, 0.22));
     }
     .search-bar .flex-grow-1 {
         position: relative;
@@ -386,10 +374,7 @@
     }
 </style>
 
-<div class="container-fluid">
-    <div class="portal-header d-flex justify-content-end align-items-center mb-3 flex-wrap gap-2">
-        <button type="button" class="btn btn-primary" id="btnNewUser" aria-haspopup="dialog" aria-controls="ksUserDrawer"><i class="fas fa-plus me-1"></i> Nuevo usuario</button>
-    </div>
+<div class="ks-dir">
 
     <div class="ks-drawer-scrim" id="ksUserDrawerScrim" hidden></div>
     <aside class="ks-drawer" id="ksUserDrawer" role="dialog" aria-modal="true" aria-labelledby="ksUserDrawerTitle" aria-hidden="true" tabindex="-1">
@@ -626,6 +611,7 @@
                 <div class="flex-grow-1">
                     <input type="text" id="searchInput" placeholder="Buscar usuario por nombre, correo o documento..." class="form-control">
                 </div>
+                <button type="button" class="btn btn-primary" id="btnNewUser" aria-haspopup="dialog" aria-controls="ksUserDrawer"><i class="fas fa-plus me-1"></i> Nuevo usuario</button>
             </div>
             <div class="table-responsive">
             <table class="table" id="users-table">

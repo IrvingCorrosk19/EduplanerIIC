@@ -12,6 +12,11 @@ obj/
 *.db
 appsettings.Development.json
 
+# KronoSchool QA deploy secrets (never commit)
+deploy/vps-qa/.env
+deploy/vps-qa/secrets/
+*.tgz
+
 # Caché temporal de descargas HTTP (fotos/logos para PDF); se regenera solo
 cache/
 

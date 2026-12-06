@@ -862,3 +862,200 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
     box-shadow: none;
   }
 }
+
+/* ==========================================================================
+   UI / UX — producto educativo (cromo compartido para todos los módulos)
+   ========================================================================== */
+.ks-nav-link.active, .ks-nav-link.is-on {
+  background: var(--ks-primary);
+  color: #fff;
+  font-weight: 600;
+}
+.ks-nav-link.active i, .ks-nav-link.is-on i { color: #fff; }
+.ks-nav-cat.is-current > .ks-nav-cat-label,
+.ks-nav-cat.is-current > button.ks-nav-cat-label { color: var(--ks-primary); }
+.ks-loc {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 650;
+  color: var(--ks-primary);
+  background: var(--ks-primary-soft);
+  border-radius: 999px;
+  padding: 0.12rem 0.5rem;
+  width: fit-content;
+}
+.ks-crumbs h1 { font-size: 1.22rem; font-weight: 650; }
+.ks-canvas { padding: 1.1rem 1.5rem 1.75rem; }
+.ks-page-TeacherGradebook .ks-canvas,
+.ks-page-TeacherGradebookDuplicate .ks-canvas { padding: 0.55rem 0.85rem 1rem; }
+.ks-page-TeacherGradebook .ks-foot,
+.ks-page-TeacherGradebookDuplicate .ks-foot { display: none; }
+
+.ks-app .ep-page-hero {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 0 0.5rem !important;
+  margin-bottom: 0.75rem !important;
+}
+.ks-app .ep-page-hero h2,
+.ks-app .ep-page-hero h3,
+.ks-app .ep-page-hero .h2 { display: none; }
+.ks-app .ks-canvas .portal-header {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 0 0.45rem !important;
+  margin-bottom: 0.5rem !important;
+}
+
+.ks-dir .search-bar,
+.ks-app .search-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--ks-surface);
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+  box-shadow: var(--ks-shadow);
+}
+.ks-app .table-container {
+  background: var(--ks-surface) !important;
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+  box-shadow: var(--ks-shadow);
+  padding: 0.75rem !important;
+  overflow: hidden;
+}
+.ks-app .table-responsive {
+  background: transparent !important;
+  min-height: 0 !important;
+  margin-top: 0 !important;
+}
+.ks-app .card .card { border: 0; box-shadow: none; }
+.ks-app .modal-content {
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+  background: var(--ks-surface);
+  color: var(--ks-text);
+}
+.ks-app .modal-header { border-color: var(--ks-border); }
+.ks-app .dataTables_wrapper .dataTables_filter input,
+.ks-app .dataTables_wrapper .dataTables_length select {
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius-sm);
+  background: var(--ks-surface);
+  color: var(--ks-text);
+}
+.ks-app .dataTables_wrapper .dataTables_paginate .paginate_button.current {
+  background: var(--ks-primary) !important;
+  color: #fff !important;
+  border: 0 !important;
+}
+.ks-app .dataTables_wrapper { color: var(--ks-muted); }
+.ks-app .invalid-feedback { font-size: 12px; }
+.ks-app .is-invalid { border-color: var(--ks-danger) !important; }
+.ks-app .alert { border-radius: var(--ks-radius-sm); }
+.ks-app .form-group { margin-bottom: 0.85rem; }
+.ks-app .form-group > label,
+.ks-app .form-label { font-size: 12.5px; font-weight: 600; color: var(--ks-text); }
+
+.ks-page-TeacherGradebook #mainTabs,
+.ks-page-TeacherGradebookDuplicate #mainTabs {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--ks-bg);
+}
+.ks-page-TeacherGradebook .teacher-portal .card-body { padding: 0.75rem 0.9rem; }
+.ks-page-TeacherGradebook .teacher-portal .card-header { padding: 0.55rem 0.9rem; }
+.ks-page-TeacherGradebook .gradebook-table-scroll {
+  max-height: calc(100vh - 260px);
+  overflow: auto;
+}
+
+.ks-report-grid { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.ks-action-primary { width: 100%; }
+
+.ks-app a:focus-visible,
+.ks-app button:focus-visible,
+.ks-app .nav-link:focus-visible,
+.ks-app .form-control:focus-visible,
+.ks-app .form-select:focus-visible {
+  outline: none;
+  box-shadow: var(--ks-focus);
+}
+
+@media (max-width: 960px) {
+  .ks-canvas { padding: 0.85rem 0.9rem 1.25rem; }
+  .ks-crumbs h1 { font-size: 1.05rem; }
+}
+@media (max-width: 760px) {
+  .ks-dir .search-bar .btn-primary { width: 100%; }
+}
+
+.ks-form { max-width: 920px; }
+.ks-form-section {
+  background: var(--ks-surface);
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+  padding: 1rem 1.15rem 1.1rem;
+  margin-bottom: 0.85rem;
+}
+.ks-form-section h2 {
+  font-size: 0.92rem;
+  font-weight: 650;
+  margin: 0 0 0.85rem;
+  letter-spacing: -0.01em;
+}
+.ks-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  position: sticky;
+  bottom: 0;
+  background: color-mix(in srgb, var(--ks-bg) 92%, transparent);
+  padding: 0.75rem 0 0.35rem;
+  z-index: 3;
+}
+.ks-app .btn-primary {
+  background: var(--ks-primary);
+  border-color: var(--ks-primary);
+}
+.ks-app .btn-primary:hover,
+.ks-app .btn-primary:focus {
+  background: var(--ks-primary-hover);
+  border-color: var(--ks-primary-hover);
+}
+.ks-page-TeacherGradebook .teacher-portal .card,
+.ks-page-TeacherGradebookDuplicate .teacher-portal .card {
+  background: var(--ks-surface) !important;
+  color: var(--ks-text);
+}
+.ks-page-TeacherGradebook .teacher-portal .card:has(.gradebook-table-scroll),
+.ks-page-TeacherGradebook .teacher-portal .card:has(#gradebook) {
+  border-color: var(--ks-primary);
+}
+.ks-page-TeacherGradebook #btnGuardarNotas {
+  box-shadow: var(--ks-shadow);
+}
+.ks-app .empty,
+.ks-app .dataTables_empty,
+.ks-app .text-muted:empty {
+  color: var(--ks-muted);
+}
+[data-theme="dark"] .ks-app .table tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.02) !important;
+}
+[data-theme="dark"] .ks-app .table thead th {
+  background: #0b1220 !important;
+}
+[data-theme="dark"] .ks-page-TeacherGradebook .gradebook-table-scroll {
+  background: var(--ks-surface) !important;
+}
