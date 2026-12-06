@@ -9,7 +9,7 @@
             scrollX: false,
             columnDefs: [{ targets: -1, orderable: false, width: '11rem' }]
         });
-        $('#searchShifts').on('keyup', function () { shiftTable.search(this.value).draw(); });
+        $('#searchShifts').on('input', function () { shiftTable.search(this.value).draw(); });
 
         $('#btnNewShift').on('click', function () {
             $('#catShiftId').val('');

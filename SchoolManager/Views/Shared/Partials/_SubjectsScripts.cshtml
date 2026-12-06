@@ -9,7 +9,7 @@
             scrollX: false,
             columnDefs: [{ targets: -1, orderable: false }]
         });
-        $('#searchSubjects').on('keyup', function () { subjectDataTable.search(this.value).draw(); });
+        $('#searchSubjects').on('input', function () { subjectDataTable.search(this.value).draw(); });
         $('#btnNewSubject').on('click', function () {
             $('#catSubjectId').val('');
             $('#catSubjectName').val('');

@@ -9,7 +9,7 @@
             scrollX: false,
             columnDefs: [{ targets: -1, orderable: false, width: '11rem' }]
         });
-        $('#searchSpecialties').on('keyup', function () { specialtyDataTable.search(this.value).draw(); });
+        $('#searchSpecialties').on('input', function () { specialtyDataTable.search(this.value).draw(); });
         $('#btnNewSpecialty').on('click', function () {
             $('#catSpecialtyId').val('');
             $('#catSpecialtyName').val('');

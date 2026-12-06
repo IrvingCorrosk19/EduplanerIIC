@@ -9,7 +9,7 @@
             scrollX: false,
             columnDefs: [{ targets: -1, orderable: false }]
         });
-        $('#searchAreas').on('keyup', function () { areaDataTable.search(this.value).draw(); });
+        $('#searchAreas').on('input', function () { areaDataTable.search(this.value).draw(); });
         $('#btnNewArea').on('click', function () {
             $('#catAreaId').val('');
             $('#catAreaName').val('');

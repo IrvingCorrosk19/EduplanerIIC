@@ -10,7 +10,7 @@
             order: [[0, 'asc']],
             columnDefs: [{ targets: -1, orderable: false, width: '11rem' }]
         });
-        $('#searchGroups').on('keyup', function () { groupDataTable.search(this.value).draw(); });
+        $('#searchGroups').on('input', function () { groupDataTable.search(this.value).draw(); });
 
         $('#btnNewGroup').on('click', function () {
             $('#catGroupId').val('');

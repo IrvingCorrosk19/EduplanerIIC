@@ -13,7 +13,7 @@
             order: [[0, 'asc']],
             columnDefs: [{ targets: 0, type: 'grade-num' }, { targets: -1, orderable: false, width: '11rem' }]
         });
-        $('#searchGrades').on('keyup', function () { gradeDataTable.search(this.value).draw(); });
+        $('#searchGrades').on('input', function () { gradeDataTable.search(this.value).draw(); });
 
         $('#btnNewGrade').on('click', function () {
             $('#catGradeId').val('');
