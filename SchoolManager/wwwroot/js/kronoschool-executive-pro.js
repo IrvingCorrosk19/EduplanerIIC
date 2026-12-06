@@ -57,4 +57,17 @@
         var cat = best.closest(".ks-nav-cat");
         if (cat) cat.classList.add("is-current");
     }
+
+    document.querySelectorAll(".ks-nav-cat[data-ks-collapsible]").forEach(function (cat) {
+        var toggle = cat.querySelector(":scope > .ks-nav-cat-label");
+        if (!toggle) return;
+        var open = cat.classList.contains("is-current");
+        cat.classList.toggle("is-open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        toggle.addEventListener("click", function () {
+            var next = !cat.classList.contains("is-open");
+            cat.classList.toggle("is-open", next);
+            toggle.setAttribute("aria-expanded", next ? "true" : "false");
+        });
+    });
 })();

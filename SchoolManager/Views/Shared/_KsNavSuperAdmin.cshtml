@@ -1,34 +1,38 @@
 <div class="ks-nav-cat">
     <div class="ks-nav-cat-label">Inicio</div>
-    <a class="ks-nav-link nav-link" href="/SuperAdmin/Index"><i class="fas fa-home"></i><span class="ks-nav-txt">Dashboard</span></a>
+    <a class="ks-nav-link nav-link" href="/SuperAdmin/Index"><i class="fas fa-home" aria-hidden="true"></i><span class="ks-nav-txt">Inicio</span></a>
 </div>
-<div class="ks-nav-cat">
-    <div class="ks-nav-cat-label">Administración</div>
-    <a class="ks-nav-link nav-link" href="/SuperAdmin/CreateSchoolWithAdmin"><i class="fas fa-plus-circle"></i><span class="ks-nav-txt">Nueva escuela</span></a>
-    <a class="ks-nav-link nav-link" href="/SuperAdmin/ListSchools"><i class="fas fa-building"></i><span class="ks-nav-txt">Lista de escuelas</span></a>
-    <a class="ks-nav-link nav-link" href="/SuperAdmin/ListAdmins"><i class="fas fa-user-shield"></i><span class="ks-nav-txt">Administradores</span></a>
+<div class="ks-nav-cat" data-ks-collapsible>
+    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Administración <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
+    <div class="ks-nav-cat-body">
+    <a class="ks-nav-link nav-link" href="/SuperAdmin/CreateSchoolWithAdmin"><i class="fas fa-plus-circle" aria-hidden="true"></i><span class="ks-nav-txt">Nueva escuela</span></a>
+    <a class="ks-nav-link nav-link" href="/SuperAdmin/ListSchools"><i class="fas fa-building" aria-hidden="true"></i><span class="ks-nav-txt">Lista de escuelas</span></a>
+    <a class="ks-nav-link nav-link" href="/SuperAdmin/ListAdmins"><i class="fas fa-user-shield" aria-hidden="true"></i><span class="ks-nav-txt">Administradores</span></a>
+    </div>
 </div>
 <div class="ks-nav-cat">
     <div class="ks-nav-cat-label">Comunidad educativa</div>
-    <a class="ks-nav-link nav-link" href="/SuperAdmin/StudentDirectory"><i class="fas fa-user-graduate"></i><span class="ks-nav-txt">Directorio estudiantil</span></a>
-    <a class="ks-nav-link nav-link" href="/SuperAdmin/StaffDirectory"><i class="fas fa-users-cog"></i><span class="ks-nav-txt">Directorio de personal</span></a>
+    <a class="ks-nav-link nav-link" href="/SuperAdmin/StudentDirectory"><i class="fas fa-user-graduate" aria-hidden="true"></i><span class="ks-nav-txt">Directorio estudiantil</span></a>
+    <a class="ks-nav-link nav-link" href="/SuperAdmin/StaffDirectory"><i class="fas fa-users-cog" aria-hidden="true"></i><span class="ks-nav-txt">Directorio de personal</span></a>
 </div>
 <div class="ks-nav-cat">
     <div class="ks-nav-cat-label">Comunicación</div>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Inbox", "Messaging")"><i class="fas fa-inbox"></i><span class="ks-nav-txt">Mensajería</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Inbox", "Messaging")"><i class="fas fa-inbox" aria-hidden="true"></i><span class="ks-nav-txt">Mensajería</span></a>
 </div>
 <div class="ks-nav-cat">
     <div class="ks-nav-cat-label">Credenciales</div>
-    <a class="ks-nav-link nav-link" href="/StudentIdCard/ui"><i class="fas fa-id-card"></i><span class="ks-nav-txt">Carnet estudiantil</span></a>
-    <a class="ks-nav-link nav-link" href="/InstitutionalCredential/ui"><i class="fas fa-id-badge"></i><span class="ks-nav-txt">Credencial institucional</span></a>
-    <a class="ks-nav-link nav-link" href="/StaffInstitutionalProfile"><i class="fas fa-user-edit"></i><span class="ks-nav-txt">Mi perfil institucional</span></a>
+    <a class="ks-nav-link nav-link" href="/StudentIdCard/ui"><i class="fas fa-id-card" aria-hidden="true"></i><span class="ks-nav-txt">Carnet estudiantil</span></a>
+    <a class="ks-nav-link nav-link" href="/InstitutionalCredential/ui"><i class="fas fa-id-badge" aria-hidden="true"></i><span class="ks-nav-txt">Credencial institucional</span></a>
+    <a class="ks-nav-link nav-link" href="/StaffInstitutionalProfile"><i class="fas fa-user-edit" aria-hidden="true"></i><span class="ks-nav-txt">Mi perfil institucional</span></a>
 </div>
-<div class="ks-nav-cat">
-    <div class="ks-nav-cat-label">Configuración</div>
-    <a class="ks-nav-link nav-link" href="/SuperAdmin/EmailApiSettings"><i class="fas fa-paper-plane"></i><span class="ks-nav-txt">Correo API (Resend)</span></a>
-    <a class="ks-nav-link nav-link" href="/SuperAdmin/SystemSettings"><i class="fas fa-sliders-h"></i><span class="ks-nav-txt">Configuración</span></a>
-    <a class="ks-nav-link nav-link" href="/SuperAdmin/Backup"><i class="fas fa-database"></i><span class="ks-nav-txt">Respaldo</span></a>
-    <a class="ks-nav-link nav-link" href="/SuperAdmin/SystemStats"><i class="fas fa-chart-line"></i><span class="ks-nav-txt">Estadísticas</span></a>
-    <a class="ks-nav-link nav-link" href="/SuperAdmin/ActivityLog"><i class="fas fa-history"></i><span class="ks-nav-txt">Actividad</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "ChangePassword")"><i class="fas fa-key"></i><span class="ks-nav-txt">Cambiar contraseña</span></a>
+<div class="ks-nav-cat" data-ks-collapsible>
+    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Configuración <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
+    <div class="ks-nav-cat-body">
+    <a class="ks-nav-link nav-link" href="/SuperAdmin/EmailApiSettings"><i class="fas fa-paper-plane" aria-hidden="true"></i><span class="ks-nav-txt">Correo API (Resend)</span></a>
+    <a class="ks-nav-link nav-link" href="/SuperAdmin/SystemSettings"><i class="fas fa-sliders-h" aria-hidden="true"></i><span class="ks-nav-txt">Configuración</span></a>
+    <a class="ks-nav-link nav-link" href="/SuperAdmin/Backup"><i class="fas fa-database" aria-hidden="true"></i><span class="ks-nav-txt">Respaldo</span></a>
+    <a class="ks-nav-link nav-link" href="/SuperAdmin/SystemStats"><i class="fas fa-chart-line" aria-hidden="true"></i><span class="ks-nav-txt">Estadísticas</span></a>
+    <a class="ks-nav-link nav-link" href="/SuperAdmin/ActivityLog"><i class="fas fa-history" aria-hidden="true"></i><span class="ks-nav-txt">Actividad</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "ChangePassword")"><i class="fas fa-key" aria-hidden="true"></i><span class="ks-nav-txt">Cambiar contraseña</span></a>
+    </div>
 </div>

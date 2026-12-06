@@ -1,50 +1,36 @@
 @using SchoolManager.ViewModels
 @{
-    ViewData["Title"] = "Panel de Super Administrador";
+    ViewData["Title"] = "Inicio";
     Layout = "_SuperAdminLayout";
     var stats = ViewBag.SystemStats as SystemStatsViewModel;
 }
-<div class="ks-page-head">
-    <p class="text-uppercase mb-1" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ks-muted);font-weight:600;">Plataforma</p>
-    <h1 class="ep-page-title mb-1">Resumen institucional</h1>
-    <p class="ep-page-subtitle mb-0">Colegios, usuarios y accesos de superadministración.</p>
-</div>
+<div class="ks-dash">
+    <p class="ks-context">Plataforma KronoSchool</p>
 
-@if (stats == null)
-{
-    <p class="ks-empty">No hay indicadores disponibles en este momento.</p>
-}
-else
-{
-    <div class="ks-kpi-row">
-        <article class="ks-kpi"><div class="ks-kpi-n">@stats.TotalEscuelas</div><div class="ks-kpi-l">Colegios</div></article>
-        <article class="ks-kpi"><div class="ks-kpi-n">@stats.TotalUsuarios</div><div class="ks-kpi-l">Usuarios</div></article>
-        <article class="ks-kpi"><div class="ks-kpi-n">@stats.TotalEstudiantes</div><div class="ks-kpi-l">Estudiantes</div></article>
-        <article class="ks-kpi"><div class="ks-kpi-n">@stats.TotalProfesores</div><div class="ks-kpi-l">Docentes</div></article>
-        <article class="ks-kpi"><div class="ks-kpi-n">@stats.UsuariosActivos</div><div class="ks-kpi-l">Usuarios activos</div></article>
-    </div>
-}
+    @if (stats == null)
+    {
+        <p class="ks-empty">Sin indicadores disponibles.</p>
+    }
+    else
+    {
+        <div class="ks-kpi-strip" role="group" aria-label="Indicadores de plataforma">
+            <div class="ks-stat"><b>@stats.TotalEscuelas</b><span>Colegios</span></div>
+            <div class="ks-stat"><b>@stats.TotalUsuarios</b><span>Usuarios</span></div>
+            <div class="ks-stat"><b>@stats.TotalEstudiantes</b><span>Estudiantes</span></div>
+            <div class="ks-stat"><b>@stats.TotalProfesores</b><span>Docentes</span></div>
+            <div class="ks-stat"><b>@stats.UsuariosActivos</b><span>Activos</span></div>
+        </div>
+    }
 
-<div class="ks-split">
-    <section class="ks-panel">
-        <h2>Accesos</h2>
-        <div class="ks-quick">
-            <a asp-action="CreateSchoolWithAdmin" class="btn btn-primary btn-sm">Nueva escuela</a>
-            <a asp-action="ListSchools" class="btn btn-outline-primary btn-sm">Lista de escuelas</a>
-            <a asp-action="StudentDirectory" class="btn btn-outline-primary btn-sm">Directorio de estudiantes</a>
-            <a asp-action="StaffDirectory" class="btn btn-outline-primary btn-sm">Directorio de personal</a>
-            <a asp-action="SystemStats" class="btn btn-outline-primary btn-sm">Estadísticas</a>
-            <a asp-action="ActivityLog" class="btn btn-outline-primary btn-sm">Actividad</a>
-            <a href="/StudentIdCard/ui" class="btn btn-outline-primary btn-sm">Carnets</a>
-            <a href="/InstitutionalCredential/ui" class="btn btn-outline-primary btn-sm">Credenciales</a>
+    <section class="ks-block" aria-label="Accesos rápidos">
+        <h2>Accesos rápidos</h2>
+        <div class="ks-action-grid">
+            <a class="ks-action" asp-action="CreateSchoolWithAdmin"><i class="fas fa-plus-circle" aria-hidden="true"></i><strong>Nueva escuela</strong></a>
+            <a class="ks-action" asp-action="ListSchools"><i class="fas fa-building" aria-hidden="true"></i><strong>Colegios</strong></a>
+            <a class="ks-action" asp-action="StudentDirectory"><i class="fas fa-user-graduate" aria-hidden="true"></i><strong>Estudiantes</strong></a>
+            <a class="ks-action" asp-action="StaffDirectory"><i class="fas fa-users-cog" aria-hidden="true"></i><strong>Personal</strong></a>
+            <a class="ks-action" href="/StudentIdCard/ui"><i class="fas fa-id-card" aria-hidden="true"></i><strong>Carnets</strong></a>
+            <a class="ks-action" href="/InstitutionalCredential/ui"><i class="fas fa-id-badge" aria-hidden="true"></i><strong>Credenciales</strong></a>
         </div>
     </section>
-    <aside class="ks-panel">
-        <h2>Configuración</h2>
-        <div class="ks-quick stacked">
-            <a asp-action="SystemSettings" class="btn btn-outline-primary btn-sm">Configuración general</a>
-            <a asp-action="Backup" class="btn btn-outline-secondary btn-sm">Respaldo</a>
-            <a asp-action="EmailApiSettings" class="btn btn-outline-secondary btn-sm">Correo API</a>
-        </div>
-    </aside>
 </div>

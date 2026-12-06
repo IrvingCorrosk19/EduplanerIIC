@@ -1,7 +1,7 @@
 @model IEnumerable<SchoolManager.Models.User>
 @using SchoolManager.Services.Helpers
 @{
-    ViewData["Title"] = "Gestión de Usuarios";
+    ViewData["Title"] = "Usuarios";
     Layout = "_AdminLayout";
 }
 
@@ -70,7 +70,7 @@
     .table {
         margin-bottom: 0;
         width: 100% !important;
-        min-width: 1100px;
+        min-width: 0;
         font-size: 0.95rem;
         border-collapse: separate;
         border-spacing: 0;
@@ -90,8 +90,8 @@
     
     .table thead th:last-child,
     .table tbody td:last-child {
-        min-width: 200px; /* Ancho mínimo para la columna de Acciones */
-        width: 200px; /* Ancho fijo para la columna de Acciones */
+        min-width: 118px;
+        width: 118px;
     }
     
     /* Asegurar que las columnas de especialización tengan ancho mínimo */
@@ -387,18 +387,8 @@
 </style>
 
 <div class="container-fluid">
-    <div class="portal-header d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-        <div>
-            <p class="text-uppercase mb-1" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ep-muted,#64748b);font-weight:600;">Administración</p>
-            <div class="d-flex align-items-center gap-2">
-                <i class="bi bi-people-fill fs-3" style="color:var(--ep-primary,#2563eb);"></i>
-                <h3 class="mb-0">Gestión de usuarios</h3>
-            </div>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <small class="text-muted">@TimeZoneService.GetTodayLongString()</small>
-            <button type="button" class="btn btn-primary" id="btnNewUser" aria-haspopup="dialog" aria-controls="ksUserDrawer"><i class="fas fa-plus me-1"></i> Nuevo usuario</button>
-        </div>
+    <div class="portal-header d-flex justify-content-end align-items-center mb-3 flex-wrap gap-2">
+        <button type="button" class="btn btn-primary" id="btnNewUser" aria-haspopup="dialog" aria-controls="ksUserDrawer"><i class="fas fa-plus me-1"></i> Nuevo usuario</button>
     </div>
 
     <div class="ks-drawer-scrim" id="ksUserDrawerScrim" hidden></div>
@@ -586,12 +576,8 @@
                 </div>
                 </div>
                 <div class="ks-drawer-actions">
-                    <button type="button" id="btnCreateUser" class="btn btn-primary">
-                        <i class="fas fa-user-plus"></i> Crear Usuario
-                    </button>
-                    <button type="button" id="btnUpdateUser" class="btn btn-warning" disabled>
-                        <i class="fas fa-save"></i> Actualizar Usuario
-                    </button>
+                    <button type="button" id="btnCreateUser" class="btn btn-primary">Crear usuario</button>
+                    <button type="button" id="btnUpdateUser" class="btn btn-primary d-none" disabled>Guardar cambios</button>
                     <button type="button" id="ksUserDrawerCancel" class="btn btn-outline-secondary">Cancelar</button>
                 </div>
         </form>
@@ -647,9 +633,7 @@
             <table class="table" id="users-table">
                     <thead>
                         <tr>
-                            <th>Foto</th>
-                            <th>Nombre</th>
-                            <th>Apellidos</th>
+                            <th>Persona</th>
                             <th>Correo</th>
                             <th>Fecha de nacimiento</th>
                             <th>Documento</th>
@@ -671,17 +655,21 @@
                         {
                             <tr>
                             <td>
-                                @if (!string.IsNullOrEmpty(user.PhotoUrl))
-                                {
-                                    <img src="@user.PhotoUrl" alt="" class="ks-avatar" />
-                                }
-                                else
-                                {
-                                    <span class="ks-avatar">@((user.Name ?? "U").Trim().Substring(0, 1).ToUpper())</span>
-                                }
+                                <div class="ks-person">
+                                    @if (!string.IsNullOrEmpty(user.PhotoUrl))
+                                    {
+                                        <img src="@user.PhotoUrl" alt="" class="ks-avatar" />
+                                    }
+                                    else
+                                    {
+                                        <span class="ks-avatar">@((user.Name ?? "U").Trim().Substring(0, 1).ToUpper())</span>
+                                    }
+                                    <span class="ks-person-copy">
+                                        <span class="ks-person-name">@user.Name</span>
+                                        <span class="ks-person-last">@user.LastName</span>
+                                    </span>
+                                </div>
                             </td>
-                            <td>@user.Name</td>
-                            <td>@user.LastName</td>
                             <td>@user.Email</td>
                             <td>@(user.DateOfBirth?.ToString("dd/MM/yyyy"))</td>
                             <td>@user.DocumentId</td>
@@ -693,7 +681,7 @@
                                 </span>
                             </td>
                             <td>@GetStudentGrade(user)</td>
-                            <td>@GetStudentGroup(user)</td>
+                            <td data-group="@GetStudentGroup(user)" data-search="@GetStudentGroup(user)">@GetStudentGroupLabel(user)</td>
                             <td>
                                     @if (user.Status?.ToLowerInvariant() == "active")
                                     {
@@ -752,28 +740,29 @@
                                 <div class="action-buttons">
                                     @if (user.Role?.ToLower() != "admin")
                                     {
-                                        <button type="button" class="btn btn-action btn-edit btn-edit-user" data-id="@user.Id" title="Editar">
-                                            <i class="fas fa-edit"></i>
+                                        <button type="button" class="btn btn-action btn-edit btn-edit-user" data-id="@user.Id" title="Editar" aria-label="Editar usuario">
+                                            <i class="fas fa-edit" aria-hidden="true"></i>
                                         </button>
-                                        <button type="button" class="btn btn-action btn-delete btn-delete-user" data-id="@user.Id" title="Eliminar">
-                                            <i class="fas fa-trash"></i>
+                                        <button type="button" class="btn btn-action btn-delete btn-delete-user" data-id="@user.Id" title="Eliminar" aria-label="Eliminar usuario">
+                                            <i class="fas fa-trash" aria-hidden="true"></i>
                                         </button>
                                     }
                                     else
                                     {
-                                        <button type="button" class="btn btn-action btn-edit" disabled title="No se puede editar usuarios administradores">
-                                            <i class="fas fa-edit"></i>
+                                        <button type="button" class="btn btn-action btn-edit" disabled title="No se puede editar usuarios administradores" aria-label="Editar no disponible">
+                                            <i class="fas fa-edit" aria-hidden="true"></i>
                                         </button>
-                                        <button type="button" class="btn btn-action btn-delete" disabled title="No se puede eliminar usuarios administradores">
-                                            <i class="fas fa-trash"></i>
+                                        <button type="button" class="btn btn-action btn-delete" disabled title="No se puede eliminar usuarios administradores" aria-label="Eliminar no disponible">
+                                            <i class="fas fa-trash" aria-hidden="true"></i>
                                         </button>
                                     }
                                     <button type="button" class="btn btn-action btn-send-password" 
                                             data-id="@user.Id" 
                                             data-name="@user.Name" 
                                             data-email="@user.Email" 
-                                            title="Enviar contraseña por email">
-                                        <i class="fas fa-envelope"></i>
+                                            title="Enviar contraseña por email"
+                                            aria-label="Enviar contraseña por email">
+                                        <i class="fas fa-envelope" aria-hidden="true"></i>
                                     </button>
                                 </div>
                                 </td>
@@ -826,6 +815,8 @@
             function openUserDrawer(isEdit) {
                 userDrawerTrigger = document.activeElement;
                 $('#ksUserDrawerTitle').text(isEdit ? 'Editar usuario' : 'Nuevo usuario');
+                $('#btnCreateUser').toggleClass('d-none', !!isEdit);
+                $('#btnUpdateUser').toggleClass('d-none', !isEdit);
                 $('#ksUserDrawer').addClass('is-open').attr('aria-hidden', 'false');
                 $('#ksUserDrawerScrim').addClass('is-on').prop('hidden', false);
                 setTimeout(function () {
@@ -878,15 +869,23 @@
             }
 
             function bindGradeGroupFilters(table) {
-                var gradeColumnIndex = getColumnIndexByHeader('Grado', 9, table);
-                var groupColumnIndex = getColumnIndexByHeader('Grupo', 10, table);
+                var gradeColumnIndex = getColumnIndexByHeader('Grado', 7, table);
 
                 $('#gradeFilter').on('change', function() {
                     applyExactColumnFilter(table, gradeColumnIndex, $(this).val());
                 });
 
                 $('#groupFilter').on('change', function() {
-                    applyExactColumnFilter(table, groupColumnIndex, $(this).val());
+                    table.draw();
+                });
+
+                $.fn.dataTable.ext.search.push(function (settings, _data, dataIndex) {
+                    if (!settings.nTable || settings.nTable.id !== 'users-table') return true;
+                    var selected = $('#groupFilter').val();
+                    if (!selected) return true;
+                    var node = settings.aoData[dataIndex] && settings.aoData[dataIndex].nTr;
+                    var raw = $(node).find('td[data-group]').attr('data-group') || '';
+                    return raw === selected;
                 });
             }
 
@@ -1113,7 +1112,7 @@
                         "order": [[0, 'asc']],
                         "columnDefs": [
                             { "orderable": false, "targets": -1 },
-                            { "visible": false, "targets": [4, 5, 6, 7, 12, 13, 14, 15] }
+                            { "visible": false, "targets": [2, 3, 4, 5, 10, 11, 12, 13] }
                         ],
                         "scrollX": false,
                         "scrollCollapse": false,
@@ -1201,7 +1200,7 @@
                                 });
                                 
                                 // Índice de la columna Rol (buscar por cabecera por si el orden cambia)
-                                var roleColumnIndex = getColumnIndexByHeader('Rol', 8, usersTable);
+                                var roleColumnIndex = getColumnIndexByHeader('Rol', 6, usersTable);
                                 // Conectar el filtro de roles con DataTables
                                 $('#roleFilter').on('change', function () {
                                     const selectedRole = $(this).val();
@@ -1268,15 +1267,16 @@
                     var selectedGrade = $('#gradeFilter').val();
                     var selectedGroup = $('#groupFilter').val();
                     var $headers = $('#users-table thead th');
-                    var roleColIdx = getColumnIndexByHeader('Rol', 8);
-                    var gradeColIdx = getColumnIndexByHeader('Grado', 9);
-                    var groupColIdx = getColumnIndexByHeader('Grupo', 10);
+                    var roleColIdx = getColumnIndexByHeader('Rol', 6, usersTable);
+                    var gradeColIdx = getColumnIndexByHeader('Grado', 7, usersTable);
+                    var groupColIdx = getColumnIndexByHeader('Grupo', 8, usersTable);
                     
                     $('#users-table tbody tr').each(function() {
                         var rowText = $(this).text().toLowerCase();
                         var roleCell = $(this).find('td:eq(' + roleColIdx + ')').text().trim();
                         var gradeCell = $(this).find('td:eq(' + gradeColIdx + ')').text().trim();
-                        var groupCell = $(this).find('td:eq(' + groupColIdx + ')').text().trim();
+                        var $groupCell = $(this).find('td:eq(' + groupColIdx + ')');
+                        var groupCell = ($groupCell.attr('data-group') || $groupCell.text()).trim();
                         
                         var matchesSearch = searchText === '' || rowText.indexOf(searchText) !== -1;
                         var matchesRole = true;
@@ -1430,8 +1430,8 @@
                     $('#userPasswordInput').attr('type', 'password');
                     $('#toggleUserIcon').removeClass('fa-eye-slash').addClass('fa-eye');
 
-                    $('#btnUpdateUser').prop('disabled', false);
-                    $('#btnCreateUser').prop('disabled', true);
+                $('#btnUpdateUser').prop('disabled', false).removeClass('d-none');
+                $('#btnCreateUser').prop('disabled', true).addClass('d-none');
 
                     // Mostrar sección de foto y actualizar vista
                     $('#userPhotoSection').show();
@@ -1880,8 +1880,8 @@
                 $('#inclusivoSection').hide();
                 $('#inclusionSection').hide();
                 
-                $('#btnUpdateUser').prop('disabled', true);
-                $('#btnCreateUser').prop('disabled', false);
+                $('#btnUpdateUser').prop('disabled', true).addClass('d-none');
+                $('#btnCreateUser').prop('disabled', false).removeClass('d-none');
                 form.find('input, select').removeClass('is-invalid');
                 $('#userPhotoSection').hide();
                 $('#userPhotoImg').attr('src', userAdminPhotoHref('')).show();
@@ -2035,5 +2035,13 @@
         if (!IsStudentRole(user.Role)) return "N/A";
         var assignment = user.StudentAssignments?.FirstOrDefault(sa => sa.IsActive);
         return assignment?.Group?.Name ?? "Sin asignar";
+    }
+
+    private static string GetStudentGroupLabel(SchoolManager.Models.User user)
+    {
+        if (!IsStudentRole(user.Role)) return "N/A";
+        var assignment = user.StudentAssignments?.FirstOrDefault(sa => sa.IsActive);
+        if (assignment == null) return "Sin asignar";
+        return AcademicGroupLabelHelper.Format(assignment.Grade?.Name, assignment.Group?.Name, assignment.Shift?.Name);
     }
 }

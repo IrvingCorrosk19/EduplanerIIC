@@ -106,6 +106,7 @@ body.ks-app:has(.ks-shell) {
 .ks-shell.is-collapsed .ks-nav-cat-label,
 .ks-shell.is-collapsed .ks-brand-sub,
 .ks-shell.is-collapsed .ks-brand-name { display: none; }
+.ks-shell.is-collapsed .ks-nav-cat[data-ks-collapsible] > .ks-nav-cat-body { display: block !important; }
 
 .ks-rail {
   background: var(--ks-sidebar);
@@ -171,6 +172,29 @@ body.ks-app:has(.ks-shell) {
   margin-bottom: 0.25rem;
   font-weight: 600;
 }
+button.ks-nav-cat-label {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ks-muted);
+  padding: 0.28rem 0.55rem;
+  border-radius: var(--ks-radius-sm);
+}
+button.ks-nav-cat-label:hover { color: var(--ks-text); background: var(--ks-primary-soft); }
+button.ks-nav-cat-label:focus-visible { outline: none; box-shadow: var(--ks-focus); }
+.ks-nav-caret { font-size: 9px; transition: transform 0.15s ease; }
+.ks-nav-cat[data-ks-collapsible]:not(.is-open) > .ks-nav-cat-body { display: none; }
+.ks-nav-cat.is-open > .ks-nav-cat-label .ks-nav-caret { transform: rotate(180deg); }
+.ks-shell.is-collapsed button.ks-nav-cat-label { justify-content: center; padding: 0.28rem; }
+.ks-shell.is-collapsed .ks-nav-caret { display: none; }
 .ks-nav-link, a.ks-nav-link {
   display: flex;
   align-items: center;
@@ -250,6 +274,24 @@ body.ks-app:has(.ks-shell) {
   text-decoration: none;
 }
 .ks-icon-btn:hover { color: var(--ks-primary); border-color: var(--ks-primary); }
+.ks-icon-btn:focus-visible,
+.ks-collapse:focus-visible,
+.btn-action:focus-visible {
+  outline: none;
+  box-shadow: var(--ks-focus);
+}
+.ks-msg-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 10px;
+  background: var(--ks-danger);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 5px;
+  min-width: 16px;
+  text-align: center;
+}
 .ks-school-chip {
   font-size: 12px;
   color: var(--ks-muted);
@@ -284,6 +326,7 @@ body.ks-app:has(.ks-shell) {
   flex: 1;
   padding: 1rem 1.25rem 1.5rem;
   min-width: 0;
+  overflow-y: auto;
 }
 .ks-canvas > .container-fluid { padding-left: 0; padding-right: 0; max-width: none; }
 .ks-foot {
@@ -499,13 +542,6 @@ body.ks-app:has(.ks-shell) {
 /* --------------------------------------------------------------------------
    Login
    -------------------------------------------------------------------------- */
-.ks-login {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 2rem 1rem 3rem;
-  background: var(--ks-bg);
-}
 .ks-login-card {
   width: min(420px, 100%);
   background: var(--ks-surface);
@@ -528,14 +564,54 @@ body.ks-app:has(.ks-shell) {
 .ks-login-card h1 { font-size: 1.2rem; font-weight: 600; margin: 0.35rem 0 0.15rem; }
 .ks-slogan { color: var(--ks-text); font-size: 1.05rem; font-weight: 500; margin: 0.35rem 0; }
 .ks-auth-theme {
-  position: fixed; top: 12px; right: 12px;
+  position: fixed;
+  top: calc(var(--ks-qa-banner-h, 0px) + 12px);
+  right: 12px;
+  z-index: 90;
   width: 36px; height: 36px;
   border: 1px solid var(--ks-border);
   background: var(--ks-surface);
   border-radius: var(--ks-radius-sm);
   color: var(--ks-muted);
 }
+.ks-auth-theme:focus-visible { outline: none; box-shadow: var(--ks-focus); }
 .ks-auth-footer { text-align: center; padding: 1rem; color: var(--ks-muted); font-size: 12px; }
+.ks-login {
+  min-height: calc(100vh - var(--ks-qa-banner-h, 0px));
+  display: grid;
+  grid-template-columns: 1fr;
+  place-items: center;
+  padding: 2rem 1rem 3rem;
+  background: var(--ks-bg);
+}
+.ks-login-brand {
+  display: none;
+  background: var(--ks-primary);
+  color: #eef2ff;
+  padding: 2.5rem;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100vh - var(--ks-qa-banner-h, 0px));
+}
+.ks-login-brand h2 { font-size: 1.6rem; font-weight: 650; margin: 0 0 0.5rem; }
+.ks-login-brand p { margin: 0; opacity: 0.9; max-width: 28ch; }
+@media (min-width: 900px) {
+  .ks-login {
+    grid-template-columns: minmax(280px, 40%) 1fr;
+    place-items: stretch;
+    padding: 0;
+  }
+  .ks-login-brand { display: flex; }
+  .ks-login-card { margin: auto; }
+}
+.ks-login-card .form-control {
+  min-height: 42px;
+  border-color: var(--ks-border);
+  background: var(--ks-surface);
+  color: var(--ks-text);
+}
+.ks-login-card .form-label { font-weight: 600; color: var(--ks-text); }
+.ks-login-card .btn-primary { min-height: 44px; font-weight: 600; }
 
 .ks-nav-scrim {
   display: none;
@@ -564,4 +640,139 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
   .ks-school-chip { display: none; }
   .ks-user-chip span, .ks-user-chip strong { display: none; }
   .ks-drawer { width: min(100%, 100vw); }
+  .ks-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ks-action-grid { grid-template-columns: 1fr 1fr; }
+}
+
+/* --------------------------------------------------------------------------
+   Dashboards, acciones e indicadores
+   -------------------------------------------------------------------------- */
+.ks-dash { display: grid; gap: 1rem; }
+.ks-context {
+  margin: 0;
+  color: var(--ks-muted);
+  font-size: 13px;
+}
+.ks-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.6rem;
+  border: 1px solid var(--ks-border);
+  background: var(--ks-surface);
+  border-radius: var(--ks-radius);
+  padding: 0.75rem 0.9rem;
+  box-shadow: var(--ks-shadow);
+}
+.ks-stat { min-width: 0; }
+.ks-stat b {
+  display: block;
+  font-size: 1.55rem;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--ks-text);
+}
+.ks-stat span { color: var(--ks-muted); font-size: 12px; }
+.ks-block {
+  border: 1px solid var(--ks-border);
+  background: var(--ks-surface);
+  border-radius: var(--ks-radius);
+  padding: 0.9rem 1rem;
+  box-shadow: var(--ks-shadow);
+}
+.ks-block h2 {
+  margin: 0 0 0.7rem;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ks-muted);
+  font-weight: 650;
+}
+.ks-action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.55rem;
+}
+.ks-action {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 48px;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius-sm);
+  color: var(--ks-text);
+  text-decoration: none;
+  background: var(--ks-bg);
+}
+.ks-action:hover { border-color: var(--ks-primary); color: var(--ks-primary); background: var(--ks-primary-soft); }
+.ks-action i { color: var(--ks-primary); width: 1.1rem; text-align: center; }
+.ks-action strong { font-size: 13.5px; font-weight: 600; }
+.ks-empty { margin: 0; color: var(--ks-muted); font-size: 13px; }
+.ks-feed { display: flex; gap: 0.7rem; font-size: 13px; padding: 0.25rem 0; }
+.ks-feed b { color: var(--ks-muted); font-weight: 500; min-width: 7.5rem; }
+.ks-person { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.ks-person-copy { min-width: 0; }
+.ks-person-name { display: block; font-weight: 600; line-height: 1.2; }
+.ks-person-last { display: block; color: var(--ks-muted); font-size: 12.5px; line-height: 1.2; }
+
+/* --------------------------------------------------------------------------
+   Títulos, tablas, formularios y módulos
+   -------------------------------------------------------------------------- */
+.ks-app .ks-canvas { overflow-x: hidden; overflow-y: auto; }
+.ks-app .ks-canvas .portal-header p.text-uppercase,
+.ks-app .ks-canvas .portal-header h3 { display: none; }
+.ks-app .ks-canvas .portal-header {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0 0 0.6rem;
+  margin-bottom: 0.6rem;
+}
+.ks-app .table-container,
+.ks-app .table-responsive,
+.ks-app .dataTables_wrapper {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.ks-app #users-table {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.ks-app #users-table thead th:last-child,
+.ks-app #users-table tbody td:last-child {
+  position: sticky;
+  right: 0;
+  min-width: 118px !important;
+  width: 118px !important;
+  background: var(--ks-surface);
+  z-index: 2;
+  box-shadow: -8px 0 8px -8px rgba(15, 23, 42, 0.12);
+}
+.ks-app #users-table td { white-space: nowrap; }
+.ks-app #users-table td:first-child,
+.ks-app #users-table td:nth-child(2) { white-space: normal; }
+.ks-app .action-buttons { display: inline-flex; gap: 0.25rem; }
+.ks-app .btn-action {
+  width: 32px; height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ks-app .teacher-portal { padding: 0; }
+.ks-app .teacher-portal .nav-tabs .nav-link { padding: 0.35rem 0.7rem; font-size: 13px; }
+.ks-app .gradebook-table-scroll { max-width: 100%; }
+.ks-app .card { box-shadow: var(--ks-shadow); border-color: var(--ks-border); }
+.ks-app .card .card { box-shadow: none; }
+.ks-app .form-control:focus,
+.ks-app .form-select:focus {
+  border-color: var(--ks-primary);
+  box-shadow: var(--ks-focus);
+}
+.ks-app .page-item.active .page-link { background: var(--ks-primary); border-color: var(--ks-primary); }
+.ks-drawer-actions .btn + .btn { margin-left: 0.35rem; }
+.ks-drawer-form .form-label { font-weight: 600; font-size: 12.5px; }
+@media (max-width: 760px) {
+  body.ks-app { overflow-x: hidden; }
+  .ks-app .container-fluid { padding-left: 0; padding-right: 0; }
 }
