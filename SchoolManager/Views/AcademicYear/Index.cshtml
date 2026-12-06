@@ -1,0 +1,150 @@
+@model List<SchoolManager.Dtos.AcademicYearRowDto>
+@{
+    ViewData["Title"] = "Año lectivo";
+    Layout = "_AdminLayout";
+}
+
+<div class="ks-dir ks-crud">
+    <div class="ks-drawer-scrim" id="ksYearDrawerScrim" hidden></div>
+    <aside class="ks-drawer" id="ksYearDrawer" role="dialog" aria-modal="true" aria-labelledby="ksYearDrawerTitle" aria-hidden="true" tabindex="-1">
+        <div class="ks-drawer-h">
+            <h2 id="ksYearDrawerTitle">Preparar año lectivo</h2>
+            <button type="button" class="ks-icon-btn" id="ksYearDrawerClose" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="yearForm" class="ks-drawer-form" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="ks-drawer-body">
+                <p class="text-muted">El año actual permanece operativo. Preparar el siguiente no mueve estudiantes ni notas.</p>
+                <div class="form-group mb-3">
+                    <label for="yearName">Nombre</label>
+                    <input type="text" class="form-control" id="yearName" name="name" required maxlength="50" placeholder="2027" autocomplete="off">
+                </div>
+                <div class="form-group mb-3">
+                    <label for="yearStart">Inicio</label>
+                    <input type="date" class="form-control" id="yearStart" name="startDate" required>
+                </div>
+                <div class="form-group mb-3">
+                    <label for="yearEnd">Fin</label>
+                    <input type="date" class="form-control" id="yearEnd" name="endDate" required>
+                </div>
+                <div class="form-group mb-3">
+                    <label for="yearDescription">Descripción</label>
+                    <input type="text" class="form-control" id="yearDescription" name="description" maxlength="200" autocomplete="off">
+                </div>
+            </div>
+            <div class="ks-drawer-actions">
+                <button type="button" class="btn btn-outline-secondary" id="ksYearDrawerCancel">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </form>
+    </aside>
+
+    <div class="table-container">
+        <div class="search-bar ks-toolbar">
+            <div class="flex-grow-1">
+                <input type="text" id="searchYears" class="form-control" placeholder="Buscar año lectivo..." autocomplete="off">
+            </div>
+            <button type="button" class="btn btn-primary" id="btnNewYear" aria-haspopup="dialog" aria-controls="ksYearDrawer">
+                <i class="bi bi-plus me-1"></i> Preparar año
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle" id="yearsTable">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Inicio</th>
+                        <th>Fin</th>
+                        <th>Estado</th>
+                        <th>Matrículas activas</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var year in Model)
+                {
+                    <tr data-name="@year.Name">
+                        <td>@year.Name</td>
+                        <td>@year.StartDate.ToString("dd/MM/yyyy")</td>
+                        <td>@year.EndDate.ToString("dd/MM/yyyy")</td>
+                        <td>
+                            @if (year.Status == "Activo")
+                            { <span class="badge bg-success">Activo</span> }
+                            else if (year.Status == "Cerrado")
+                            { <span class="badge bg-secondary">Cerrado</span> }
+                            else
+                            { <span class="badge bg-info text-dark">Planificado</span> }
+                        </td>
+                        <td>@year.ActiveEnrollments</td>
+                        <td class="text-end">
+                            <div class="ks-row-actions">
+                                @if (year.Status != "Activo" && year.Status != "Cerrado")
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-primary btn-activate" data-id="@year.Id">Activar</button>
+                                }
+                                @if (year.Status != "Cerrado")
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger btn-close-year" data-id="@year.Id">Cerrar</button>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const token = document.querySelector('#yearForm input[name="__RequestVerificationToken"]')?.value;
+    const drawer = document.getElementById('ksYearDrawer');
+    const scrim = document.getElementById('ksYearDrawerScrim');
+    function openDrawer() {
+        drawer.classList.add('is-open');
+        drawer.setAttribute('aria-hidden', 'false');
+        scrim.hidden = false;
+        scrim.classList.add('is-on');
+    }
+    function closeDrawer() {
+        drawer.classList.remove('is-open');
+        drawer.setAttribute('aria-hidden', 'true');
+        scrim.hidden = true;
+        scrim.classList.remove('is-on');
+    }
+    document.getElementById('btnNewYear').addEventListener('click', openDrawer);
+    document.getElementById('ksYearDrawerClose').addEventListener('click', closeDrawer);
+    document.getElementById('ksYearDrawerCancel').addEventListener('click', closeDrawer);
+    scrim.addEventListener('click', closeDrawer);
+    document.getElementById('searchYears').addEventListener('input', function () {
+        const q = this.value.toLowerCase();
+        document.querySelectorAll('#yearsTable tbody tr').forEach(tr => {
+            tr.style.display = (tr.dataset.name || '').toLowerCase().includes(q) ? '' : 'none';
+        });
+    });
+    document.getElementById('yearForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const body = new URLSearchParams(new FormData(this));
+        const res = await fetch('@Url.Action("Create", "AcademicYear")', { method: 'POST', headers: { 'RequestVerificationToken': token }, body });
+        const data = await res.json();
+        if (data.success) { location.reload(); } else { Swal.fire('No se pudo guardar', data.message, 'warning'); }
+    });
+    async function postAction(url, id, confirmText) {
+        const ok = await Swal.fire({ title: confirmText, icon: 'question', showCancelButton: true, confirmButtonText: 'Continuar' });
+        if (!ok.isConfirmed) return;
+        const body = new URLSearchParams();
+        body.append('id', id);
+        body.append('__RequestVerificationToken', token);
+        const res = await fetch(url, { method: 'POST', headers: { 'RequestVerificationToken': token }, body });
+        const data = await res.json();
+        if (data.success) { location.reload(); } else { Swal.fire('No se pudo completar', data.message, 'warning'); }
+    }
+    document.querySelectorAll('.btn-activate').forEach(btn => btn.addEventListener('click', () =>
+        postAction('@Url.Action("Activate", "AcademicYear")', btn.dataset.id, '¿Activar este año? El anterior dejará de ser el operativo. No se moverán estudiantes.')));
+    document.querySelectorAll('.btn-close-year').forEach(btn => btn.addEventListener('click', () =>
+        postAction('@Url.Action("Close", "AcademicYear")', btn.dataset.id, '¿Cerrar este año? No se podrán registrar matrículas nuevas. El historial se conserva.')));
+})();
+</script>
+}

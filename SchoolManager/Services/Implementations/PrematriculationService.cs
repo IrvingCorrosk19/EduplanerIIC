@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SchoolManager.Dtos;
 using SchoolManager.Models;
+using SchoolManager.Services.Helpers;
 using SchoolManager.Services.Interfaces;
 using SchoolManager.ViewModels;
 
@@ -13,18 +14,21 @@ public class PrematriculationService : IPrematriculationService
     private readonly IEmailService? _emailService;
     private readonly IMessagingService? _messagingService;
     private readonly IAcademicYearService _academicYearService;
+    private readonly IEnrollmentPlacementService _enrollmentPlacementService;
     private const decimal NOTA_MINIMA_APROBACION = 3.0m;
 
     public PrematriculationService(
         SchoolDbContext context,
         ILogger<PrematriculationService> logger,
         IAcademicYearService academicYearService,
+        IEnrollmentPlacementService enrollmentPlacementService,
         IEmailService? emailService = null,
         IMessagingService? messagingService = null)
     {
         _context = context;
         _logger = logger;
         _academicYearService = academicYearService;
+        _enrollmentPlacementService = enrollmentPlacementService;
         _emailService = emailService;
         _messagingService = messagingService;
     }
@@ -751,48 +755,33 @@ public class PrematriculationService : IPrematriculationService
         prematriculation.MatriculationDate = DateTime.UtcNow;
         prematriculation.UpdatedAt = DateTime.UtcNow;
 
-        // Inactivar todas las asignaciones previas del estudiante (para evitar duplicados)
-        var previousAssignments = await _context.StudentAssignments
-            .Where(sa => sa.StudentId == prematriculation.StudentId && sa.IsActive)
-            .ToListAsync();
-
-        foreach (var prevAssignment in previousAssignments)
-        {
-            prevAssignment.IsActive = false;
-            prevAssignment.EndDate = DateTime.UtcNow;
-            _context.StudentAssignments.Update(prevAssignment);
-        }
-
-        // Crear nueva asignación del estudiante al grupo
         if (prematriculation.GroupId.HasValue && prematriculation.GradeId.HasValue)
         {
-            var existingAssignment = await _context.StudentAssignments
-                .FirstOrDefaultAsync(sa => sa.StudentId == prematriculation.StudentId 
-                    && sa.GroupId == prematriculation.GroupId.Value
-                    && sa.IsActive);
+            var destYear = await _academicYearService.GetActiveAcademicYearAsync(prematriculation.SchoolId)
+                ?? throw new Exception("No hay un año lectivo operativo para confirmar la matrícula.");
 
-            if (existingAssignment == null)
+            var hasOtherYear = await _context.StudentAssignments.AnyAsync(sa =>
+                sa.StudentId == prematriculation.StudentId
+                && sa.IsActive
+                && sa.AcademicYearId != destYear.Id);
+
+            var group = await _context.Groups
+                .FirstOrDefaultAsync(g => g.Id == prematriculation.GroupId.Value);
+
+            var placement = await _enrollmentPlacementService.PlaceAsync(new EnrollmentPlacementRequest
             {
-                // Obtener el shift del grupo si existe
-                var group = await _context.Groups
-                    .FirstOrDefaultAsync(g => g.Id == prematriculation.GroupId.Value);
+                SchoolId = prematriculation.SchoolId,
+                StudentId = prematriculation.StudentId,
+                AcademicYearId = destYear.Id,
+                GradeId = prematriculation.GradeId.Value,
+                GroupId = prematriculation.GroupId.Value,
+                ShiftId = group?.ShiftId,
+                Operation = hasOtherYear ? EnrollmentOperation.Renewal : EnrollmentOperation.NewIntake,
+                OperatorUserId = confirmedBy
+            });
 
-                // MEJORADO: Obtener año académico activo para la nueva asignación
-                var activeAcademicYear = await _academicYearService.GetActiveAcademicYearAsync(prematriculation.SchoolId);
-
-                var assignment = new StudentAssignment
-                {
-                    Id = Guid.NewGuid(),
-                    StudentId = prematriculation.StudentId,
-                    GradeId = prematriculation.GradeId.Value,
-                    GroupId = prematriculation.GroupId.Value,
-                    ShiftId = group?.ShiftId,
-                    IsActive = true,
-                    AcademicYearId = activeAcademicYear?.Id, // Asignar año académico si existe
-                    CreatedAt = DateTime.UtcNow
-                };
-                _context.StudentAssignments.Add(assignment);
-            }
+            if (!placement.Success && !placement.DuplicateRejected)
+                throw new Exception(placement.Message);
         }
 
         // Registrar historial de cambio de estado

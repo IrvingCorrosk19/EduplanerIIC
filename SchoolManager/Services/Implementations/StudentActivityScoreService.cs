@@ -120,9 +120,14 @@ namespace SchoolManager.Services
 
             var activityIds = headers.Select(h => h.Id).ToList();
 
-            /* 2.2 Estudiantes asignados a ese grupo/grado (User.Id, igual que StudentActivityScore) */
+            /* 2.2 Estudiantes asignados a ese grupo/grado en el año operativo */
+            var school = await _currentUserService.GetCurrentUserSchoolAsync();
+            var yearId = school != null
+                ? (await _academicYearService.GetActiveAcademicYearAsync(school.Id))?.Id
+                : null;
             var studentIds = await _context.StudentAssignments
-                .Where(sa => sa.GroupId == groupId && sa.GradeId == gradeLevelId && sa.IsActive)
+                .ActiveInYear(yearId)
+                .Where(sa => sa.GroupId == groupId && sa.GradeId == gradeLevelId)
                 .Select(sa => sa.StudentId)
                 .Distinct()
                 .ToListAsync();

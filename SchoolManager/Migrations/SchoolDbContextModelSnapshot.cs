@@ -58,6 +58,10 @@ namespace SchoolManager.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_active");
 
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -94,6 +98,9 @@ namespace SchoolManager.Migrations
                     b.HasIndex(new[] { "SchoolId", "IsActive" }, "IX_academic_years_school_active");
 
                     b.HasIndex(new[] { "SchoolId" }, "IX_academic_years_school_id");
+
+                    b.HasIndex(new[] { "SchoolId", "Name" }, "ux_academic_years_school_name")
+                        .IsUnique();
 
                     b.ToTable("academic_years", (string)null);
                 });
@@ -2773,6 +2780,10 @@ namespace SchoolManager.Migrations
                     b.HasIndex(new[] { "StudentId", "IsActive" }, "IX_student_assignments_student_active");
 
                     b.HasIndex(new[] { "StudentId" }, "IX_student_assignments_student_id");
+
+                    b.HasIndex(new[] { "StudentId", "AcademicYearId" }, "ux_student_assignments_student_year_active")
+                        .IsUnique()
+                        .HasFilter("is_active = true AND academic_year_id IS NOT NULL");
 
                     b.ToTable("student_assignments", (string)null);
                 });

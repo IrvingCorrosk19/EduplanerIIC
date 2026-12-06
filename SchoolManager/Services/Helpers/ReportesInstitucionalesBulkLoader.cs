@@ -43,9 +43,15 @@ public static class ReportesInstitucionalesBulkLoader
         Guid gradeLevelId,
         Guid? subjectId = null)
     {
+        var activeYear = await context.AcademicYears.AsNoTracking()
+            .Where(y => y.SchoolId == schoolId && y.IsActive && y.ClosedAt == null)
+            .OrderByDescending(y => y.StartDate)
+            .FirstOrDefaultAsync();
+
         var estudiantesRaw = await context.StudentAssignments
             .AsNoTracking()
-            .Where(sa => sa.GroupId == groupId && sa.GradeId == gradeLevelId && sa.IsActive)
+            .ActiveInYear(activeYear?.Id)
+            .Where(sa => sa.GroupId == groupId && sa.GradeId == gradeLevelId)
             .Join(context.Users.AsNoTracking(),
                 sa => sa.StudentId,
                 u => u.Id,
@@ -107,11 +113,6 @@ public static class ReportesInstitucionalesBulkLoader
                 .Select(s => new { s.StudentId, s.ActivityId, s.Score })
                 .ToListAsync())
                 .ToDictionary(s => (s.StudentId, s.ActivityId), s => s.Score);
-
-        var activeYear = await context.AcademicYears.AsNoTracking()
-            .Where(y => y.SchoolId == schoolId && y.IsActive)
-            .OrderByDescending(y => y.StartDate)
-            .FirstOrDefaultAsync();
 
         var officialTrimesters = AttendanceOfficialCalendar.OfficialForSchoolYear(
             trimesterEntities, schoolId, activeYear?.Id).ToList();

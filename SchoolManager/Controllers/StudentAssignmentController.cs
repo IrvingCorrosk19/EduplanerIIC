@@ -24,6 +24,8 @@ namespace SchoolManager.Controllers
         private readonly IDateTimeHomologationService _dateTimeHomologationService;
         private readonly ICurrentUserService _currentUserService;
         private readonly IShiftService _shiftService;
+        private readonly IAcademicYearService _academicYearService;
+        private readonly IEnrollmentPlacementService _enrollmentPlacementService;
 
         public StudentAssignmentController(
             IUserService userService,
@@ -34,7 +36,9 @@ namespace SchoolManager.Controllers
             ISubjectAssignmentService subjectAssignmentService,
             IDateTimeHomologationService dateTimeHomologationService,
             ICurrentUserService currentUserService,
-            IShiftService shiftService)
+            IShiftService shiftService,
+            IAcademicYearService academicYearService,
+            IEnrollmentPlacementService enrollmentPlacementService)
         {
             _userService = userService;
             _subjectService = subjectService;
@@ -45,6 +49,8 @@ namespace SchoolManager.Controllers
             _dateTimeHomologationService = dateTimeHomologationService;
             _currentUserService = currentUserService;
             _shiftService = shiftService;
+            _academicYearService = academicYearService;
+            _enrollmentPlacementService = enrollmentPlacementService;
         }
 
         [HttpPost("/StudentAssignment/UpdateGroupAndGrade")]
@@ -70,23 +76,26 @@ namespace SchoolManager.Controllers
             if (group == null)
                 return Json(new { success = false, message = "Grupo no válido." });
 
-            // 1. Inactivar asignaciones activas (historial)
-            await _studentAssignmentService.RemoveAssignmentsAsync(studentId);
+            if (!currentUser.SchoolId.HasValue)
+                return Json(new { success = false, message = "El operador no tiene colegio asignado." });
 
-            // 2. Nueva asignación (jornada alineada al grupo, como en carga masiva)
-            var newAssignment = new StudentAssignment
+            var year = await _academicYearService.GetActiveAcademicYearAsync(currentUser.SchoolId.Value);
+            if (year == null)
+                return Json(new { success = false, message = "No hay un año lectivo operativo." });
+
+            var result = await _enrollmentPlacementService.PlaceAsync(new SchoolManager.Dtos.EnrollmentPlacementRequest
             {
-                Id = Guid.NewGuid(),
+                SchoolId = currentUser.SchoolId.Value,
                 StudentId = studentId,
+                AcademicYearId = year.Id,
                 GradeId = gradeId,
                 GroupId = groupId,
                 ShiftId = group.ShiftId,
-                CreatedAt = DateTime.UtcNow,
-                IsActive = true
-            };
-            await _studentAssignmentService.InsertAsync(newAssignment);
+                Operation = SchoolManager.Services.Helpers.EnrollmentOperation.ChangePlacement,
+                OperatorUserId = currentUser.Id
+            });
 
-            return Json(new { success = true, message = "Asignación actualizada correctamente." });
+            return Json(new { success = result.Success, message = result.Message });
         }
 
         [HttpGet("/StudentAssignment/GetAvailableGradeGroups")]

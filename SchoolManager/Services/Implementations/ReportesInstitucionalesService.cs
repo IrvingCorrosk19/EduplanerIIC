@@ -87,9 +87,24 @@ public class ReportesInstitucionalesService : IReportesInstitucionalesService
     {
         await ValidarAsignacionAsync(groupId, gradeLevelId, teacherScopeId, materiaId);
 
+        var groupSchoolId = await _context.Groups.AsNoTracking()
+            .Where(g => g.Id == groupId)
+            .Select(g => g.SchoolId)
+            .FirstOrDefaultAsync();
+        Guid? yearId = null;
+        if (groupSchoolId.HasValue)
+        {
+            yearId = await _context.AcademicYears.AsNoTracking()
+                .Where(y => y.SchoolId == groupSchoolId && y.IsActive && y.ClosedAt == null)
+                .OrderByDescending(y => y.StartDate)
+                .Select(y => (Guid?)y.Id)
+                .FirstOrDefaultAsync();
+        }
+
         var estudiantes = await _context.StudentAssignments
             .AsNoTracking()
-            .Where(sa => sa.GroupId == groupId && sa.GradeId == gradeLevelId && sa.IsActive)
+            .ActiveInYear(yearId)
+            .Where(sa => sa.GroupId == groupId && sa.GradeId == gradeLevelId)
             .Join(_context.Users.AsNoTracking(),
                 sa => sa.StudentId,
                 u => u.Id,

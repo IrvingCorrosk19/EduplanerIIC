@@ -19,6 +19,12 @@ public partial class AcademicYear
 
     public bool IsActive { get; set; }
 
+    /// <summary>
+    /// Marca de cierre operativo. Un año cerrado no admite matrículas nuevas.
+    /// Cerrar o activar no mueve estudiantes ni reescribe notas o asistencia.
+    /// </summary>
+    public DateTime? ClosedAt { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }

@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 
+using SchoolManager.Dtos;
 using SchoolManager.Models;
+using SchoolManager.Services.Helpers;
 using SchoolManager.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -14,67 +16,27 @@ namespace SchoolManager.Services.Implementations
         private readonly SchoolDbContext _context;
         private readonly ICurrentUserService _currentUserService;
         private readonly IAcademicYearService _academicYearService;
+        private readonly IEnrollmentPlacementService _enrollmentPlacementService;
 
-        public StudentAssignmentService(SchoolDbContext context, ICurrentUserService currentUserService, IAcademicYearService academicYearService)
+        public StudentAssignmentService(
+            SchoolDbContext context,
+            ICurrentUserService currentUserService,
+            IAcademicYearService academicYearService,
+            IEnrollmentPlacementService enrollmentPlacementService)
         {
             _context = context;
             _currentUserService = currentUserService;
             _academicYearService = academicYearService;
+            _enrollmentPlacementService = enrollmentPlacementService;
         }
         public async Task InsertAsync(StudentAssignment assignment)
         {
             if (assignment == null)
                 throw new ArgumentNullException(nameof(assignment), "La asignación no puede ser null.");
 
-            try
-            {
-                Console.WriteLine($"[StudentAssignmentService] Iniciando inserción para StudentId: {assignment.StudentId}, GradeId: {assignment.GradeId}, GroupId: {assignment.GroupId}");
-                
-                // Asegurar que CreatedAt esté establecido si no lo está
-                if (!assignment.CreatedAt.HasValue)
-                {
-                    assignment.CreatedAt = DateTime.UtcNow;
-                    Console.WriteLine($"[StudentAssignmentService] CreatedAt establecido: {assignment.CreatedAt}");
-                }
-
-                // MEJORADO: Asignar año académico si no está asignado
-                if (!assignment.AcademicYearId.HasValue)
-                {
-                    var student = await _context.Users.FindAsync(assignment.StudentId);
-                    if (student?.SchoolId.HasValue == true)
-                    {
-                        var activeAcademicYear = await _academicYearService.GetActiveAcademicYearAsync(student.SchoolId.Value);
-                        assignment.AcademicYearId = activeAcademicYear?.Id;
-                        Console.WriteLine($"[StudentAssignmentService] AcademicYearId asignado: {assignment.AcademicYearId}");
-                    }
-                }
-
-                // Asegurar que IsActive esté en true si no está establecido
-                if (!assignment.IsActive && !assignment.EndDate.HasValue)
-                {
-                    assignment.IsActive = true;
-                }
-                
-                _context.StudentAssignments.Add(assignment);
-                Console.WriteLine($"[StudentAssignmentService] Entidad agregada al contexto");
-
-                await _context.SaveChangesAsync();
-                Console.WriteLine($"[StudentAssignmentService] SaveChangesAsync completado exitosamente");
-            }
-            catch (DbUpdateException dbEx)
-            {
-                Console.WriteLine($"[StudentAssignmentService] DbUpdateException: {dbEx.Message}");
-                Console.WriteLine($"[StudentAssignmentService] Inner Exception: {dbEx.InnerException?.Message}");
-                // Excepción típica de clave foránea, clave primaria duplicada, etc.
-                throw new InvalidOperationException($"Error al guardar la asignación en la base de datos. Verifica claves foráneas y datos duplicados. Detalles: {dbEx.Message}", dbEx);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[StudentAssignmentService] Exception general: {ex.Message}");
-                Console.WriteLine($"[StudentAssignmentService] Stack Trace: {ex.StackTrace}");
-                // Otro tipo de excepción general
-                throw new Exception($"Ocurrió un error inesperado al insertar la asignación. Detalles: {ex.Message}", ex);
-            }
+            var result = await PlaceViaEnrollmentAsync(assignment.StudentId, assignment.GradeId, assignment.GroupId, assignment.ShiftId, assignment.AcademicYearId);
+            if (!result.Success)
+                throw new InvalidOperationException(result.Message);
         }
 
 
@@ -114,7 +76,8 @@ namespace SchoolManager.Services.Implementations
                     ShiftId = sa.ShiftId,
                     IsActive = sa.IsActive,
                     EndDate = sa.EndDate,
-                    CreatedAt = sa.CreatedAt
+                    CreatedAt = sa.CreatedAt,
+                    AcademicYearId = sa.AcademicYearId
                 })
                 .OrderByDescending(sa => sa.CreatedAt) // Más recientes primero
                 .AsNoTracking()
@@ -157,73 +120,35 @@ namespace SchoolManager.Services.Implementations
 
         public async Task AssignAsync(Guid studentId, List<(Guid SubjectId, Guid GradeId, Guid GroupId)> assignments)
         {
-            try
+            foreach (var item in assignments)
             {
-                Console.WriteLine($"[StudentAssignmentService] Iniciando AssignAsync para StudentId: {studentId}");
-                
-                // MEJORADO: Inactivar solo asignaciones activas para preservar historial
-                var existing = await _context.StudentAssignments
-                    .Where(a => a.StudentId == studentId && a.IsActive)
-                    .ToListAsync();
-
-                Console.WriteLine($"[StudentAssignmentService] Encontradas {existing.Count} asignaciones activas existentes");
-
-                // Inactivar asignaciones existentes en lugar de eliminarlas
-                foreach (var assignment in existing)
-                {
-                    assignment.IsActive = false;
-                    assignment.EndDate = DateTime.UtcNow;
-                }
-                
-                _context.StudentAssignments.UpdateRange(existing);
-
-                // MEJORADO: Obtener año académico activo una vez para todas las asignaciones
-                var student = await _context.Users.FindAsync(studentId);
-                var schoolId = student?.SchoolId;
-                var activeAcademicYear = schoolId.HasValue 
-                    ? await _academicYearService.GetActiveAcademicYearAsync(schoolId.Value)
-                    : null;
-
-                foreach (var item in assignments)
-                {
-                    Console.WriteLine($"[StudentAssignmentService] Agregando asignación: GradeId={item.GradeId}, GroupId={item.GroupId}");
-                    
-                    _context.StudentAssignments.Add(new StudentAssignment
-                    {
-                        Id = Guid.NewGuid(),
-                        StudentId = studentId,
-                        GradeId = item.GradeId,
-                        GroupId = item.GroupId,
-                        IsActive = true, // Nueva asignación activa
-                        AcademicYearId = activeAcademicYear?.Id, // Asignar año académico si existe
-                        CreatedAt = DateTime.UtcNow
-                    });
-                }
-
-                Console.WriteLine($"[StudentAssignmentService] Guardando cambios...");
-                await _context.SaveChangesAsync();
-                Console.WriteLine($"[StudentAssignmentService] AssignAsync completado exitosamente");
-            }
-            catch (DbUpdateException dbEx)
-            {
-                Console.WriteLine($"[StudentAssignmentService] DbUpdateException en AssignAsync: {dbEx.Message}");
-                Console.WriteLine($"[StudentAssignmentService] InnerException: {dbEx.InnerException?.Message}");
-                throw new InvalidOperationException($"Error al asignar estudiantes. Detalles: {dbEx.Message}", dbEx);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[StudentAssignmentService] Exception general en AssignAsync: {ex.Message}");
-                Console.WriteLine($"[StudentAssignmentService] StackTrace: {ex.StackTrace}");
-                throw new Exception($"Error inesperado al asignar estudiantes. Detalles: {ex.Message}", ex);
+                var result = await PlaceViaEnrollmentAsync(studentId, item.GradeId, item.GroupId, null, null);
+                if (!result.Success && !result.DuplicateRejected)
+                    throw new InvalidOperationException(result.Message);
             }
         }
 
-        public async Task RemoveAssignmentsAsync(Guid studentId)
+        public async Task RemoveAssignmentsAsync(Guid studentId, Guid? academicYearId = null)
         {
-            // MEJORADO: Inactivar en lugar de eliminar para preservar historial
-            var activeAssignments = await _context.StudentAssignments
-                .Where(a => a.StudentId == studentId && a.IsActive)
-                .ToListAsync();
+            // Inactivar solo el año indicado (o el año operativo) para no borrar historial de otros ciclos.
+            var query = _context.StudentAssignments
+                .Where(a => a.StudentId == studentId && a.IsActive);
+            if (academicYearId.HasValue)
+            {
+                query = query.Where(a => a.AcademicYearId == academicYearId);
+            }
+            else
+            {
+                var student = await _context.Users.FindAsync(studentId);
+                if (student?.SchoolId.HasValue == true)
+                {
+                    var activeYear = await _academicYearService.GetActiveAcademicYearAsync(student.SchoolId.Value);
+                    if (activeYear != null)
+                        query = query.Where(a => a.AcademicYearId == activeYear.Id);
+                }
+            }
+
+            var activeAssignments = await query.ToListAsync();
 
             if (activeAssignments.Any())
             {
@@ -254,62 +179,53 @@ namespace SchoolManager.Services.Implementations
 
         public async Task<bool> AssignStudentAsync(Guid studentId, Guid subjectId, Guid gradeId, Guid groupId)
         {
-            try
+            var result = await PlaceViaEnrollmentAsync(studentId, gradeId, groupId, null, null);
+            return result.Success;
+        }
+
+        private async Task<EnrollmentPlacementResult> PlaceViaEnrollmentAsync(
+            Guid studentId,
+            Guid gradeId,
+            Guid groupId,
+            Guid? shiftId,
+            Guid? academicYearId)
+        {
+            var student = await _context.Users.FindAsync(studentId);
+            if (student?.SchoolId == null)
+                return EnrollmentPlacementResult.Fail("El estudiante no tiene colegio asignado.");
+
+            var yearId = academicYearId;
+            if (!yearId.HasValue)
             {
-                Console.WriteLine($"[StudentAssignmentService] AssignStudentAsync - StudentId: {studentId}, GradeId: {gradeId}, GroupId: {groupId}");
-                
-                // Verificar solo asignaciones activas
-                bool exists = await _context.StudentAssignments.AnyAsync(sa =>
-                    sa.StudentId == studentId &&
-                    sa.GradeId == gradeId &&
-                    sa.GroupId == groupId &&
-                    sa.IsActive
-                );
-
-                if (exists)
-                {
-                    Console.WriteLine($"[StudentAssignmentService] La asignación ya existe");
-                    return false;
-                }
-
-                // MEJORADO: Obtener año académico activo para la nueva asignación
-                var student = await _context.Users.FindAsync(studentId);
-                var schoolId = student?.SchoolId;
-                var activeAcademicYear = schoolId.HasValue 
-                    ? await _academicYearService.GetActiveAcademicYearAsync(schoolId.Value)
-                    : null;
-
-                var assignment = new StudentAssignment
-                {
-                    Id = Guid.NewGuid(),
-                    StudentId = studentId,
-                    GradeId = gradeId,
-                    GroupId = groupId,
-                    IsActive = true,
-                    AcademicYearId = activeAcademicYear?.Id, // Asignar año académico si existe
-                    CreatedAt = DateTime.UtcNow
-                };
-
-                Console.WriteLine($"[StudentAssignmentService] Nueva asignación creada con CreatedAt: {assignment.CreatedAt}");
-                
-                _context.StudentAssignments.Add(assignment);
-                await _context.SaveChangesAsync();
-                
-                Console.WriteLine($"[StudentAssignmentService] Asignación guardada exitosamente");
-                return true;
+                var active = await _academicYearService.GetActiveAcademicYearAsync(student.SchoolId.Value);
+                yearId = active?.Id;
             }
-            catch (DbUpdateException dbEx)
+            if (!yearId.HasValue)
+                return EnrollmentPlacementResult.Fail("No hay un año lectivo operativo para registrar la asignación.");
+
+            if (!shiftId.HasValue)
             {
-                Console.WriteLine($"[StudentAssignmentService] DbUpdateException en AssignStudentAsync: {dbEx.Message}");
-                Console.WriteLine($"[StudentAssignmentService] Inner Exception: {dbEx.InnerException?.Message}");
-                throw new InvalidOperationException($"Error al asignar estudiante. Detalles: {dbEx.Message}", dbEx);
+                var group = await _context.Groups.FindAsync(groupId);
+                shiftId = group?.ShiftId;
             }
-            catch (Exception ex)
+
+            var hasActiveInYear = await _context.StudentAssignments.AnyAsync(sa =>
+                sa.StudentId == studentId && sa.IsActive && sa.AcademicYearId == yearId);
+
+            var operation = hasActiveInYear
+                ? EnrollmentOperation.ChangePlacement
+                : EnrollmentOperation.NewIntake;
+
+            return await _enrollmentPlacementService.PlaceAsync(new EnrollmentPlacementRequest
             {
-                Console.WriteLine($"[StudentAssignmentService] Exception general en AssignStudentAsync: {ex.Message}");
-                Console.WriteLine($"[StudentAssignmentService] Stack Trace: {ex.StackTrace}");
-                throw new Exception($"Error inesperado al asignar estudiante. Detalles: {ex.Message}", ex);
-            }
+                SchoolId = student.SchoolId.Value,
+                StudentId = studentId,
+                AcademicYearId = yearId.Value,
+                GradeId = gradeId,
+                GroupId = groupId,
+                ShiftId = shiftId,
+                Operation = operation
+            });
         }
 
         public async Task BulkAssignFromFileAsync(List<(string StudentEmail, string SubjectCode, string GradeName, string GroupName)> rows)
@@ -335,25 +251,9 @@ namespace SchoolManager.Services.Implementations
 
                 if (!alreadyExists)
                 {
-                    // MEJORADO: Obtener año académico activo
-                    var activeAcademicYear = student.SchoolId.HasValue
-                        ? await _academicYearService.GetActiveAcademicYearAsync(student.SchoolId.Value)
-                        : null;
-
-                    _context.StudentAssignments.Add(new StudentAssignment
-                    {
-                        Id = Guid.NewGuid(),
-                        StudentId = student.Id,
-                        GradeId = grade.Id,
-                        GroupId = group.Id,
-                        IsActive = true,
-                        AcademicYearId = activeAcademicYear?.Id, // Asignar año académico si existe
-                        CreatedAt = DateTime.UtcNow
-                    });
+                    await PlaceViaEnrollmentAsync(student.Id, grade.Id, group.Id, group.ShiftId, null);
                 }
             }
-
-            await _context.SaveChangesAsync();
         }
 
     }

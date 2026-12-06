@@ -9,6 +9,10 @@ public interface IAcademicYearService
     Task<List<AcademicYear>> GetAllBySchoolAsync(Guid schoolId);
     Task<AcademicYear> CreateAsync(AcademicYear academicYear);
     Task<AcademicYear> UpdateAsync(AcademicYear academicYear);
+    Task<AcademicYear> CreatePlannedAsync(Guid schoolId, string name, DateTime startDate, DateTime endDate, string? description, Guid? userId);
+    Task ActivateAsync(Guid schoolId, Guid yearId, Guid? userId);
+    Task CloseAsync(Guid schoolId, Guid yearId, Guid? userId);
+    Task<bool> BelongsToSchoolAsync(Guid yearId, Guid schoolId);
 
     /// <summary>
     /// Garantiza que la escuela tenga al menos un año académico activo.

@@ -403,8 +403,23 @@ namespace SchoolManager.Services.Implementations
                 Guid materiaId,
                 Guid? teacherScopeId = null)
         {
+            var groupSchoolId = await _context.Groups.AsNoTracking()
+                .Where(g => g.Id == grupoId)
+                .Select(g => g.SchoolId)
+                .FirstOrDefaultAsync();
+            Guid? yearId = null;
+            if (groupSchoolId.HasValue)
+            {
+                yearId = await _context.AcademicYears.AsNoTracking()
+                    .Where(y => y.SchoolId == groupSchoolId && y.IsActive && y.ClosedAt == null)
+                    .OrderByDescending(y => y.StartDate)
+                    .Select(y => (Guid?)y.Id)
+                    .FirstOrDefaultAsync();
+            }
+
             var estudiantesDelGrupo = await _context.StudentAssignments
-                .Where(sa => sa.GroupId == grupoId && sa.GradeId == gradeLevelId && sa.IsActive)
+                .ActiveInYear(yearId)
+                .Where(sa => sa.GroupId == grupoId && sa.GradeId == gradeLevelId)
                 .Select(sa => sa.StudentId)
                 .Distinct()
                 .ToListAsync();

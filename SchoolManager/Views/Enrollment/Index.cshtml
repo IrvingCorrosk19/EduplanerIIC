@@ -1,0 +1,247 @@
+@model List<SchoolManager.Dtos.EnrollmentRowDto>
+@using SchoolManager.Models
+@{
+    ViewData["Title"] = "Matrícula";
+    Layout = "_AdminLayout";
+    var years = ViewBag.Years as List<AcademicYear> ?? new List<AcademicYear>();
+    var grades = ViewBag.Grades as List<GradeLevel> ?? new List<GradeLevel>();
+    var groups = ViewBag.Groups as List<Group> ?? new List<Group>();
+    var shifts = ViewBag.Shifts as List<Shift> ?? new List<Shift>();
+    var selectedYear = ViewBag.SelectedYearId as Guid?;
+    var fGrade = ViewBag.FilterGradeId as Guid?;
+    var fGroup = ViewBag.FilterGroupId as Guid?;
+    var fShift = ViewBag.FilterShiftId as Guid?;
+    var search = ViewBag.Search as string ?? "";
+}
+
+<div class="ks-dir ks-crud">
+    <div class="ks-drawer-scrim" id="ksEnrollDrawerScrim" hidden></div>
+    <aside class="ks-drawer" id="ksEnrollDrawer" role="dialog" aria-modal="true" aria-labelledby="ksEnrollDrawerTitle" aria-hidden="true" tabindex="-1">
+        <div class="ks-drawer-h">
+            <h2 id="ksEnrollDrawerTitle">Registrar matrícula</h2>
+            <button type="button" class="ks-icon-btn" id="ksEnrollDrawerClose" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="enrollForm" class="ks-drawer-form" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="ks-drawer-body">
+                <div class="form-group mb-3">
+                    <label for="enrollOperation">Operación</label>
+                    <select class="form-select" id="enrollOperation" name="operation" required>
+                        <option value="NewIntake">Nuevo ingreso</option>
+                        <option value="Renewal">Renovación</option>
+                        <option value="ChangePlacement">Cambio de grupo o jornada</option>
+                    </select>
+                </div>
+                <div class="form-group mb-3">
+                    <label for="enrollStudent">Estudiante</label>
+                    <select class="form-select" id="enrollStudent" name="studentId" required></select>
+                </div>
+                <div class="form-group mb-3">
+                    <label for="enrollYear">Año lectivo de destino</label>
+                    <select class="form-select" id="enrollYear" name="academicYearId" required>
+                        @foreach (var y in years)
+                        {
+                            var closed = y.ClosedAt.HasValue;
+                            if (closed)
+                            {
+                                <option value="@y.Id" disabled="disabled">@y.Name (cerrado)</option>
+                            }
+                            else if (selectedYear == y.Id)
+                            {
+                                <option value="@y.Id" selected="selected">@y.Name @(y.IsActive ? "(activo)" : "(planificado)")</option>
+                            }
+                            else
+                            {
+                                <option value="@y.Id">@y.Name @(y.IsActive ? "(activo)" : "(planificado)")</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="form-group mb-3">
+                    <label for="enrollGrade">Grado</label>
+                    <select class="form-select" id="enrollGrade" name="gradeId" required>
+                        <option value="">Seleccione</option>
+                        @foreach (var g in grades)
+                        {
+                            <option value="@g.Id">@g.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-group mb-3">
+                    <label for="enrollGroup">Grupo</label>
+                    <select class="form-select" id="enrollGroup" name="groupId" required>
+                        <option value="">Seleccione grado primero</option>
+                    </select>
+                </div>
+                <div class="form-group mb-3">
+                    <label for="enrollShift">Jornada</label>
+                    <select class="form-select" id="enrollShift" name="shiftId">
+                        <option value="">Según el grupo</option>
+                        @foreach (var s in shifts)
+                        {
+                            <option value="@s.Id">@s.Name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="ks-drawer-actions">
+                <button type="button" class="btn btn-outline-secondary" id="ksEnrollDrawerCancel">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="btnEnrollSave">Registrar</button>
+            </div>
+        </form>
+    </aside>
+
+    <div class="table-container">
+        <form method="get" class="search-bar ks-toolbar" id="enrollFilters">
+            <select name="yearId" class="form-select" style="max-width:11rem" aria-label="Año lectivo" onchange="this.form.submit()">
+                @foreach (var y in years)
+                {
+                    <option value="@y.Id" selected="@(selectedYear == y.Id ? "selected" : null)">@y.Name</option>
+                }
+            </select>
+            <select name="gradeId" class="form-select" style="max-width:10rem" aria-label="Grado" onchange="this.form.submit()">
+                <option value="">Todos los grados</option>
+                @foreach (var g in grades)
+                {
+                    <option value="@g.Id" selected="@(fGrade == g.Id ? "selected" : null)">@g.Name</option>
+                }
+            </select>
+            <select name="groupId" class="form-select" style="max-width:10rem" aria-label="Grupo" onchange="this.form.submit()">
+                <option value="">Todos los grupos</option>
+                @foreach (var g in groups)
+                {
+                    <option value="@g.Id" selected="@(fGroup == g.Id ? "selected" : null)">@g.Name</option>
+                }
+            </select>
+            <select name="shiftId" class="form-select" style="max-width:10rem" aria-label="Jornada" onchange="this.form.submit()">
+                <option value="">Todas las jornadas</option>
+                @foreach (var s in shifts)
+                {
+                    <option value="@s.Id" selected="@(fShift == s.Id ? "selected" : null)">@s.Name</option>
+                }
+            </select>
+            <div class="flex-grow-1">
+                <input type="text" name="q" class="form-control" value="@search" placeholder="Buscar por nombre, documento o correo..." autocomplete="off">
+            </div>
+            <button type="submit" class="btn btn-outline-secondary">Filtrar</button>
+            <button type="button" class="btn btn-primary" id="btnNewEnroll" aria-haspopup="dialog" aria-controls="ksEnrollDrawer">
+                <i class="bi bi-plus me-1"></i> Registrar matrícula
+            </button>
+        </form>
+        <div class="table-responsive">
+            <table class="table align-middle" id="enrollTable">
+                <thead>
+                    <tr>
+                        <th>Estudiante</th>
+                        <th>Documento</th>
+                        <th>Estado</th>
+                        <th>Grado</th>
+                        <th>Grupo</th>
+                        <th>Jornada</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var row in Model)
+                {
+                    <tr>
+                        <td>@row.FullName</td>
+                        <td>@row.DocumentId</td>
+                        <td>
+                            @if (row.EnrolledInYear)
+                            { <span class="badge bg-success">Matriculado</span> }
+                            else
+                            { <span class="badge bg-secondary">Sin matrícula</span> }
+                        </td>
+                        <td>@row.GradeName</td>
+                        <td>@row.GroupName</td>
+                        <td>@row.ShiftName</td>
+                        <td class="text-end">
+                            <div class="ks-row-actions">
+                                <a class="btn btn-sm btn-outline-primary" href="@Url.Action("Details", "Enrollment", new { id = row.StudentId })">Historial</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const token = document.querySelector('#enrollForm input[name="__RequestVerificationToken"]')?.value;
+    const drawer = document.getElementById('ksEnrollDrawer');
+    const scrim = document.getElementById('ksEnrollDrawerScrim');
+    const studentSel = document.getElementById('enrollStudent');
+    const gradeSel = document.getElementById('enrollGrade');
+    const groupSel = document.getElementById('enrollGroup');
+    const shiftSel = document.getElementById('enrollShift');
+    let submitting = false;
+
+    function openDrawer() {
+        drawer.classList.add('is-open');
+        drawer.setAttribute('aria-hidden', 'false');
+        scrim.hidden = false;
+        scrim.classList.add('is-on');
+    }
+    function closeDrawer() {
+        drawer.classList.remove('is-open');
+        drawer.setAttribute('aria-hidden', 'true');
+        scrim.hidden = true;
+        scrim.classList.remove('is-on');
+    }
+    document.getElementById('btnNewEnroll').addEventListener('click', openDrawer);
+    document.getElementById('ksEnrollDrawerClose').addEventListener('click', closeDrawer);
+    document.getElementById('ksEnrollDrawerCancel').addEventListener('click', closeDrawer);
+    scrim.addEventListener('click', closeDrawer);
+
+    async function loadStudents() {
+        const res = await fetch('@Url.Action("Students", "Enrollment")');
+        const data = await res.json();
+        studentSel.innerHTML = data.map(s => `<option value="${s.id}">${s.name} · ${s.document || s.email || ''}</option>`).join('');
+    }
+    async function loadGroups() {
+        const gradeId = gradeSel.value;
+        groupSel.innerHTML = '<option value="">Cargando...</option>';
+        const res = await fetch('@Url.Action("Groups", "Enrollment")' + (gradeId ? ('?gradeId=' + gradeId) : ''));
+        const data = await res.json();
+        groupSel.innerHTML = '<option value="">Seleccione</option>' + data.map(g =>
+            `<option value="${g.id}" data-shift="${g.shiftId || ''}">${g.display}</option>`).join('');
+    }
+    gradeSel.addEventListener('change', loadGroups);
+    groupSel.addEventListener('change', function () {
+        const shift = this.selectedOptions[0]?.dataset.shift;
+        if (shift) shiftSel.value = shift;
+    });
+    loadStudents();
+    loadGroups();
+
+    document.getElementById('enrollForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (submitting) return;
+        submitting = true;
+        document.getElementById('btnEnrollSave').disabled = true;
+        try {
+            const body = new URLSearchParams(new FormData(this));
+            const res = await fetch('@Url.Action("Place", "Enrollment")', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body
+            });
+            const data = await res.json();
+            if (data.success) {
+                location.reload();
+            } else {
+                Swal.fire('No se pudo registrar', data.message, 'warning');
+            }
+        } finally {
+            submitting = false;
+            document.getElementById('btnEnrollSave').disabled = false;
+        }
+    });
+})();
+</script>
+}

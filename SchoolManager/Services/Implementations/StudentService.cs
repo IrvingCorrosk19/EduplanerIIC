@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using SchoolManager.Models;
 using SchoolManager.Dtos;
 using SchoolManager.Interfaces;
+using SchoolManager.Services.Helpers;
 using SchoolManager.Services.Interfaces;
 
 namespace SchoolManager.Services
@@ -14,11 +15,16 @@ namespace SchoolManager.Services
     {
         private readonly SchoolDbContext _context;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IAcademicYearService _academicYearService;
 
-        public StudentService(SchoolDbContext context, ICurrentUserService currentUserService)
+        public StudentService(
+            SchoolDbContext context,
+            ICurrentUserService currentUserService,
+            IAcademicYearService academicYearService)
         {
             _context = context;
             _currentUserService = currentUserService;
+            _academicYearService = academicYearService;
         }
 
         public async Task<List<Student>> GetAllAsync() =>
@@ -56,15 +62,15 @@ namespace SchoolManager.Services
 
         public async Task<IEnumerable<StudentBasicDto>> GetByGroupAndGradeAsync(Guid groupId, Guid gradeId)
         {
-            // MEJORADO: Filtrar solo estudiantes con asignaciones activas
-            var result = await (from sa in _context.StudentAssignments
+            var yearId = await GetOperationalYearIdAsync();
+            var scoped = _context.StudentAssignments.ActiveInYear(yearId);
+            var result = await (from sa in scoped
                                 join student in _context.Users on sa.StudentId equals student.Id
                                 join grade in _context.GradeLevels on sa.GradeId equals grade.Id
                                 join grupo in _context.Groups on sa.GroupId equals grupo.Id
                                 where (student.Role == "estudiante" || student.Role == "student" || student.Role == "alumno")
                                       && sa.GroupId == groupId
                                       && sa.GradeId == gradeId
-                                      && sa.IsActive // Solo asignaciones activas
                                 orderby student.LastName, student.Name
                                 select new StudentBasicDto
                                 {
@@ -84,14 +90,15 @@ namespace SchoolManager.Services
             // Misma lógica que GetByGroupAndGradeAsync, pero solo si existe al menos una asignación de
             // la materia a ese grupo/grado. Se usa EXISTS en lugar de JOIN a subject_assignments: varias
             // filas (p. ej. distinto area_id) duplicaban cada estudiante en el resultado.
-            var result = await (from sa in _context.StudentAssignments
+            var yearId = await GetOperationalYearIdAsync();
+            var scoped = _context.StudentAssignments.ActiveInYear(yearId);
+            var result = await (from sa in scoped
                                 join student in _context.Users on sa.StudentId equals student.Id
                                 join grade in _context.GradeLevels on sa.GradeId equals grade.Id
                                 join grupo in _context.Groups on sa.GroupId equals grupo.Id
                                 where (student.Role == "estudiante" || student.Role == "student" || student.Role == "alumno")
                                       && sa.GroupId == groupId
                                       && sa.GradeId == gradeId
-                                      && sa.IsActive
                                       && _context.SubjectAssignments.Any(suj =>
                                           suj.SubjectId == subjectId
                                           && suj.GroupId == groupId
@@ -108,6 +115,15 @@ namespace SchoolManager.Services
                                 }).ToListAsync();
 
             return result;
+        }
+
+        private async Task<Guid?> GetOperationalYearIdAsync()
+        {
+            var school = await _currentUserService.GetCurrentUserSchoolAsync();
+            if (school == null)
+                return null;
+            var year = await _academicYearService.GetActiveAcademicYearAsync(school.Id);
+            return year?.Id;
         }
     }
 }

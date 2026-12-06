@@ -1010,6 +1010,9 @@ public partial class SchoolDbContext : DbContext
             entity.HasIndex(e => e.AcademicYearId, "IX_student_assignments_academic_year_id");
             entity.HasIndex(e => new { e.StudentId, e.IsActive }, "IX_student_assignments_student_active");
             entity.HasIndex(e => new { e.StudentId, e.AcademicYearId }, "IX_student_assignments_student_academic_year");
+            entity.HasIndex(e => new { e.StudentId, e.AcademicYearId }, "ux_student_assignments_student_year_active")
+                .IsUnique()
+                .HasFilter("is_active = true AND academic_year_id IS NOT NULL");
 
             entity.HasOne(d => d.AcademicYear).WithMany(p => p.StudentAssignments)
                 .HasForeignKey(d => d.AcademicYearId)
@@ -1242,6 +1245,13 @@ public partial class SchoolDbContext : DbContext
             entity.Property(e => e.IsActive)
                 .HasDefaultValue(false)
                 .HasColumnName("is_active");
+
+            entity.Property(e => e.ClosedAt)
+                .HasColumnType("timestamp with time zone")
+                .HasColumnName("closed_at");
+
+            entity.HasIndex(e => new { e.SchoolId, e.Name }, "ux_academic_years_school_name")
+                .IsUnique();
 
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")

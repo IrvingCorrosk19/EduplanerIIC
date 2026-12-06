@@ -1,0 +1,55 @@
+@model SchoolManager.Dtos.EnrollmentDetailDto
+@{
+    ViewData["Title"] = "Historial de matrícula";
+    Layout = "_AdminLayout";
+}
+
+<div class="ks-dir ks-crud">
+    <div class="table-container">
+        <div class="search-bar ks-toolbar">
+            <div class="flex-grow-1">
+                <strong>@Model.FullName</strong>
+                <span class="text-muted ms-2">@Model.DocumentId · @Model.Email</span>
+            </div>
+            <a class="btn btn-outline-secondary" href="@Url.Action("Index", "Enrollment")">Volver a matrícula</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>Año lectivo</th>
+                        <th>Grado</th>
+                        <th>Grupo</th>
+                        <th>Jornada</th>
+                        <th>Estado</th>
+                        <th>Desde</th>
+                        <th>Hasta</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var item in Model.History)
+                {
+                    <tr>
+                        <td>@item.AcademicYearName</td>
+                        <td>@item.GradeName</td>
+                        <td>@item.GroupName</td>
+                        <td>@item.ShiftName</td>
+                        <td>
+                            @if (item.IsActive)
+                            { <span class="badge bg-success">Activa</span> }
+                            else
+                            { <span class="badge bg-secondary">Historial</span> }
+                        </td>
+                        <td>@(item.CreatedAt?.ToString("dd/MM/yyyy") ?? "—")</td>
+                        <td>@(item.EndDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                    </tr>
+                }
+                @if (Model.History.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-muted">Sin asignaciones registradas.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

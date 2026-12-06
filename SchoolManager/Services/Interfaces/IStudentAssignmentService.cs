@@ -15,7 +15,7 @@ public interface IStudentAssignmentService
 
     Task<bool> AssignStudentAsync(Guid studentId, Guid subjectId, Guid gradeId, Guid groupId); // ← NUEVO
 
-    Task RemoveAssignmentsAsync(Guid studentId);
+    Task RemoveAssignmentsAsync(Guid studentId, Guid? academicYearId = null);
 
     Task BulkAssignFromFileAsync(List<(string StudentEmail, string SubjectCode, string GradeName, string GroupName)> rows);
     Task<bool> ExistsAsync(Guid studentId, Guid gradeId, Guid groupId);
