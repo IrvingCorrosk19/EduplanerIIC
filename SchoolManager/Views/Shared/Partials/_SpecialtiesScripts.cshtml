@@ -1,170 +1,65 @@
 ﻿<script>
     let specialtyDataTable;
-
     $(document).ready(function () {
         specialtyDataTable = $('#specialtyTable').DataTable({
             dom: 'rt<"row"<"col-sm-12"p>>',
-            language: {
-                zeroRecords: "No se encontraron especialidades",
-                info: "",
-                infoEmpty: "",
-                infoFiltered: "",
-                paginate: {
-                    first: "«",
-                    last: "»",
-                    next: "›",
-                    previous: "‹"
-                }
-            },
-            pageLength: 10
+            language: KsCatalog.dtLang('No se encontraron especialidades'),
+            pageLength: 10,
+            autoWidth: false,
+            scrollX: false,
+            columnDefs: [{ targets: -1, orderable: false, width: '11rem' }]
         });
-
-        // Conectar búsqueda personalizada
-        $('#searchSpecialties').on('keyup', function() {
-            specialtyDataTable.search(this.value).draw();
+        $('#searchSpecialties').on('keyup', function () { specialtyDataTable.search(this.value).draw(); });
+        $('#btnNewSpecialty').on('click', function () {
+            $('#catSpecialtyId').val('');
+            $('#catSpecialtyName').val('');
+            $('#catSpecialtyDescription').val('');
+            KsCatalog.open({ entity: 'specialty', title: 'Nueva especialidad', createLabel: 'Crear especialidad' });
         });
-
-        // Botón editar
-        $('#specialtyTable').on('click', '.btn-edit-specialty', function() {
+        $('#specialtyTable').on('click', '.btn-edit-specialty', function () {
             const row = $(this).closest('tr');
-            row.find('.specialty-name-text, .specialty-description-text').addClass('d-none');
-            row.find('.specialty-name-input, .specialty-description-input').removeClass('d-none');
-            row.find('.btn-edit-specialty').addClass('d-none');
-            row.find('.btn-save-specialty').removeClass('d-none');
+            $('#catSpecialtyId').val(row.data('id'));
+            $('#catSpecialtyName').val(row.data('name'));
+            $('#catSpecialtyDescription').val(row.attr('data-description') || '');
+            KsCatalog.open({ entity: 'specialty', title: 'Editar especialidad', edit: true, id: row.data('id'), updateLabel: 'Guardar cambios' });
         });
-
-        // Botón guardar
-        $('#specialtyTable').on('click', '.btn-save-specialty', function() {
+        $('#specialtyTable').on('click', '.btn-delete-specialty', function () {
             const row = $(this).closest('tr');
-            const specialty = {
-                Id: row.data('id'),
-                Name: row.find('.specialty-name-input').val().trim(),
-                Description: row.find('.specialty-description-input').val().trim()
-            };
-
-            if (!specialty.Name) {
-                Swal.fire('Advertencia', 'El nombre no puede estar vacío.', 'warning');
-                return;
-            }
-
-            $.ajax({
-                url: '/Specialty/Edit',
-                method: 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify(specialty)
-            })
-            .done(function(response) {
-                if (response.success) {
-                    row.find('.specialty-name-text').text(specialty.Name).removeClass('d-none');
-                    row.find('.specialty-description-text').text(specialty.Description).removeClass('d-none');
-                    row.find('.specialty-name-input, .specialty-description-input').addClass('d-none');
-                    row.find('.btn-edit-specialty').removeClass('d-none');
-                    row.find('.btn-save-specialty').addClass('d-none');
-                    Swal.fire('¡Actualizado!', response.message, 'success');
-                } else {
-                    Swal.fire('Error', response.message || 'Error al actualizar la especialidad.', 'error');
-                }
-            })
-            .fail(function(error) {
-                Swal.fire('Error', 'Error al actualizar la especialidad: ' + (error.responseText || 'Error desconocido'), 'error');
-            });
-        });
-
-        // Botón eliminar
-        $('#specialtyTable').on('click', '.btn-delete-specialty', function() {
-            const row = $(this).closest('tr');
-            const id = row.data('id');
-
-            if (!id) {
-                Swal.fire('Error', 'ID no válido para eliminar.', 'error');
-                return;
-            }
-
-            Swal.fire({
-                title: '¿Eliminar esta especialidad?',
-                text: "Esta acción no se puede deshacer.",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
-                confirmButtonText: 'Sí, eliminar',
-                cancelButtonText: 'Cancelar'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    $.ajax({
-                        url: '/Specialty/Delete',
-                        method: 'POST',
-                        contentType: 'application/json',
-                        data: JSON.stringify({ id: id })
-                    })
-                    .done(function(response) {
-                        if (response.success) {
-                            specialtyDataTable.row(row).remove().draw();
-                            Swal.fire('Eliminado', response.message, 'success');
-                        } else {
-                            Swal.fire('Error', response.message || 'Error al eliminar la especialidad.', 'error');
-                        }
-                    })
-                    .fail(function(error) {
-                        Swal.fire('Error', 'Error al eliminar la especialidad: ' + (error.responseText || 'Error desconocido'), 'error');
-                    });
-                }
-            });
+            Swal.fire({ title: '¿Eliminar esta especialidad?', text: 'Esta acción no se puede deshacer.', icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', cancelButtonText: 'Cancelar', confirmButtonText: 'Sí, eliminar' })
+                .then(function (result) {
+                    if (!result.isConfirmed) return;
+                    $.ajax({ url: '/Specialty/Delete', method: 'POST', contentType: 'application/json', data: JSON.stringify({ id: row.data('id') }) })
+                        .done(function (response) {
+                            if (response.success) { specialtyDataTable.row(row).remove().draw(); Swal.fire('Eliminado', response.message, 'success'); }
+                            else Swal.fire('Error', response.message || 'Error al eliminar la especialidad.', 'error');
+                        });
+                });
         });
     });
-
-    // Función para crear nueva especialidad
-    window.createSpecialty = function() {
-        const name = $('#newSpecialtyName').val().trim();
-        const description = $('#newSpecialtyDescription').val().trim();
-
-        if (!name) {
-            Swal.fire('Advertencia', 'El nombre de la especialidad es obligatorio.', 'warning');
+    window.createSpecialty = function () {
+        const name = $('#catSpecialtyName').val().trim();
+        const description = $('#catSpecialtyDescription').val().trim();
+        const id = $('#catSpecialtyId').val();
+        if (!name) { Swal.fire('Advertencia', 'El nombre de la especialidad es obligatorio.', 'warning'); return; }
+        if (id) {
+            $.ajax({ url: '/Specialty/Edit', method: 'POST', contentType: 'application/json', data: JSON.stringify({ Id: id, Name: name, Description: description }) })
+                .done(function (response) {
+                    if (response.success) {
+                        const row = $('#specialtyTable tbody tr').filter(function () { return String($(this).data('id')) === String(id); }).first();
+                        row.attr({ 'data-name': name, 'data-description': description });
+                        row.find('.specialty-name-text').text(name);
+                        row.find('.specialty-description-text').text(description);
+                        specialtyDataTable.row(row).invalidate().draw(false);
+                        KsCatalog.close();
+                        Swal.fire('¡Actualizado!', response.message, 'success');
+                    } else Swal.fire('Error', response.message || 'Error al actualizar la especialidad.', 'error');
+                });
             return;
         }
-
-        const specialty = { name, description };
-
-        $.ajax({
-            url: '/Specialty/Create',
-            method: 'POST',
-            contentType: 'application/json',
-            data: JSON.stringify(specialty)
-        })
-        .done(function(response) {
-            if (response.success) {
-                const newRow = specialtyDataTable.row.add([
-                    `<td class="align-middle text-center">
-                        <span class="specialty-name-text">${response.name}</span>
-                        <input type="text" class="form-control d-none specialty-name-input" value="${response.name}" />
-                    </td>`,
-                    `<td class="align-middle text-center">
-                        <span class="specialty-description-text">${response.description || ''}</span>
-                        <textarea class="form-control d-none specialty-description-input">${response.description || ''}</textarea>
-                    </td>`,
-                    `<td class="align-middle text-center">
-                        <button class="btn btn-action btn-edit me-1 btn-edit-specialty" title="Editar">
-                            <i class="bi bi-pencil me-1"></i> Editar
-                        </button>
-                        <button class="btn btn-action btn-save d-none me-1 btn-save-specialty" title="Guardar">
-                            <i class="bi bi-check me-1"></i> Guardar
-                        </button>
-                        <button class="btn btn-action btn-delete btn-delete-specialty" title="Eliminar">
-                            <i class="bi bi-trash me-1"></i> Eliminar
-                        </button>
-                    </td>`
-                ]).draw().node();
-
-                $(newRow).attr('data-id', response.id);
-                $('#newSpecialtyName').val('');
-                $('#newSpecialtyDescription').val('');
-                Swal.fire('¡Creado!', response.message, 'success');
-            } else {
-                Swal.fire('Error', response.message || 'Error al crear la especialidad.', 'error');
-            }
-        })
-        .fail(function(error) {
-            Swal.fire('Error', 'Error al crear la especialidad: ' + (error.responseText || 'Error desconocido'), 'error');
-        });
+        $.ajax({ url: '/Specialty/Create', method: 'POST', contentType: 'application/json', data: JSON.stringify({ name, description }) })
+            .done(function (response) {
+                if (response.success) { KsCatalog.close(); Swal.fire('¡Creado!', response.message, 'success').then(function () { location.reload(); }); }
+                else Swal.fire('Error', response.message || 'Error al crear la especialidad.', 'error');
+            });
     };
 </script>

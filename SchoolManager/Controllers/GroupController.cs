@@ -39,13 +39,25 @@ public class GroupController : Controller
 
         try
         {
+            if (!string.IsNullOrEmpty(group.Shift))
+            {
+                var shift = await _shiftService.GetOrCreateAsync(group.Shift);
+                group.ShiftId = shift.Id;
+                group.Shift = shift.Name;
+            }
+            else
+            {
+                group.ShiftId = null;
+            }
+
             var newGroup = await _groupService.CreateAsync(group);
             return Json(new { 
                 success = true, 
                 id = newGroup.Id,
                 name = newGroup.Name,
                 description = newGroup.Description,
-                shift = newGroup.Shift
+                shift = newGroup.Shift,
+                grade = newGroup.Grade
             });
         }
         catch (Exception ex)
@@ -71,6 +83,7 @@ public class GroupController : Controller
 
             existing.Name = group.Name;
             existing.Description = group.Description;
+            existing.Grade = group.Grade;
             
             // Actualizar jornada usando ShiftId (relación con catálogo)
             if (!string.IsNullOrEmpty(group.Shift))

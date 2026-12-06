@@ -1,202 +1,21 @@
 @model SchoolManager.ViewModels.AcademicCatalogViewModel
 
 @{
-    ViewData["Title"] = "Catálogo Académico";
+    ViewData["Title"] = "Catálogo académico";
     Layout = "_AdminLayout";
 }
 
-<style>
-    :root {
-        --primary-color: #4F46E5;
-        --secondary-color: #475569;
-        --success-color: #22c55e;
-        --warning-color: #f59e0b;
-        --danger-color: #ef4444;
-        --light-bg: #f8fafc;
-        --border-color: #e2e8f0;
-    }
-    body { background-color: var(--light-bg); }
-    .card { border: 1px solid var(--border-color); border-radius: 0.85rem; box-shadow: 0 1px 2px rgba(15,23,42,0.04); margin-bottom: 1.5rem; background: var(--ep-surface, #fff); }
-    .card-header { background: var(--ep-surface, #fff); color: var(--ep-text, #0f172a); border-bottom: 1px solid var(--border-color); padding: 1.1rem 1.25rem; border-radius: 0.85rem 0.85rem 0 0 !important; }
-    .card-body { padding: 1.5rem; }
-    .form-control, .form-select { border: 1px solid var(--border-color); border-radius: 0.5rem; padding: 0.75rem 1rem; transition: all 0.3s ease; }
-    .form-control:focus, .form-select:focus { border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
-    .btn-primary { background: linear-gradient(135deg, var(--primary-color) 0%, #1e40af 100%); border: none; padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: 500; transition: all 0.3s ease; }
-    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-    .btn-success { background: linear-gradient(135deg, var(--success-color) 0%, #16a34a 100%); border: none; padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: 500; transition: all 0.3s ease; }
-    .btn-success:hover { transform: translateY(-1px); box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-    .btn-danger { background: linear-gradient(135deg, var(--danger-color) 0%, #b91c1c 100%); border: none; padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: 500; transition: all 0.3s ease; }
-    .btn-danger:hover { transform: translateY(-1px); box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-    .table { border-radius: 0.5rem; overflow: hidden; margin-bottom: 0; }
-    .table thead th { background-color: var(--light-bg); border-bottom: 2px solid var(--border-color); padding: 1rem; font-weight: 600; color: var(--secondary-color); text-align: center; vertical-align: middle; white-space: nowrap; }
-    .table tbody td { padding: 1rem; vertical-align: middle; text-align: center; }
-    .btn-action {
-        padding: 0.3rem 0.7rem;
-        border-radius: 0.4rem;
-        font-weight: 500;
-        font-size: 0.85rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        transition: all 0.2s;
-        color: white;
-        margin: 0 0.2rem;
-    }
-    .btn-action:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        color: white;
-    }
-    .btn-action i {
-        font-size: 0.85rem;
-    }
-    .align-middle.text-center {
-        white-space: nowrap;
-    }
-    td.align-middle.text-center .btn-action {
-        display: inline-flex;
-    }
-    .btn-edit {
-        background-color: #2563eb;
-        border: none;
-    }
-    .btn-edit:hover {
-        background-color: #1e40af;
-    }
-    .btn-delete {
-        background-color: #ef4444;
-        border: none;
-    }
-    .btn-delete:hover {
-        background-color: #dc2626;
-    }
-    .btn-save {
-        background-color: #22c55e;
-        border: none;
-    }
-    .btn-save:hover {
-        background-color: #16a34a;
-    }
-    .btn-add {
-        background-color: #22c55e;
-        border: none;
-    }
-    .btn-add:hover {
-        background-color: #16a34a;
-    }
-    .search-bar {
-        margin-bottom: 1rem;
-        position: relative;
-    }
-    .search-bar input {
-        width: 100%;
-        padding: 0.75rem 1rem 0.75rem 2.5rem;
-        border: 1px solid var(--border-color);
-        border-radius: 0.5rem;
-        font-size: 0.9rem;
-        transition: all 0.3s ease;
-    }
-    .search-bar input:focus {
-        border-color: var(--primary-color);
-        box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
-        outline: none;
-    }
-    .search-bar::before {
-        content: "\F52A";
-        font-family: "bootstrap-icons";
-        position: absolute;
-        left: 1rem;
-        top: 50%;
-        transform: translateY(-50%);
-        color: var(--secondary-color);
-        font-size: 1rem;
-    }
-    .dataTables_length, .dataTables_filter {
-        display: none !important;
-    }
-    
-    /* Estilos para la configuración de trimestres */
-    .trimestre-config {
-        background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-        border-radius: 0.75rem;
-        padding: 1.5rem;
-        margin-bottom: 1rem;
-    }
-    
-    .trimestre-row {
-        background: white;
-        border-radius: 0.5rem;
-        padding: 1rem;
-        margin-bottom: 0.75rem;
-        border-left: 4px solid var(--primary-color);
-        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-    }
-    
-    .trimestre-row:hover {
-        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-        transform: translateY(-1px);
-        transition: all 0.3s ease;
-    }
-    
-    .validation-message {
-        font-size: 0.9rem;
-        margin-top: 0.5rem;
-    }
-    
-    .validation-success {
-        color: var(--success-color);
-        background-color: rgba(34, 197, 94, 0.1);
-        border: 1px solid rgba(34, 197, 94, 0.2);
-        border-radius: 0.5rem;
-        padding: 0.75rem;
-    }
-    
-    .validation-warning {
-        color: var(--warning-color);
-        background-color: rgba(245, 158, 11, 0.1);
-        border: 1px solid rgba(245, 158, 11, 0.2);
-        border-radius: 0.5rem;
-        padding: 0.75rem;
-    }
-    
-    .validation-error {
-        color: var(--danger-color);
-        background-color: rgba(239, 68, 68, 0.1);
-        border: 1px solid rgba(239, 68, 68, 0.2);
-        border-radius: 0.5rem;
-        padding: 0.75rem;
-    }
-    
-    .table-secondary {
-        background-color: #f8f9fa !important;
-        font-weight: 600;
-    }
-    
-    .badge {
-        font-size: 0.75rem;
-        padding: 0.35rem 0.65rem;
-    }
-</style>
 
-<div class="portal-header mb-4 d-flex align-items-center gap-2 flex-wrap">
-    <i class="bi bi-journal-bookmark fs-3 me-1" style="color:var(--ep-primary,#2563eb);"></i>
-    <div class="flex-grow-1">
-        <p class="text-uppercase mb-0" style="font-size:0.72rem;letter-spacing:.08em;color:var(--ep-muted,#64748b);font-weight:600;">Configuración académica</p>
-        <h4 class="mb-0">Catálogo académico</h4>
+<div class="ks-catalog">
+    <div class="ks-catalog-tabs" id="catalogTabs" role="tablist" aria-label="Secciones del catálogo académico">
+        <button type="button" class="active" role="tab" data-bs-toggle="tab" data-bs-target="#grades" aria-controls="grades" aria-selected="true">Grados</button>
+        <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#groups" aria-controls="groups" aria-selected="false">Grupos</button>
+        <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#shifts" aria-controls="shifts" aria-selected="false">Jornadas</button>
+        <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#subjects" aria-controls="subjects" aria-selected="false">Materias</button>
+        <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#areas" aria-controls="areas" aria-selected="false">Áreas</button>
+        <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#specialties" aria-controls="specialties" aria-selected="false">Especialidades</button>
+        <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#trimesters" aria-controls="trimesters" aria-selected="false">Trimestres</button>
     </div>
-    <span class="text-muted">@TimeZoneService.GetTodayLongString()</span>
-</div>
-
-<div class="container-fluid">
-    <ul class="nav nav-tabs" id="catalogTabs" role="tablist">
-        <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#grades"><i class="bi bi-mortarboard"></i> Grados</a></li>
-        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#groups"><i class="bi bi-people"></i> Grupos</a></li>
-        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#shifts"><i class="bi bi-clock"></i> Jornadas</a></li>
-        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#subjects"><i class="bi bi-book"></i> Materias</a></li>
-        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#areas"><i class="bi bi-diagram-3"></i> Áreas</a></li>
-        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#specialties"><i class="bi bi-award"></i> Especialidades</a></li>
-        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#trimesters"><i class="bi bi-calendar3"></i> Trimestres</a></li>
-    </ul>
 
     <div class="tab-content mt-3">
         <div class="tab-pane fade show active" id="grades">
@@ -219,24 +38,28 @@
         </div>
 
         <div class="tab-pane fade" id="trimesters">
-            <div class="card card-outline card-primary">
-                <div class="card-header d-flex align-items-center gap-2">
-                    <i class="bi bi-calendar3 text-primary fs-4"></i>
-                    <h5 class="mb-0">Configuración del Año Escolar y Trimestres</h5>
+            <div class="ks-dir">
+                <div class="search-bar ks-toolbar">
+                    <span class="ks-year-chip">Año escolar</span>
+                    <select id="filtroAnioTrimestres" class="form-select" style="max-width:11rem" aria-label="Filtrar por año escolar">
+                        <option value="">Todos</option>
+                        @{
+                            var aniosTabla = (Model.Trimestres ?? new List<SchoolManager.Dtos.TrimesterDto>())
+                                .Select(t => t.StartDate.Year)
+                                .Distinct()
+                                .OrderByDescending(y => y)
+                                .ToList();
+                            if (!aniosTabla.Contains(DateTime.Now.Year)) { aniosTabla.Insert(0, DateTime.Now.Year); }
+                        }
+                        @foreach (var y in aniosTabla.Distinct().OrderByDescending(v => v))
+                        {
+                            <option value="@y">@y</option>
+                        }
+                    </select>
+                    <div class="flex-grow-1"></div>
+                    <button type="button" class="btn btn-primary" id="btnNuevaConfigTrimestre" aria-haspopup="dialog" aria-controls="ksCatalogDrawer"><i class="bi bi-plus me-1"></i> Nueva configuración</button>
                 </div>
-                <div class="card-body">
-                    <!-- Información del año escolar actual -->
-                    <div class="alert alert-info mb-4">
-                        <div class="d-flex align-items-center">
-                            <i class="bi bi-info-circle me-2"></i>
-                            <div>
-                                <strong>Año Escolar Actual:</strong> 
-                                <span id="anioEscolarActual">@DateTime.Now.Year</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Formulario de configuración -->
+                <div class="visually-hidden" aria-hidden="true">
                     <form id="formTrimestres" autocomplete="off">
                         <div class="row mb-3">
                             <div class="col-md-6">
@@ -302,7 +125,7 @@
                             <span id="mensajeValidacion"></span>
                         </div>
 
-                        <div class="row mb-3">
+                        <div class="row mb-3 ks-catalog-form-dup">
                             <div class="col-md-6">
                                 <button type="button" id="btnGuardarTrimestres" class="btn btn-success w-100">
                                     <i class="bi bi-save me-2"></i> Guardar configuración
@@ -315,94 +138,180 @@
                             </div>
                         </div>
                     </form>
-
-                    <!-- Tabla de trimestres existentes -->
-                    <div class="mt-4">
-                        <h6 class="mb-3">Configuraciones de Años Escolares</h6>
-                        <table class="table table-bordered" id="tablaTrimestres">
+                </div>
+                <div class="table-container">
+                    <div class="ks-catalog-table-wrap">
+                        <table class="table align-middle" id="tablaTrimestres">
                             <thead>
                                 <tr>
-                                    <th>Año Escolar</th>
-                                    <th>Trimestre</th>
-                                    <th>Fecha de Inicio</th>
-                                    <th>Fecha de Fin</th>
+                                    <th>Año</th>
+                                    <th>Período</th>
+                                    <th>Inicio</th>
+                                    <th>Fin</th>
                                     <th>Estado</th>
-                                    <th>Acciones</th>
+                                    <th class="text-end">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @if (Model.Trimestres != null && Model.Trimestres.Count > 0)
                                 {
-                                    var trimestresPorAnio = Model.Trimestres.GroupBy(t => t.StartDate.Year).OrderByDescending(g => g.Key);
-                                    foreach (var grupo in trimestresPorAnio)
+                                    foreach (var t in Model.Trimestres.OrderByDescending(x => x.StartDate.Year).ThenBy(x => x.Name))
                                     {
-                                        <tr class="table-secondary">
-                                            <td colspan="6" class="fw-bold">
-                                                <i class="bi bi-calendar-event me-2"></i>
-                                                Año Escolar @grupo.Key
+                                        <tr data-year="@t.StartDate.Year">
+                                            <td>@t.StartDate.Year</td>
+                                            <td>@t.Name</td>
+                                            <td class="fecha-inicio">@TimeZoneService.ToLocalDisplayString(t.StartDate, "dd/MM/yyyy")</td>
+                                            <td class="fecha-fin">@TimeZoneService.ToLocalDisplayString(t.EndDate, "dd/MM/yyyy")</td>
+                                            <td>
+                                                @if (t.IsActive)
+                                                {
+                                                    <span class="badge bg-success">Activo</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary">Inactivo</span>
+                                                }
                                             </td>
-                                        </tr>
-                                        foreach (var t in grupo.OrderBy(t => t.Name))
-                                        {
-                                            <tr>
-                                                <td></td>
-                                                <td>@t.Name</td>
-                                                <td class="fecha-inicio">@TimeZoneService.ToLocalDisplayString(t.StartDate, "dd/MM/yyyy")</td>
-                                                <td class="fecha-fin">@TimeZoneService.ToLocalDisplayString(t.EndDate, "dd/MM/yyyy")</td>
-                                                <td>
+                                            <td class="text-end">
+                                                <div class="ks-row-actions">
+                                                    <button type="button" class="btn btn-sm btn-outline-primary btnEditarTrimestre" data-id="@t.Id" aria-label="Editar" title="Editar"><i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span></button>
                                                     @if (t.IsActive)
                                                     {
-                                                        <span class="badge bg-success">Activo</span>
+                                                        <button type="button" class="btn btn-sm btn-outline-secondary btnDesactivarTrimestre" data-id="@t.Id" data-name="@t.Name" aria-label="Desactivar"><i class="bi bi-pause-circle"></i><span class="ks-btn-label">Desactivar</span></button>
                                                     }
                                                     else
                                                     {
-                                                        <span class="badge bg-secondary">Inactivo</span>
+                                                        <button type="button" class="btn btn-sm btn-outline-secondary btnActivarTrimestre" data-id="@t.Id" data-name="@t.Name" aria-label="Activar"><i class="bi bi-play-circle"></i><span class="ks-btn-label">Activar</span></button>
                                                     }
-                                                </td>
-                                                <td>
-                                                    <div class="btn-group" role="group">
-                                                        <button class="btn btn-sm btn-primary btnEditarTrimestre" data-id="@t.Id">
-                                                            <i class="bi bi-pencil"></i> Editar
-                                                        </button>
-                                                        @if (t.IsActive)
-                                                        {
-                                                            <button class="btn btn-sm btn-warning btnDesactivarTrimestre" data-id="@t.Id" data-name="@t.Name">
-                                                                <i class="bi bi-pause-circle"></i> Desactivar
-                                                            </button>
-                                                        }
-                                                        else
-                                                        {
-                                                            <button class="btn btn-sm btn-success btnActivarTrimestre" data-id="@t.Id" data-name="@t.Name">
-                                                                <i class="bi bi-play-circle"></i> Activar
-                                                            </button>
-                                                        }
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        }
+                                                </div>
+                                            </td>
+                                        </tr>
                                     }
                                 }
                                 else
                                 {
-                                    <tr><td colspan="6" class="text-center">No hay trimestres configurados.</td></tr>
+                                    <tr><td colspan="6" class="text-center text-muted">No hay trimestres configurados.</td></tr>
                                 }
                             </tbody>
                         </table>
-
-                        @if (Model.Trimestres != null && Model.Trimestres.Count > 0)
-                        {
-                            <div class="d-flex justify-content-end mt-3">
-                                <button class="btn btn-danger" id="btnEliminarConfiguracion">
-                                    <i class="bi bi-trash"></i> Eliminar configuración de año escolar
-                                </button>
-                            </div>
-                        }
                     </div>
+                    @if (Model.Trimestres != null && Model.Trimestres.Count > 0)
+                    {
+                        <div class="d-flex justify-content-end mt-3">
+                            <button type="button" class="btn btn-outline-danger btn-sm" id="btnEliminarConfiguracion">
+                                <i class="bi bi-trash me-1"></i> Eliminar configuración de año escolar
+                            </button>
+                        </div>
+                    }
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<div class="ks-drawer-scrim" id="ksCatalogDrawerScrim" hidden></div>
+<aside class="ks-drawer" id="ksCatalogDrawer" role="dialog" aria-modal="true" aria-labelledby="ksCatalogDrawerTitle" aria-hidden="true" tabindex="-1">
+    <div class="ks-drawer-h">
+        <h2 id="ksCatalogDrawerTitle">Nuevo</h2>
+        <button type="button" class="ks-icon-btn" id="ksCatalogDrawerClose" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="ks-drawer-form">
+        <div class="ks-drawer-body">
+            <div data-ks-entity="grade" class="d-none">
+                <input type="hidden" id="catGradeId" />
+                <div class="mb-3">
+                    <label class="form-label" for="catGradeName">Nombre *</label>
+                    <input type="text" class="form-control" id="catGradeName" autocomplete="off" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="catGradeDescription">Descripción</label>
+                    <input type="text" class="form-control" id="catGradeDescription" autocomplete="off" />
+                </div>
+            </div>
+            <div data-ks-entity="group" class="d-none">
+                <input type="hidden" id="catGroupId" />
+                <div class="mb-3">
+                    <label class="form-label" for="catGroupGrade">Grado</label>
+                    <select class="form-select" id="catGroupGrade">
+                        <option value="">Sin asignar</option>
+                        @foreach (var g in (Model.GradesLevel ?? new List<GradeLevel>()).OrderBy(x => x.Name))
+                        {
+                            <option value="@g.Name">@g.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="catGroupName">Grupo *</label>
+                    <input type="text" class="form-control" id="catGroupName" autocomplete="off" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="catGroupShift">Jornada</label>
+                    <select class="form-select" id="catGroupShift">
+                        <option value="">Sin definir</option>
+                        @foreach (var s in (Model.Shifts ?? new List<Shift>()).OrderBy(x => x.Name))
+                        {
+                            <option value="@s.Name">@s.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="catGroupDescription">Descripción</label>
+                    <input type="text" class="form-control" id="catGroupDescription" autocomplete="off" />
+                </div>
+            </div>
+            <div data-ks-entity="shift" class="d-none">
+                <input type="hidden" id="catShiftId" />
+                <div class="mb-3">
+                    <label class="form-label" for="catShiftName">Nombre *</label>
+                    <input type="text" class="form-control" id="catShiftName" autocomplete="off" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="catShiftDescription">Descripción</label>
+                    <input type="text" class="form-control" id="catShiftDescription" autocomplete="off" />
+                </div>
+            </div>
+            <div data-ks-entity="subject" class="d-none">
+                <input type="hidden" id="catSubjectId" />
+                <div class="mb-3">
+                    <label class="form-label" for="catSubjectName">Nombre *</label>
+                    <input type="text" class="form-control" id="catSubjectName" autocomplete="off" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="catSubjectDescription">Descripción</label>
+                    <input type="text" class="form-control" id="catSubjectDescription" autocomplete="off" />
+                </div>
+            </div>
+            <div data-ks-entity="area" class="d-none">
+                <input type="hidden" id="catAreaId" />
+                <div class="mb-3">
+                    <label class="form-label" for="catAreaName">Nombre *</label>
+                    <input type="text" class="form-control" id="catAreaName" autocomplete="off" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="catAreaDescription">Descripción</label>
+                    <input type="text" class="form-control" id="catAreaDescription" autocomplete="off" />
+                </div>
+            </div>
+            <div data-ks-entity="specialty" class="d-none">
+                <input type="hidden" id="catSpecialtyId" />
+                <div class="mb-3">
+                    <label class="form-label" for="catSpecialtyName">Nombre *</label>
+                    <input type="text" class="form-control" id="catSpecialtyName" autocomplete="off" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="catSpecialtyDescription">Descripción</label>
+                    <input type="text" class="form-control" id="catSpecialtyDescription" autocomplete="off" />
+                </div>
+            </div>
+            <div data-ks-entity="trimester" class="d-none" id="ksTrimesterFormHost"></div>
+        </div>
+        <div class="ks-drawer-actions">
+            <button type="button" class="btn btn-outline-secondary" id="ksCatalogCancel">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="ksCatalogCreate">Crear</button>
+            <button type="button" class="btn btn-primary d-none" id="ksCatalogUpdate">Guardar cambios</button>
+        </div>
+    </div>
+</aside>
 
 <!-- Modal para edición de fechas de trimestre -->
 <div class="modal fade" id="modalEditarTrimestre" tabindex="-1" aria-labelledby="modalEditarTrimestreLabel" aria-hidden="true">
@@ -435,11 +344,35 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/kronoschool-catalog.js" asp-append-version="true"></script>
     <script>
         $(document).ready(function () {
-            $('a[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
-                const target = $(e.target).attr('href');
-                console.log("Se abrió la pestaña:", target);
+            $('#catalogTabs [data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
+                $('#catalogTabs [role="tab"]').attr('aria-selected', 'false');
+                $(e.target).attr('aria-selected', 'true');
+                $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+            });
+            $('#ksCatalogCreate, #ksCatalogUpdate').on('click', function () {
+                var entity = $('#ksCatalogDrawer').data('entity');
+                if (entity === 'grade') return createGrade();
+                if (entity === 'group') return createGroup();
+                if (entity === 'shift') return createShift();
+                if (entity === 'subject') return createSubject();
+                if (entity === 'area') return createArea();
+                if (entity === 'specialty') return createSpecialty();
+                if (entity === 'trimester') return $('#btnGuardarTrimestres').trigger('click');
+            });
+            $('#btnNuevaConfigTrimestre').on('click', function () {
+                $('#ksTrimesterFormHost').append($('#formTrimestres'));
+                $('#formTrimestres').removeClass('d-none');
+                KsCatalog.open({ entity: 'trimester', title: 'Nueva configuración', createLabel: 'Guardar configuración' });
+            });
+            $('#filtroAnioTrimestres').on('change', function () {
+                var y = $(this).val();
+                $('#tablaTrimestres tbody tr').each(function () {
+                    var year = String($(this).data('year') || '');
+                    $(this).toggle(!y || year === y);
+                });
             });
 
             // Inicialización de la configuración de trimestres

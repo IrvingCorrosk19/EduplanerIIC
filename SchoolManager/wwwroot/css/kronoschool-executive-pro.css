@@ -1059,3 +1059,107 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
 [data-theme="dark"] .ks-page-TeacherGradebook .gradebook-table-scroll {
   background: var(--ks-surface) !important;
 }
+
+/* ==========================================================================
+   Catálogo académico
+   ========================================================================== */
+.ks-page-AcademicCatalog .ks-catalog { min-width: 0; }
+.ks-catalog-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.2rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.2rem;
+  margin-bottom: 0.85rem;
+  background: var(--ks-surface);
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+  box-shadow: var(--ks-shadow);
+  -webkit-overflow-scrolling: touch;
+}
+.ks-catalog-tabs [role="tab"] {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: var(--ks-muted);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.ks-catalog-tabs [role="tab"]:hover { color: var(--ks-text); background: var(--ks-primary-soft); }
+.ks-catalog-tabs [role="tab"].active,
+.ks-catalog-tabs [role="tab"][aria-selected="true"] {
+  background: var(--ks-primary);
+  color: #fff;
+}
+.ks-catalog-tabs [role="tab"]:focus-visible { outline: none; box-shadow: var(--ks-focus); }
+.ks-page-AcademicCatalog .table-container { overflow: visible; }
+.ks-page-AcademicCatalog .dataTables_wrapper { overflow: visible; width: 100% !important; }
+.ks-page-AcademicCatalog .ks-catalog-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.ks-page-AcademicCatalog #gradeTable,
+.ks-page-AcademicCatalog #groupTable,
+.ks-page-AcademicCatalog #shiftTable,
+.ks-page-AcademicCatalog #specialtyTable {
+  width: 100% !important;
+  min-width: 0 !important;
+  table-layout: fixed;
+}
+.ks-page-AcademicCatalog #subjectTable,
+.ks-page-AcademicCatalog #areaTable,
+.ks-page-AcademicCatalog #tablaTrimestres {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.ks-page-AcademicCatalog #gradeTable th,
+.ks-page-AcademicCatalog #gradeTable td,
+.ks-page-AcademicCatalog #groupTable th,
+.ks-page-AcademicCatalog #groupTable td { white-space: normal; }
+.ks-page-AcademicCatalog #gradeTable th:last-child,
+.ks-page-AcademicCatalog #gradeTable td:last-child,
+.ks-page-AcademicCatalog #groupTable th:last-child,
+.ks-page-AcademicCatalog #groupTable td:last-child,
+.ks-page-AcademicCatalog #shiftTable th:last-child,
+.ks-page-AcademicCatalog #shiftTable td:last-child,
+.ks-page-AcademicCatalog #specialtyTable th:last-child,
+.ks-page-AcademicCatalog #specialtyTable td:last-child {
+  width: 11rem;
+  white-space: nowrap;
+}
+.ks-page-AcademicCatalog .ks-row-actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 0.3rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+.ks-page-AcademicCatalog #ksCatalogDrawer .ks-catalog-form-dup { display: none; }
+.ks-page-AcademicCatalog .ks-row-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.55rem;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ks-page-AcademicCatalog .ks-row-actions .btn-outline-danger { color: var(--ks-danger); border-color: var(--ks-danger); }
+.ks-page-AcademicCatalog .ks-ident { font-weight: 650; }
+.ks-page-AcademicCatalog .ks-ident-sub { display: block; color: var(--ks-muted); font-size: 12px; font-weight: 500; }
+.ks-year-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 650;
+  font-size: 0.95rem;
+}
+.ks-page-AcademicCatalog .ks-toolbar { margin-bottom: 0.75rem; }
+@media (max-width: 760px) {
+  .ks-page-AcademicCatalog .ks-btn-label { display: none; }
+  .ks-page-AcademicCatalog .ks-row-actions .btn { padding: 0.35rem 0.5rem; }
+}
