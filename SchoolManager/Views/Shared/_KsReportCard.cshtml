@@ -1,0 +1,11 @@
+@model SchoolManager.ViewModels.ReporteCatalogoItemViewModel
+@{
+    var href = Url.Action(Model.Action, Model.Controller) ?? "#";
+}
+<a class="ks-report-card" href="@href" aria-label="@Model.Titulo">
+    <span class="ks-report-icon" aria-hidden="true"><i class="bi @Model.Icono"></i></span>
+    <span class="ks-report-copy">
+        <strong>@Model.Titulo</strong>
+        <span>@Model.Descripcion</span>
+    </span>
+</a>

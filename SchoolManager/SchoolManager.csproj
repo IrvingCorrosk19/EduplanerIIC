@@ -54,6 +54,7 @@
     <Content Remove="EVIDENCIAS_KRONOSCHOOL_EXECUTIVE_PRO\**" />
     <Content Remove="EVIDENCIAS_KRONOSCHOOL_REDISENO_INTEGRAL\**" />
     <Content Remove="KRONOSCHOOL_REDISENO_INTEGRAL_QA\**" />
+    <Content Remove="EVIDENCIAS_KRONOSCHOOL_PULIDO_INICIO_REPORTES_USUARIOS\**" />
     <Content Remove="LatoFont\**" />
   </ItemGroup>
 

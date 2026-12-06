@@ -612,14 +612,12 @@
                 <div class="role-filter">
                     <select id="groupFilter" class="form-select" style="min-width: 190px;" title="Filtrar por grupo">
                         <option value="">Todos los grupos</option>
-                        @foreach (var group in (IEnumerable<SchoolManager.Models.Group>)(ViewBag.Groups ?? Array.Empty<SchoolManager.Models.Group>()))
+                        @foreach (var option in BuildGroupFilterOptions(
+                            Model,
+                            ViewBag.Groups as IEnumerable<SchoolManager.Models.Group>,
+                            ViewBag.Grades as IEnumerable<SchoolManager.Models.GradeLevel>))
                         {
-                            var sample = Model?.SelectMany(u => u.StudentAssignments ?? Enumerable.Empty<SchoolManager.Models.StudentAssignment>())
-                                .FirstOrDefault(sa => sa.IsActive && sa.GroupId == group.Id);
-                            var gradeName = sample?.Grade?.Name ?? group.Grade;
-                            var shiftName = sample?.Shift?.Name ?? group.ShiftNavigation?.Name ?? group.Shift;
-                            var groupLabel = AcademicGroupLabelHelper.Format(gradeName, group.Name, shiftName);
-                            <option value="@group.Name">@groupLabel</option>
+                            <option value="@option.Key">@option.Label</option>
                         }
                         <option value="Sin asignar">Sin asignar</option>
                     </select>
@@ -681,7 +679,7 @@
                                 </span>
                             </td>
                             <td>@GetStudentGrade(user)</td>
-                            <td data-group="@GetStudentGroup(user)" data-search="@GetStudentGroup(user)">@GetStudentGroupLabel(user)</td>
+                            <td data-group="@GetStudentGroupKey(user)" data-search="@GetStudentGroupLabel(user)">@GetStudentGroupLabel(user)</td>
                             <td>
                                     @if (user.Status?.ToLowerInvariant() == "active")
                                     {
@@ -2037,11 +2035,55 @@
         return assignment?.Group?.Name ?? "Sin asignar";
     }
 
+    private static string GetStudentGroupKey(SchoolManager.Models.User user)
+    {
+        if (!IsStudentRole(user.Role)) return "N/A";
+        var assignment = user.StudentAssignments?.FirstOrDefault(sa => sa.IsActive);
+        if (assignment == null) return "Sin asignar";
+        return AcademicGroupLabelHelper.FilterKey(assignment.GradeId, assignment.GroupId, assignment.ShiftId);
+    }
+
     private static string GetStudentGroupLabel(SchoolManager.Models.User user)
     {
         if (!IsStudentRole(user.Role)) return "N/A";
         var assignment = user.StudentAssignments?.FirstOrDefault(sa => sa.IsActive);
         if (assignment == null) return "Sin asignar";
         return AcademicGroupLabelHelper.Format(assignment.Grade?.Name, assignment.Group?.Name, assignment.Shift?.Name);
+    }
+
+    private static IReadOnlyList<(string Key, string Label)> BuildGroupFilterOptions(
+        IEnumerable<SchoolManager.Models.User>? users,
+        IEnumerable<SchoolManager.Models.Group>? groups,
+        IEnumerable<SchoolManager.Models.GradeLevel>? grades)
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var assignment in (users ?? Enumerable.Empty<SchoolManager.Models.User>())
+            .SelectMany(u => u.StudentAssignments ?? Enumerable.Empty<SchoolManager.Models.StudentAssignment>())
+            .Where(sa => sa.IsActive))
+        {
+            var key = AcademicGroupLabelHelper.FilterKey(assignment.GradeId, assignment.GroupId, assignment.ShiftId);
+            if (key == "Sin asignar" || map.ContainsKey(key)) continue;
+            map[key] = AcademicGroupLabelHelper.Format(assignment.Grade?.Name, assignment.Group?.Name, assignment.Shift?.Name);
+        }
+
+        var gradeList = (grades ?? Enumerable.Empty<SchoolManager.Models.GradeLevel>()).ToList();
+        var groupToken = (Guid id) => id.ToString("N");
+        foreach (var group in groups ?? Enumerable.Empty<SchoolManager.Models.Group>())
+        {
+            if (map.Keys.Any(k => k.Contains(groupToken(group.Id), StringComparison.Ordinal))) continue;
+            var grade = gradeList.FirstOrDefault(g =>
+                !string.IsNullOrWhiteSpace(group.Grade) &&
+                string.Equals(g.Name, group.Grade, StringComparison.OrdinalIgnoreCase));
+            var key = AcademicGroupLabelHelper.FilterKey(grade?.Id, group.Id, group.ShiftId);
+            if (key == "Sin asignar" || map.ContainsKey(key)) continue;
+            var shiftName = group.ShiftNavigation?.Name ?? group.Shift;
+            map[key] = AcademicGroupLabelHelper.Format(grade?.Name ?? group.Grade, group.Name, shiftName);
+        }
+
+        return map
+            .Select(kv => (kv.Key, kv.Value))
+            .OrderBy(item => item.Value, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 }

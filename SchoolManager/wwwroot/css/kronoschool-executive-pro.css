@@ -705,9 +705,74 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
   background: var(--ks-bg);
 }
 .ks-action:hover { border-color: var(--ks-primary); color: var(--ks-primary); background: var(--ks-primary-soft); }
+.ks-action:focus-visible { outline: none; box-shadow: var(--ks-focus); }
 .ks-action i { color: var(--ks-primary); width: 1.1rem; text-align: center; }
 .ks-action strong { font-size: 13.5px; font-weight: 600; }
+.ks-action-primary {
+  min-height: 56px;
+  padding: 0.7rem 0.9rem;
+  border-color: var(--ks-primary);
+  background: var(--ks-primary-soft);
+  margin-bottom: 0.55rem;
+}
+.ks-action-primary strong { font-size: 1rem; }
+.ks-action-grid-secondary {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+.ks-action-grid-secondary .ks-action { min-height: 42px; padding: 0.4rem 0.65rem; }
+.ks-action-grid-secondary .ks-action strong { font-size: 12.5px; font-weight: 600; }
 .ks-empty { margin: 0; color: var(--ks-muted); font-size: 13px; }
+.ks-quiet { margin: 0.15rem 0 0; color: var(--ks-muted); font-size: 12.5px; }
+.ks-report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.75rem;
+}
+.ks-report-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+  background: var(--ks-surface);
+  box-shadow: var(--ks-shadow);
+  text-decoration: none;
+  color: var(--ks-text);
+  min-width: 0;
+}
+.ks-report-card:hover { border-color: var(--ks-primary); }
+.ks-report-card:focus-visible { outline: none; box-shadow: var(--ks-focus); }
+.ks-report-icon {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--ks-primary-soft);
+  color: var(--ks-primary);
+  font-size: 14px;
+}
+.ks-report-copy { min-width: 0; }
+.ks-report-copy strong {
+  display: block;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.ks-report-copy span {
+  display: block;
+  color: var(--ks-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  margin-top: 0.2rem;
+}
+@media (max-width: 760px) {
+  .ks-report-grid { grid-template-columns: 1fr; }
+}
 .ks-feed { display: flex; gap: 0.7rem; font-size: 13px; padding: 0.25rem 0; }
 .ks-feed b { color: var(--ks-muted); font-weight: 500; min-width: 7.5rem; }
 .ks-person { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
