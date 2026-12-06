@@ -67,16 +67,14 @@
         $.ajax({ url: '/GradeLevel/Create', method: 'POST', contentType: 'application/json', data: JSON.stringify({ name, description }) })
             .done(function (response) {
                 if (response.success) {
+                    const h = function (s) { return $('<div>').text(s == null ? '' : String(s)).html(); };
                     const node = gradeDataTable.row.add([
-                        '<span class="grade-name-text"></span>',
-                        '<span class="grade-description-text"></span>',
+                        '<span class="grade-name-text">' + h(response.name) + '</span>',
+                        '<span class="grade-description-text">' + h(response.description) + '</span>',
                         KsCatalog.actionsHtml('grade')
-                    ]).node();
+                    ]).draw(false).node();
                     $(node).attr({ 'data-id': response.id, 'data-name': response.name, 'data-description': response.description || '' });
-                    $(node).find('.grade-name-text').text(response.name);
-                    $(node).find('.grade-description-text').text(response.description || '');
                     $(node).find('td:last').addClass('text-end');
-                    gradeDataTable.row(node).invalidate().draw(false);
                     KsCatalog.close();
                     Swal.fire('¡Creado!', response.message, 'success');
                 } else Swal.fire('Error', response.message || 'Error al crear el grado.', 'error');
