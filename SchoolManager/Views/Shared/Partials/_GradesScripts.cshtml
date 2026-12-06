@@ -71,11 +71,12 @@
                         '<span class="grade-name-text"></span>',
                         '<span class="grade-description-text"></span>',
                         KsCatalog.actionsHtml('grade')
-                    ]).draw().node();
+                    ]).node();
                     $(node).attr({ 'data-id': response.id, 'data-name': response.name, 'data-description': response.description || '' });
                     $(node).find('.grade-name-text').text(response.name);
                     $(node).find('.grade-description-text').text(response.description || '');
                     $(node).find('td:last').addClass('text-end');
+                    gradeDataTable.row(node).invalidate().draw(false);
                     KsCatalog.close();
                     Swal.fire('¡Creado!', response.message, 'success');
                 } else Swal.fire('Error', response.message || 'Error al crear el grado.', 'error');

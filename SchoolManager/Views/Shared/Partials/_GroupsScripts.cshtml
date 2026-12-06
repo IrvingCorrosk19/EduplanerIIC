@@ -76,11 +76,12 @@
                         '<span class="ks-ident group-ident-text"></span>',
                         '<span class="group-description-text"></span>',
                         KsCatalog.actionsHtml('group')
-                    ]).draw().node();
+                    ]).node();
                     $(node).attr({ 'data-id': response.id, 'data-name': response.name, 'data-description': response.description || '', 'data-grade': grade || '', 'data-shift': response.shift || shift || '' });
                     $(node).find('.ks-ident').text(label);
                     $(node).find('.group-description-text').text(response.description || '');
                     $(node).find('td:last').addClass('text-end');
+                    groupDataTable.row(node).invalidate().draw(false);
                     KsCatalog.close();
                     Swal.fire('¡Éxito!', 'El grupo fue creado correctamente.', 'success');
                 } else Swal.fire('Error', response.message || 'Error al crear el grupo.', 'error');
