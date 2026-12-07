@@ -11,16 +11,17 @@
     }
 
     .idcard-bulk-panel {
-        background: #f0f2f5;
+        background: var(--ks-bg);
         border-radius: 12px;
         padding: 1.5rem;
-        border: 1px solid #e5e7eb;
+        border: 1px solid var(--ks-border);
+        color: var(--ks-text);
     }
 
     .idcard-bulk-filters .form-label {
         font-size: 0.8rem;
         font-weight: 600;
-        color: #495057;
+        color: var(--ks-muted);
     }
 
     .idcard-bulk-print-actions {
@@ -41,11 +42,12 @@
     }
 
     .idcard-bulk-table-wrap {
-        background: #fff;
+        background: var(--ks-surface);
         border-radius: 10px;
         padding: 0.75rem;
-        border: 1px solid #e5e7eb;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        border: 1px solid var(--ks-border);
+        box-shadow: var(--ks-shadow);
+        color: var(--ks-text);
     }
 
     #studentsTable_wrapper .dataTables_filter input { border-radius: 6px; }
@@ -55,9 +57,9 @@
         width: 44px;
         height: 44px;
         object-fit: cover;
-        border: 1px solid #e5e7eb;
+        border: 1px solid var(--ks-border);
         vertical-align: middle;
-        background: #f8f9fa;
+        background: var(--ks-bg);
     }
     .btn-xs { padding: .2rem .4rem; font-size: .75rem; line-height: 1.1; }
     .dataTables_wrapper .dataTables_paginate .paginate_button { padding: .2em .6em; }
@@ -75,7 +77,8 @@
 
     .print-loading-card {
         width: min(90vw, 420px);
-        background: #fff;
+        background: var(--ks-surface);
+        color: var(--ks-text);
         border-radius: 14px;
         box-shadow: 0 18px 45px rgba(0, 0, 0, 0.2);
         padding: 1.25rem 1.4rem;

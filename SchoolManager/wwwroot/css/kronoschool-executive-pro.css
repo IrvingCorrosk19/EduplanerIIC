@@ -518,9 +518,9 @@ button.ks-nav-cat-label:focus-visible { outline: none; box-shadow: var(--ks-focu
 .ks-users-toolbar { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin-bottom: 0.75rem; }
 .ks-app #users-table { min-width: 0 !important; width: 100% !important; font-size: 13px; }
 .ks-app #users-table th,
-.ks-app #users-table td { white-space: nowrap; vertical-align: middle; }
+.ks-app #users-table td { vertical-align: middle; }
 .ks-app #users-table th:last-child,
-.ks-app #users-table td:last-child { min-width: 108px; }
+.ks-app #users-table td:last-child { min-width: 7.5rem; }
 .ks-app .action-buttons { display: inline-flex; gap: 0.25rem; }
 .ks-app .dataTables_scrollHeadInner,
 .ks-app .dataTables_scrollHeadInner table { width: 100% !important; }
@@ -830,6 +830,8 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
   background: color-mix(in srgb, var(--ks-bg) 70%, var(--ks-surface)) !important;
 }
 .ks-app #users-table td { white-space: nowrap; }
+.ks-app #users-table td.ks-col-person,
+.ks-app #users-table td.ks-col-email,
 .ks-app #users-table td:first-child,
 .ks-app #users-table td:nth-child(2) { white-space: normal; }
 .ks-app .action-buttons { display: inline-flex; gap: 0.25rem; }
@@ -856,11 +858,6 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
 @media (max-width: 760px) {
   body.ks-app { overflow-x: hidden; }
   .ks-app .container-fluid { padding-left: 0; padding-right: 0; }
-  .ks-app #users-table thead th:last-child,
-  .ks-app #users-table tbody td:last-child {
-    position: static;
-    box-shadow: none;
-  }
 }
 
 /* ==========================================================================
@@ -1333,6 +1330,7 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
 }
 @media (max-width: 760px) {
   .ks-btn-label { display: none; }
+  .ks-dir #users-table .ks-btn-label { display: inline !important; }
   .ks-crud .search-bar .btn-primary,
   .ks-crud .ks-toolbar .btn-primary { width: auto; }
   .ks-app .modal .modal-dialog,
@@ -1532,4 +1530,109 @@ html[data-theme="dark"] .ks-stale-banner { background: #422006; color: #fde68a; 
   .ks-steps { grid-template-columns: 1fr; }
   .ks-crud table thead th:last-child,
   .ks-crud table tbody td:last-child { min-width: 7.5rem; }
+}
+
+/* ==========================================================================
+   Reprueba visual — Usuarios 390 px y tema oscuro efectivo
+   ========================================================================== */
+.ks-users-search { min-width: 0; flex: 1 1 12rem; }
+.ks-users-search .form-control { min-width: 0; width: 100%; }
+.ks-person-email,
+.ks-person-chips { display: none; }
+.ks-email-text {
+  display: inline-block;
+  max-width: 18rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+.ks-users-table-wrap { overflow-x: auto; max-width: 100%; }
+.ks-app #users-table thead th {
+  white-space: normal;
+  line-height: 1.2;
+  overflow: visible;
+  text-overflow: unset;
+}
+.ks-dir #users-table .ks-btn-label { display: inline !important; }
+.ks-dir #users-table .ks-row-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.idcard-bulk-panel,
+.idcard-bulk-table-wrap,
+.sm-instcred-panel,
+.print-loading-card {
+  background: var(--ks-surface) !important;
+  border-color: var(--ks-border) !important;
+  color: var(--ks-text) !important;
+}
+.idcard-bulk-panel { background: var(--ks-bg) !important; }
+.idcard-bulk-filters .form-label { color: var(--ks-muted) !important; }
+[data-theme="dark"] .idcard-bulk-page .alert-info {
+  background: #0c1a33 !important;
+  color: #bfdbfe !important;
+  border-color: #1e3a8a !important;
+}
+[data-theme="dark"] .ks-app .form-control,
+[data-theme="dark"] .ks-app .form-select {
+  background: var(--ks-surface);
+  color: var(--ks-text);
+  border-color: var(--ks-border);
+}
+.ks-app .btn:focus-visible,
+.ks-app .form-control:focus-visible,
+.ks-app .form-select:focus-visible,
+.ks-app .dropdown-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--ks-focus);
+}
+@media (max-width: 1099px) {
+  .ks-app #users-table { min-width: 0 !important; }
+  .ks-users-table-wrap > table { min-width: 0 !important; }
+}
+@media (max-width: 767px) {
+  .ks-person-email {
+    display: block;
+    margin-top: 0.2rem;
+    font-size: 12px;
+    color: var(--ks-muted);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
+  }
+  .ks-person-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    align-items: center;
+    margin-top: 0.35rem;
+  }
+  .ks-app #users-table tbody tr {
+    vertical-align: top;
+  }
+  .ks-app #users-table thead th.ks-col-person,
+  .ks-app #users-table thead th.ks-col-actions {
+    white-space: normal;
+  }
+  .ks-app #users-table thead th:last-child,
+  .ks-app #users-table tbody td:last-child,
+  .ks-app #users-table tbody td.ks-col-actions {
+    position: static;
+    width: auto !important;
+    min-width: 0 !important;
+    box-shadow: none;
+  }
+  .ks-dir .table-responsive.ks-table-wide > table,
+  .ks-users-table-wrap > table {
+    min-width: 0 !important;
+  }
+  .ks-dir #users-table .ks-row-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ks-dir #users-table .ks-row-actions .btn {
+    justify-content: center;
+    min-height: 36px;
+  }
+  .ks-toolbar .form-select { min-width: 0 !important; flex: 1 1 100%; }
 }
