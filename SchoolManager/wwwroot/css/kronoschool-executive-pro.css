@@ -251,12 +251,14 @@ button.ks-nav-cat-label:focus-visible { outline: none; box-shadow: var(--ks-focu
 }
 .ks-crumbs { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
 .ks-crumbs-path { font-size: 11px; color: var(--ks-muted); }
+.ks-header { flex-wrap: wrap; }
 .ks-crumbs h1 {
   font-size: 1.05rem;
   font-weight: 600;
   margin: 0;
   letter-spacing: -0.02em;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   overflow: hidden;
   text-overflow: ellipsis;
 }
