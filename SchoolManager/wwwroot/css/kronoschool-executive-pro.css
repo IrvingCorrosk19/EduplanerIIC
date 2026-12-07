@@ -1590,6 +1590,42 @@ html[data-theme="dark"] .ks-stale-banner { background: #422006; color: #fde68a; 
   .ks-app #users-table { min-width: 0 !important; }
   .ks-users-table-wrap > table { min-width: 0 !important; }
 }
+body.ks-app .wrapper,
+body.ks-app .content-wrapper,
+body.ks-app .content {
+  background: var(--ks-bg) !important;
+}
+.ks-app .row > [class*="col-"] { min-width: 0; }
+.ks-app input,
+.ks-app select,
+.ks-app textarea,
+.ks-app .form-control,
+.ks-app .form-select {
+  max-width: 100%;
+  min-width: 0;
+}
+.ks-app input[type="datetime-local"],
+.ks-app input[type="date"],
+.ks-app input[type="time"] {
+  width: 100%;
+}
+.ks-page-DirectorWorkPlans .d-flex.justify-content-between,
+.ks-crud .d-flex.justify-content-between,
+.ks-app .container-fluid > .d-flex.justify-content-between {
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .ks-page-DirectorWorkPlans .container-fluid > .d-flex {
+    padding: 1rem !important;
+  }
+  .ks-app .col-md-8.offset-md-2 {
+    margin-left: 0;
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+}
 @media (max-width: 767px) {
   .ks-person-email {
     display: block;
