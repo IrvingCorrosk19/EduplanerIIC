@@ -10,46 +10,46 @@
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Home")"><i class="fas fa-home" aria-hidden="true"></i><span class="ks-nav-txt">Inicio</span></a>
     @if (userRole == "teacher" || userRole == "docente")
     {
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "TeacherGradebook")"><i class="fas fa-chalkboard-teacher" aria-hidden="true"></i><span class="ks-nav-txt">Portal docente</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "TeacherGradebook")"><i class="fas fa-chalkboard-teacher" aria-hidden="true"></i><span class="ks-nav-txt">Docente</span></a>
     }
     @if (userRole == "director")
     {
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Director")"><i class="fas fa-user-tie" aria-hidden="true"></i><span class="ks-nav-txt">Portal director</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Director")"><i class="fas fa-user-tie" aria-hidden="true"></i><span class="ks-nav-txt">Dirección</span></a>
     }
     @if (userRole == "clubparentsadmin")
     {
-        <a class="ks-nav-link nav-link" href="/ClubParents/Students"><i class="fas fa-hand-holding-usd" aria-hidden="true"></i><span class="ks-nav-txt">Club de Padres</span></a>
+        <a class="ks-nav-link nav-link" href="/ClubParents/Students"><i class="fas fa-hand-holding-usd" aria-hidden="true"></i><span class="ks-nav-txt">Club de padres</span></a>
     }
 </div>
 
 @if (userRole == "student" || userRole == "estudiante" || userRole == "teacher" || userRole == "docente" || userRole == "admin" || userRole == "director")
 {
 <div class="ks-nav-cat" data-ks-collapsible>
-    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Gestión académica <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
+    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Académico <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
     <div class="ks-nav-cat-body">
     @if (userRole == "student" || userRole == "estudiante")
     {
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentReport")"><i class="fas fa-chart-line" aria-hidden="true"></i><span class="ks-nav-txt">Mis calificaciones</span></a>
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentProfile")"><i class="fas fa-user-edit" aria-hidden="true"></i><span class="ks-nav-txt">Mi perfil</span></a>
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentOrientation")"><i class="fas fa-compass" aria-hidden="true"></i><span class="ks-nav-txt">Orientación escolar</span></a>
-        <a class="ks-nav-link nav-link" href="@Url.Action("MySchedule", "StudentSchedule")"><i class="fas fa-calendar-alt" aria-hidden="true"></i><span class="ks-nav-txt">Mi horario</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentReport")"><i class="fas fa-chart-line" aria-hidden="true"></i><span class="ks-nav-txt">Calificaciones</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentProfile")"><i class="fas fa-user-edit" aria-hidden="true"></i><span class="ks-nav-txt">Perfil</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentOrientation")"><i class="fas fa-compass" aria-hidden="true"></i><span class="ks-nav-txt">Orientación</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("MySchedule", "StudentSchedule")"><i class="fas fa-calendar-alt" aria-hidden="true"></i><span class="ks-nav-txt">Horario</span></a>
     }
     @if (userRole == "teacher" || userRole == "docente" || userRole == "admin")
     {
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "TeacherWorkPlan")"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span class="ks-nav-txt">Plan de trabajo trimestral</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "TeacherWorkPlan")"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span class="ks-nav-txt">Plan de trabajo</span></a>
     }
     @if ((userRole == "teacher" || userRole == "docente") && currentUser?.Disciplina == true)
     {
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "TeacherGradebookDuplicate")"><i class="fas fa-graduation-cap" aria-hidden="true"></i><span class="ks-nav-txt">Portal disciplina</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "TeacherGradebookDuplicate")"><i class="fas fa-graduation-cap" aria-hidden="true"></i><span class="ks-nav-txt">Disciplina</span></a>
     }
     @if ((userRole == "teacher" || userRole == "docente") && currentUser?.Orientacion == true)
     {
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "OrientationReport")"><i class="fas fa-compass" aria-hidden="true"></i><span class="ks-nav-txt">Portal orientación</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "OrientationReport")"><i class="fas fa-compass" aria-hidden="true"></i><span class="ks-nav-txt">Consejería</span></a>
     }
     @if (userRole == "director")
     {
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "DirectorWorkPlans")"><i class="fas fa-clipboard-check" aria-hidden="true"></i><span class="ks-nav-txt">Dirección académica</span></a>
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentAssignment")"><i class="fas fa-exchange-alt" aria-hidden="true"></i><span class="ks-nav-txt">Cambios de turno</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "DirectorWorkPlans")"><i class="fas fa-clipboard-check" aria-hidden="true"></i><span class="ks-nav-txt">Planes de trabajo</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentAssignment")"><i class="fas fa-exchange-alt" aria-hidden="true"></i><span class="ks-nav-txt">Cambio de turno</span></a>
     }
     </div>
 </div>
@@ -60,12 +60,12 @@
 <div class="ks-nav-cat" data-ks-collapsible>
     <button type="button" class="ks-nav-cat-label" aria-expanded="false">Reportes <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
     <div class="ks-nav-cat-body">
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Reportes")"><i class="fas fa-th-large" aria-hidden="true"></i><span class="ks-nav-txt">Catálogo de reportes</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "AprobadosReprobados")"><i class="fas fa-chart-bar" aria-hidden="true"></i><span class="ks-nav-txt">Aprobados y reprobados</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "HabitosActitudesReport")"><i class="fas fa-clipboard-check" aria-hidden="true"></i><span class="ks-nav-txt">Hábitos y actitudes</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("ExpresionesArtisticas", "CalificacionesInforme")"><i class="fas fa-palette" aria-hidden="true"></i><span class="ks-nav-txt">Calif. expresiones artísticas</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Tecnologia", "CalificacionesInforme")"><i class="fas fa-microchip" aria-hidden="true"></i><span class="ks-nav-txt">Calif. tecnología</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "FormatoCarpetasReport")"><i class="fas fa-folder-open" aria-hidden="true"></i><span class="ks-nav-txt">Formato para carpetas</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Reportes")"><i class="fas fa-th-large" aria-hidden="true"></i><span class="ks-nav-txt">Reportes</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "AprobadosReprobados")"><i class="fas fa-chart-bar" aria-hidden="true"></i><span class="ks-nav-txt">Aprobados</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "HabitosActitudesReport")"><i class="fas fa-clipboard-check" aria-hidden="true"></i><span class="ks-nav-txt">Hábitos</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("ExpresionesArtisticas", "CalificacionesInforme")"><i class="fas fa-palette" aria-hidden="true"></i><span class="ks-nav-txt">Expresiones artísticas</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Tecnologia", "CalificacionesInforme")"><i class="fas fa-microchip" aria-hidden="true"></i><span class="ks-nav-txt">Tecnología</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "FormatoCarpetasReport")"><i class="fas fa-folder-open" aria-hidden="true"></i><span class="ks-nav-txt">Carpetas</span></a>
     </div>
 </div>
 }
@@ -75,11 +75,11 @@
 <div class="ks-nav-cat" data-ks-collapsible>
     <button type="button" class="ks-nav-cat-label" aria-expanded="false">Horarios <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
     <div class="ks-nav-cat-body">
-    <a class="ks-nav-link nav-link" href="@Url.Action("ByTeacher", "Schedule")"><i class="fas fa-table" aria-hidden="true"></i><span class="ks-nav-txt">Horario por docente</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("ByTeacher", "Schedule")"><i class="fas fa-table" aria-hidden="true"></i><span class="ks-nav-txt">Por docente</span></a>
     @if (userRole == "admin" || userRole == "director")
     {
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "ScheduleConfiguration")"><i class="fas fa-cog" aria-hidden="true"></i><span class="ks-nav-txt">Configuración de jornada</span></a>
-        <a class="ks-nav-link nav-link" href="@Url.Action("Manage", "TimeSlot")"><i class="fas fa-clock" aria-hidden="true"></i><span class="ks-nav-txt">Ajustar bloques horarios</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "ScheduleConfiguration")"><i class="fas fa-cog" aria-hidden="true"></i><span class="ks-nav-txt">Jornada</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Manage", "TimeSlot")"><i class="fas fa-clock" aria-hidden="true"></i><span class="ks-nav-txt">Bloques</span></a>
     }
     </div>
 </div>
@@ -87,19 +87,19 @@
 
 <div class="ks-nav-cat">
     <div class="ks-nav-cat-label">Comunicación</div>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Inbox", "Messaging")"><i class="fas fa-inbox" aria-hidden="true"></i><span class="ks-nav-txt">Bandeja de entrada</span> <span class="badge unread-badge" style="display:none;">0</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Inbox", "Messaging")"><i class="fas fa-inbox" aria-hidden="true"></i><span class="ks-nav-txt">Bandeja</span> <span class="badge unread-badge" style="display:none;">0</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Sent", "Messaging")"><i class="fas fa-paper-plane" aria-hidden="true"></i><span class="ks-nav-txt">Enviados</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Compose", "Messaging")"><i class="fas fa-pen" aria-hidden="true"></i><span class="ks-nav-txt">Nuevo mensaje</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Compose", "Messaging")"><i class="fas fa-pen" aria-hidden="true"></i><span class="ks-nav-txt">Redactar</span></a>
 </div>
 
 @if (userRole == "admin")
 {
 <div class="ks-nav-cat" data-ks-collapsible>
-    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Personas y acceso <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
+    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Personas <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
     <div class="ks-nav-cat-body">
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "User")"><i class="fas fa-users" aria-hidden="true"></i><span class="ks-nav-txt">Usuarios</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "GuardianLink")"><i class="fas fa-link" aria-hidden="true"></i><span class="ks-nav-txt">Vínculos acudiente</span></a>
-    <a class="ks-nav-link nav-link" href="/Admin/UserPasswordManagement"><i class="fas fa-user-lock" aria-hidden="true"></i><span class="ks-nav-txt">Gestión contraseñas</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "GuardianLink")"><i class="fas fa-link" aria-hidden="true"></i><span class="ks-nav-txt">Vínculos</span></a>
+    <a class="ks-nav-link nav-link" href="/Admin/UserPasswordManagement"><i class="fas fa-user-lock" aria-hidden="true"></i><span class="ks-nav-txt">Contraseñas</span></a>
     </div>
 </div>
 <div class="ks-nav-cat" data-ks-collapsible>
@@ -108,37 +108,37 @@
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "AcademicYear")"><i class="fas fa-calendar-alt" aria-hidden="true"></i><span class="ks-nav-txt">Año lectivo</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Enrollment")"><i class="fas fa-file-signature" aria-hidden="true"></i><span class="ks-nav-txt">Matrícula</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Bulk", "Enrollment")"><i class="fas fa-people-arrows" aria-hidden="true"></i><span class="ks-nav-txt">Renovación masiva</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "PrematriculationPeriod")"><i class="fas fa-calendar-check" aria-hidden="true"></i><span class="ks-nav-txt">Períodos de prematrícula</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "PrematriculationPeriod")"><i class="fas fa-calendar-check" aria-hidden="true"></i><span class="ks-nav-txt">Períodos</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Prematriculation")"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span class="ks-nav-txt">Prematrícula</span></a>
     </div>
 </div>
 <div class="ks-nav-cat" data-ks-collapsible>
-    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Catálogo y asignaciones <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
+    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Catálogo <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
     <div class="ks-nav-cat-body">
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "AcademicCatalog")"><i class="fas fa-layer-group" aria-hidden="true"></i><span class="ks-nav-txt">Catálogo académico</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "SubjectAssignment")"><i class="fas fa-clipboard" aria-hidden="true"></i><span class="ks-nav-txt">Catálogo de asignaciones</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "TeacherAssignment")"><i class="fas fa-tasks" aria-hidden="true"></i><span class="ks-nav-txt">Asignar docentes</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentAssignment")"><i class="fas fa-user-graduate" aria-hidden="true"></i><span class="ks-nav-txt">Asignar estudiantes</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "CounselorAssignment")"><i class="fas fa-user-tie" aria-hidden="true"></i><span class="ks-nav-txt">Asignaciones de consejeros</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "AcademicCatalog")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Carga catálogo académico</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "AcademicAssignment")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Carga asignaciones docentes</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "StudentAssignment")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Carga asignaciones estudiantes</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "AcademicCatalog")"><i class="fas fa-layer-group" aria-hidden="true"></i><span class="ks-nav-txt">Catálogo</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "SubjectAssignment")"><i class="fas fa-clipboard" aria-hidden="true"></i><span class="ks-nav-txt">Asignaciones</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "TeacherAssignment")"><i class="fas fa-tasks" aria-hidden="true"></i><span class="ks-nav-txt">Docentes</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentAssignment")"><i class="fas fa-user-graduate" aria-hidden="true"></i><span class="ks-nav-txt">Estudiantes</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "CounselorAssignment")"><i class="fas fa-user-tie" aria-hidden="true"></i><span class="ks-nav-txt">Consejeros</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "AcademicCatalog")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Cargar catálogo</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "AcademicAssignment")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Cargar docentes</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "StudentAssignment")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Cargar estudiantes</span></a>
     </div>
 </div>
 <div class="ks-nav-cat" data-ks-collapsible>
-    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Tesorería e identificaciones <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
+    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Tesorería <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
     <div class="ks-nav-cat-body">
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "PaymentConcept")"><i class="fas fa-money-check-alt" aria-hidden="true"></i><span class="ks-nav-txt">Conceptos de pago</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Payment")"><i class="fas fa-cash-register" aria-hidden="true"></i><span class="ks-nav-txt">Caja y pagos</span></a>
-    <a class="ks-nav-link nav-link" href="/StudentIdCard/ui"><i class="fas fa-id-card" aria-hidden="true"></i><span class="ks-nav-txt">Carnet estudiantil</span></a>
-    <a class="ks-nav-link nav-link" href="/InstitutionalCredential/ui"><i class="fas fa-id-badge" aria-hidden="true"></i><span class="ks-nav-txt">Credencial institucional</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "PaymentConcept")"><i class="fas fa-money-check-alt" aria-hidden="true"></i><span class="ks-nav-txt">Conceptos</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Payment")"><i class="fas fa-cash-register" aria-hidden="true"></i><span class="ks-nav-txt">Caja</span></a>
+    <a class="ks-nav-link nav-link" href="/StudentIdCard/ui"><i class="fas fa-id-card" aria-hidden="true"></i><span class="ks-nav-txt">Carnet</span></a>
+    <a class="ks-nav-link nav-link" href="/InstitutionalCredential/ui"><i class="fas fa-id-badge" aria-hidden="true"></i><span class="ks-nav-txt">Credencial</span></a>
     </div>
 </div>
 <div class="ks-nav-cat" data-ks-collapsible>
-    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Correo institucional <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
+    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Correo <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
     <div class="ks-nav-cat-body">
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "EmailConfiguration")"><i class="fas fa-envelope" aria-hidden="true"></i><span class="ks-nav-txt">Configuración de email</span></a>
-    <a class="ks-nav-link nav-link" href="/Admin/EmailJobs"><i class="fas fa-envelope-open-text" aria-hidden="true"></i><span class="ks-nav-txt">Lotes de correo</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "EmailConfiguration")"><i class="fas fa-envelope" aria-hidden="true"></i><span class="ks-nav-txt">Configuración</span></a>
+    <a class="ks-nav-link nav-link" href="/Admin/EmailJobs"><i class="fas fa-envelope-open-text" aria-hidden="true"></i><span class="ks-nav-txt">Lotes</span></a>
     </div>
 </div>
 }
@@ -148,15 +148,15 @@
 <div class="ks-nav-cat" data-ks-collapsible>
     <button type="button" class="ks-nav-cat-label" aria-expanded="false">Secretaría <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
     <div class="ks-nav-cat-body">
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "User")"><i class="fas fa-users" aria-hidden="true"></i><span class="ks-nav-txt">Administrar usuarios</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "User")"><i class="fas fa-users" aria-hidden="true"></i><span class="ks-nav-txt">Usuarios</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Enrollment")"><i class="fas fa-file-signature" aria-hidden="true"></i><span class="ks-nav-txt">Matrícula</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Bulk", "Enrollment")"><i class="fas fa-people-arrows" aria-hidden="true"></i><span class="ks-nav-txt">Renovación masiva</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Index", "Prematriculation")"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span class="ks-nav-txt">Prematrícula</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "GuardianLink")"><i class="fas fa-link" aria-hidden="true"></i><span class="ks-nav-txt">Vínculos acudiente</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "TeacherAssignment")"><i class="fas fa-tasks" aria-hidden="true"></i><span class="ks-nav-txt">Asignar docentes</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentAssignment")"><i class="fas fa-user-graduate" aria-hidden="true"></i><span class="ks-nav-txt">Asignar estudiantes</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "AcademicAssignment")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Carga asignaciones docentes</span></a>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "StudentAssignment")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Carga asignaciones estudiantes</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "GuardianLink")"><i class="fas fa-link" aria-hidden="true"></i><span class="ks-nav-txt">Vínculos</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "TeacherAssignment")"><i class="fas fa-tasks" aria-hidden="true"></i><span class="ks-nav-txt">Docentes</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentAssignment")"><i class="fas fa-user-graduate" aria-hidden="true"></i><span class="ks-nav-txt">Estudiantes</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "AcademicAssignment")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Cargar docentes</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Upload", "StudentAssignment")"><i class="fas fa-file-upload" aria-hidden="true"></i><span class="ks-nav-txt">Cargar estudiantes</span></a>
     </div>
 </div>
 }
@@ -166,17 +166,17 @@
 <div class="ks-nav-cat" data-ks-collapsible>
     <button type="button" class="ks-nav-cat-label" aria-expanded="false">Prematrícula <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
     <div class="ks-nav-cat-body">
-    <a class="ks-nav-link nav-link" href="@Url.Action("MyPrematriculations", "Prematriculation")"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span class="ks-nav-txt">Mis solicitudes</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("MyPrematriculations", "Prematriculation")"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span class="ks-nav-txt">Solicitudes</span></a>
     <a class="ks-nav-link nav-link" href="@Url.Action("Create", "Prematriculation")"><i class="fas fa-plus" aria-hidden="true"></i><span class="ks-nav-txt">Nueva solicitud</span></a>
     </div>
 </div>
 }
 
 <div class="ks-nav-cat">
-    <div class="ks-nav-cat-label">Configuración</div>
-    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "ChangePassword")"><i class="fas fa-key" aria-hidden="true"></i><span class="ks-nav-txt">Cambiar contraseña</span></a>
+    <div class="ks-nav-cat-label">Cuenta</div>
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "ChangePassword")"><i class="fas fa-key" aria-hidden="true"></i><span class="ks-nav-txt">Contraseña</span></a>
     @if (showStaffInstitutionalProfileMenu)
     {
-        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StaffInstitutionalProfile")"><i class="fas fa-id-badge" aria-hidden="true"></i><span class="ks-nav-txt">Mi perfil institucional</span></a>
+        <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StaffInstitutionalProfile")"><i class="fas fa-id-badge" aria-hidden="true"></i><span class="ks-nav-txt">Perfil institucional</span></a>
     }
 </div>

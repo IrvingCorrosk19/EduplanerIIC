@@ -3,10 +3,18 @@
     if (!shell) return;
 
     var scrim = document.getElementById("ksNavScrim");
+    var menuBtn = document.getElementById("ksMobileMenu");
+    var rail = document.getElementById("ksRail");
+    var lastTrigger = null;
 
     function applyCollapsed() {
         var collapsed = localStorage.getItem("ks-nav-collapsed") === "1";
         shell.classList.toggle("is-collapsed", collapsed);
+    }
+
+    function firstNavFocusable() {
+        if (!rail) return null;
+        return rail.querySelector("a.ks-nav-link, button.ks-nav-cat-label, button.ks-collapse");
     }
 
     function setNavOpen(open) {
@@ -15,7 +23,15 @@
             scrim.hidden = !open;
             scrim.classList.toggle("is-on", open);
         }
-        document.getElementById("ksMobileMenu")?.setAttribute("aria-expanded", open ? "true" : "false");
+        menuBtn?.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) {
+            lastTrigger = document.activeElement;
+            var target = firstNavFocusable();
+            if (target) setTimeout(function () { target.focus(); }, 0);
+        } else if (lastTrigger && typeof lastTrigger.focus === "function") {
+            lastTrigger.focus();
+            lastTrigger = null;
+        }
     }
 
     document.getElementById("ksCollapse")?.addEventListener("click", function () {
@@ -24,11 +40,18 @@
         localStorage.setItem("ks-nav-collapsed", next ? "1" : "0");
     });
 
-    document.getElementById("ksMobileMenu")?.addEventListener("click", function () {
+    menuBtn?.addEventListener("click", function () {
         setNavOpen(!shell.classList.contains("nav-open"));
     });
 
     scrim?.addEventListener("click", function () { setNavOpen(false); });
+
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && shell.classList.contains("nav-open")) {
+            e.preventDefault();
+            setNavOpen(false);
+        }
+    });
 
     applyCollapsed();
 

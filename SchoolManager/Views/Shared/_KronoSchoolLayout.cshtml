@@ -1,4 +1,5 @@
 @inject SchoolManager.Services.Interfaces.ICurrentUserService CurrentUserService
+@inject SchoolManager.Services.Interfaces.IAcademicYearService AcademicYearService
 @{
     var userName = User.Identity?.Name ?? "Usuario";
     var userRole = (await CurrentUserService.GetCurrentUserRoleAsync())?.ToLower() ?? "";
@@ -54,12 +55,14 @@
         "SubjectAssignment" => "Catálogo de asignaciones",
         "TeacherAssignment" => "Asignar docentes",
         "StudentAssignment" => action == "Upload" ? "Carga de estudiantes" : "Asignar estudiantes",
-        "TeacherGradebook" => "Portal docente",
+        "TeacherGradebook" => "Calificaciones",
         "Messaging" => action == "Sent" ? "Enviados" : action == "Compose" ? "Nuevo mensaje" : "Bandeja de entrada",
         "Reportes" => "Reportes",
         "SuperAdmin" => pageTitle,
         _ => pageTitle
     };
+    var activeYear = userSchool != null ? await AcademicYearService.GetActiveAcademicYearAsync(userSchool.Id) : null;
+    var headerContext = string.Join(" · ", new[] { userSchool?.Name, activeYear?.Name }.Where(s => !string.IsNullOrWhiteSpace(s)));
     var isCrud = controller is "User" or "AcademicCatalog" or "AcademicYear" or "Enrollment" or "Prematriculation" or "PrematriculationPeriod" or "GuardianLink" or "SubjectAssignment" or "TeacherAssignment" or "StudentAssignment" or "CounselorAssignment" or "EmailJobs" or "EmailConfiguration" or "AcademicAssignment" or "TimeSlot" or "ScheduleConfiguration" or "Schedule" or "SuperAdmin" or "Messaging" or "ChangePassword" or "StudentProfile" or "StaffInstitutionalProfile" or "StudentIdCard" or "InstitutionalCredential" or "UserPasswordManagement" or "Payment" or "PaymentConcept" or "TeacherWorkPlan" or "DirectorWorkPlans" or "Attendance" or "TeacherGradebook" or "OrientationReport" or "IdCardSettings" or "School" or "AuditLog" or "Activity" or "DisciplineReport" or "Reportes" or "HabitosActitudesReport" or "AprobadosReprobados" or "FormatoCarpetasReport" or "CalificacionesInforme";
 }
 <!DOCTYPE html>
@@ -78,7 +81,7 @@
     <link rel="stylesheet" href="~/css/kronoschool-executive-pro.css" asp-append-version="true" />
     <link rel="icon" type="image/svg+xml" href="~/images/brand/favicon.svg" asp-append-version="true" />
     <meta name="application-name" content="KronoSchool" />
-    <meta name="theme-color" content="#4F46E5" />
+    <meta name="theme-color" content="#0B5FFF" />
     <script>
         (function () {
             try {
@@ -93,7 +96,7 @@
     <partial name="_QaBanner" />
     <div class="ks-nav-scrim" id="ksNavScrim" hidden></div>
     <div class="ks-shell" id="ksShell">
-        <aside class="ks-rail" id="ksRail">
+        <aside class="ks-rail" id="ksRail" aria-label="Navegación principal">
             <a class="ks-brand" href="@(userRole == "superadmin" ? "/SuperAdmin/Index" : Url.Action("Index", "Home"))">
                 @if (userSchool != null && !string.IsNullOrEmpty(userSchool.LogoUrl))
                 {
@@ -140,6 +143,10 @@
                             <span class="ks-loc">@crumbSection</span>
                         }
                         <h1>@crumbPage</h1>
+                        @if (!string.IsNullOrWhiteSpace(headerContext))
+                        {
+                            <p class="ks-header-context">@headerContext</p>
+                        }
                     </div>
                 </div>
                 <div class="ks-header-tools">

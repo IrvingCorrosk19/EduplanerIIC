@@ -6,9 +6,10 @@
 }
 
 <div class="ks-login">
-    <aside class="ks-login-brand" aria-hidden="true">
+    <aside class="ks-login-brand">
+        <img class="ks-login-mark" src="~/images/brand/kronoschool-mark.svg" alt="" />
         <h2>KronoSchool</h2>
-        <p>Gestión educativa inteligente para colegios que necesitan claridad, no más ruido visual.</p>
+        <p>Gestión educativa inteligente para el colegio: personas, matrícula y el día a día académico en un mismo lugar.</p>
     </aside>
     <div class="ks-login-card">
         @{ ViewData["KsLogoVariant"] = "auto"; ViewData["KsLogoHeight"] = "40px"; }
@@ -111,7 +112,7 @@
                 title: 'Error de autenticación',
                 text: '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(TempData["Error"]?.ToString() ?? ""))',
                 confirmButtonText: 'Entendido',
-                confirmButtonColor: '#4F46E5'
+                confirmButtonColor: '#0B5FFF'
             });
             </text>
         }
