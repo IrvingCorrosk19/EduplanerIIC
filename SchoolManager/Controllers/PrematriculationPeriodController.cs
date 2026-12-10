@@ -35,6 +35,12 @@ public class PrematriculationPeriodController : Controller
         return View(await _periodService.GetAllAsync(school.Id));
     }
 
+    [HttpGet]
+    public IActionResult Create()
+    {
+        return RedirectToAction(nameof(Index));
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Guid academicYearId, DateTime startDate, DateTime endDate, int maxCapacityPerGroup, decimal requiredAmount)
