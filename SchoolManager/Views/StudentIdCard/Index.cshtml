@@ -266,7 +266,21 @@ $(function(){
                     return '<img src="' + src + '" class="rounded idcard-student-thumb" width="44" height="44" alt="" loading="lazy" />';
                 }
             },
-            { data: 'fullName', title: 'Estudiante', className: 'ks-col-ident' },
+            {
+                data: 'fullName',
+                title: 'Estudiante',
+                className: 'ks-col-ident',
+                render: function(data, type, row) {
+                    var name = $('<div/>').text(data || '').html();
+                    var shift = $('<div/>').text(row.shift || '').html();
+                    var paid = row.carnetStatus === 'Pagado';
+                    return '<div class="ks-person-copy"><span class="ks-person-name">' + name + '</span>' +
+                        '<span class="ks-person-chips">' +
+                        (shift ? '<span class="badge bg-secondary">' + shift + '</span> ' : '') +
+                        (paid ? '<span class="badge bg-success">Pagado</span>' : '<span class="badge bg-warning text-dark">Pendiente</span>') +
+                        '</span></div>';
+                }
+            },
             {
                 data: 'documentId',
                 title: 'Cédula',
@@ -333,7 +347,7 @@ $(function(){
         pageLength: 25,
         initComplete: function() {
             if (window.KsCrud && KsCrud.bindCompactColumns) {
-                KsCrud.bindCompactColumns(this.api(), [1, 3, 4, 5, 8]);
+                KsCrud.bindCompactColumns(this.api(), [1, 3, 4, 5, 6, 7, 8]);
             }
         },
         drawCallback: function() {

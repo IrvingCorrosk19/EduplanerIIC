@@ -299,8 +299,13 @@ $(function () {
             },
             {
                 data: 'fullName',
-                render: function (data) {
-                    return '<span class="sm-person-name">' + escapeHtml(data || '') + '</span>';
+                render: function (data, type, row) {
+                    return '<div class="ks-person-copy"><span class="sm-person-name">' + escapeHtml(data || '') + '</span>' +
+                        '<span class="ks-person-chips">' +
+                        '<span class="badge rounded-pill sm-badge-role">' + escapeHtml(row.roleDisplay || '') + '</span>' +
+                        credentialStatusBadge(row.credentialStatus) +
+                        printBadge(row.isPrinted) +
+                        '</span></div>';
                 }
             },
             {
@@ -414,7 +419,7 @@ $(function () {
         dom: '<"row align-items-center mb-2 px-2"<"col-sm-6"l><"col-sm-6 text-sm-end"i>>rtip',
         initComplete: function () {
             if (window.KsCrud && KsCrud.bindCompactColumns) {
-                KsCrud.bindCompactColumns(this.api(), [0, 2, 3, 5, 6, 7, 8, 9, 10]);
+                KsCrud.bindCompactColumns(this.api(), [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
             }
         }
     });

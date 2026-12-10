@@ -4,7 +4,7 @@
     ViewData["Title"] = "Gestión de Pagos";
 }
 
-<div class="ks-dir">
+<div class="ks-dir ks-crud">
     <p class="ks-hint mb-3">Registro y confirmación de pagos de prematrícula. La confirmación de pago no sustituye la matrícula manual.</p>
 
     @if (TempData["SuccessMessage"] != null)
@@ -53,7 +53,21 @@
                     {
                         <tr>
                             <td><code>@payment.ReceiptNumber</code></td>
-                            <td class="ks-col-concept" title="@(payment.PaymentConceptName ?? "")">@(payment.PaymentConceptName ?? "—")</td>
+                            <td class="ks-col-concept" title="@(payment.PaymentConceptName ?? "")">
+                                <code class="ks-pay-receipt d-md-none">@payment.ReceiptNumber</code>
+                                <div class="ks-pay-concept">@(payment.PaymentConceptName ?? "—")</div>
+                                <span class="ks-person-chips">
+                                    <span class="ks-amount">@payment.Amount.ToString("C")</span>
+                                    @if (payment.PaymentStatus == "Confirmado")
+                                    {
+                                        <span class="badge bg-success">Confirmado</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">Pendiente</span>
+                                    }
+                                </span>
+                            </td>
                             <td class="ks-amount">@payment.Amount.ToString("C")</td>
                             <td>@(string.IsNullOrEmpty(payment.PaymentMethod) ? "—" : payment.PaymentMethod)</td>
                             <td>@TimeZoneService.ToLocalDisplayString(payment.PaymentDate, "dd/MM/yyyy")</td>
@@ -122,7 +136,7 @@
             });
             $('#paymentSearch').on('keyup', function () { payTable.search(this.value).draw(); });
             if (window.KsCrud && KsCrud.bindCompactColumns) {
-                KsCrud.bindCompactColumns(payTable, [3, 4, 5, 7]);
+                KsCrud.bindCompactColumns(payTable, [0, 2, 3, 4, 5, 6, 7]);
             }
         });
     </script>

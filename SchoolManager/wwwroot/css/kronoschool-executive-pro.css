@@ -1716,4 +1716,45 @@ body.ks-app .content {
     min-height: 36px;
   }
   .ks-toolbar .form-select { min-width: 0 !important; flex: 1 1 100%; }
+  .ks-dir .search-bar.ks-toolbar {
+    flex-wrap: wrap;
+  }
+  .ks-dir .search-bar.ks-toolbar .ks-users-search,
+  .ks-dir .search-bar.ks-toolbar .form-control {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+  .ks-pay-stack,
+  .ks-pay-concept {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .ks-pay-receipt {
+    display: block;
+    font-size: 12px;
+    margin-bottom: 0.15rem;
+  }
+  #paymentsTable .ks-col-concept .ks-amount {
+    font-weight: 700;
+  }
+  #paymentsTable .ks-row-actions,
+  #staffCredTable .ks-row-actions,
+  #studentsTable .ks-row-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #paymentsTable .ks-row-actions .btn,
+  #staffCredTable .ks-row-actions .btn,
+  #studentsTable .ks-row-actions .btn {
+    justify-content: center;
+    min-height: 36px;
+  }
+  #paymentsTable thead th,
+  #staffCredTable thead th,
+  #studentsTable thead th {
+    white-space: normal;
+    line-height: 1.2;
+  }
 }
