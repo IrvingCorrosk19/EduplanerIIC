@@ -1629,6 +1629,49 @@ body.ks-app .content {
   }
 }
 @media (max-width: 767px) {
+  .idcard-bulk-page .ep-page-hero p,
+  .idcard-bulk-page .alert small,
+  #credSearchHelp { display: none; }
+  .idcard-bulk-page .alert { padding: 0.65rem 0.75rem; margin-bottom: 0.6rem; }
+  .idcard-bulk-page .ep-page-hero { margin-bottom: 0.45rem; }
+  .ks-selection-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+  }
+  #paymentsTable td.ks-col-concept,
+  #paymentsTable td.ks-amount {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #paymentsTable,
+  #staffCredTable,
+  #studentsTable,
+  .table-responsive.ks-table-wide > #paymentsTable,
+  .table-responsive.ks-table-wide > #staffCredTable,
+  .idcard-bulk-table-wrap > #studentsTable {
+    min-width: 0 !important;
+  }
+  .table-responsive.ks-table-wide,
+  .idcard-bulk-table-wrap,
+  .sm-instcred-panel {
+    overflow: visible;
+  }
+  #paymentsTable thead th:last-child,
+  #paymentsTable tbody td:last-child,
+  #staffCredTable thead th:last-child,
+  #staffCredTable tbody td:last-child,
+  #studentsTable thead th:last-child,
+  #studentsTable tbody td:last-child {
+    position: static;
+    box-shadow: none;
+    min-width: 0 !important;
+    width: auto !important;
+  }
+  .dataTables_length { display: none; }
+  .ks-dir .dataTables_filter { width: 100%; }
+}
+@media (max-width: 767px) {
   .ks-person-email {
     display: block;
     margin-top: 0.2rem;

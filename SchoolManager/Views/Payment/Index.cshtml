@@ -16,7 +16,9 @@
     }
 
     <div class="search-bar ks-toolbar">
-        <div class="flex-grow-1"></div>
+        <div class="flex-grow-1 ks-users-search">
+            <input type="search" id="paymentSearch" class="form-control" placeholder="Buscar recibo, concepto o estado" aria-label="Buscar pagos" autocomplete="off" />
+        </div>
         <a href="@Url.Action("Search")" class="btn btn-primary">
             <i class="fas fa-search me-1"></i>Registrar pago
         </a>
@@ -51,7 +53,7 @@
                     {
                         <tr>
                             <td><code>@payment.ReceiptNumber</code></td>
-                            <td>@(payment.PaymentConceptName ?? "—")</td>
+                            <td class="ks-col-concept" title="@(payment.PaymentConceptName ?? "")">@(payment.PaymentConceptName ?? "—")</td>
                             <td class="ks-amount">@payment.Amount.ToString("C")</td>
                             <td>@(string.IsNullOrEmpty(payment.PaymentMethod) ? "—" : payment.PaymentMethod)</td>
                             <td>@TimeZoneService.ToLocalDisplayString(payment.PaymentDate, "dd/MM/yyyy")</td>
@@ -109,12 +111,19 @@
 @section Scripts {
     <script>
         $(document).ready(function() {
-            $('#paymentsTable').DataTable({
-                "language": {
-                    "url": "//cdn.datatables.net/plug-ins/1.11.5/i18n/es-ES.json"
-                },
-                "order": [[2, "desc"]]
+            var payTable = $('#paymentsTable').DataTable({
+                language: { url: "//cdn.datatables.net/plug-ins/1.11.5/i18n/es-ES.json" },
+                order: [[2, "desc"]],
+                scrollX: false,
+                autoWidth: false,
+                responsive: false,
+                dom: "<'row'<'col-sm-12'tr>><'row'<'col-sm-12'p>>",
+                columnDefs: [{ orderable: false, targets: -1 }]
             });
+            $('#paymentSearch').on('keyup', function () { payTable.search(this.value).draw(); });
+            if (window.KsCrud && KsCrud.bindCompactColumns) {
+                KsCrud.bindCompactColumns(payTable, [3, 4, 5, 7]);
+            }
         });
     </script>
 }

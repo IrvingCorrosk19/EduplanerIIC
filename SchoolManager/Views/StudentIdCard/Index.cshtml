@@ -316,7 +316,7 @@ $(function(){
                 className: 'ks-col-actions',
                 render: function(data, type, row) {
                     return `<a href="/StudentIdCard/ui/generate/${data}" class="btn btn-primary btn-sm">
-                                <i class="fas fa-id-card"></i> Generar / ver carnet
+                                <i class="fas fa-id-card"></i> <span class="d-none d-md-inline">Generar / ver carnet</span><span class="d-md-none">Ver</span>
                             </a>`;
                 }
             }
@@ -329,8 +329,13 @@ $(function(){
         },
         processing: true,
         responsive: false,
-        scrollX: true,
+        scrollX: window.innerWidth >= 768,
         pageLength: 25,
+        initComplete: function() {
+            if (window.KsCrud && KsCrud.bindCompactColumns) {
+                KsCrud.bindCompactColumns(this.api(), [1, 3, 4, 5, 8]);
+            }
+        },
         drawCallback: function() {
             const pageData = table.rows({ page: 'current' }).data().toArray();
             pageData.forEach(row => {

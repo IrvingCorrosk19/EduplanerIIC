@@ -66,7 +66,47 @@
         });
     });
 
-    global.KsCrud = { dtLang: dtLang, bindDrawer: bindDrawer };
+    function applyCompactColumns(table, hideWhenNarrow) {
+        if (!table || typeof table.column !== "function") return;
+        var compact = window.innerWidth < 768;
+        (hideWhenNarrow || []).forEach(function (i) {
+            try { table.column(i).visible(!compact, false); } catch (e) {}
+        });
+        table.columns.adjust().draw(false);
+    }
+
+    function bindCompactColumns(table, hideWhenNarrow) {
+        applyCompactColumns(table, hideWhenNarrow);
+        var timer = null;
+        $(window).on("resize.ksCompact-" + (table.table().node().id || "t"), function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () { applyCompactColumns(table, hideWhenNarrow); }, 140);
+        });
+    }
+
+    $(function () {
+        document.querySelectorAll(".ks-row-menu [data-bs-toggle='dropdown']").forEach(function (btn) {
+            btn.setAttribute("data-bs-display", "static");
+        });
+        $(document).on("shown.bs.dropdown", ".ks-row-menu", function () {
+            var menu = this.querySelector(".dropdown-menu");
+            var btn = this.querySelector("[data-bs-toggle='dropdown']");
+            if (!menu || !btn) return;
+            var r = btn.getBoundingClientRect();
+            menu.style.position = "fixed";
+            menu.style.top = Math.round(r.bottom + 4) + "px";
+            menu.style.left = Math.max(8, Math.round(r.right - menu.offsetWidth)) + "px";
+            menu.style.right = "auto";
+            menu.style.zIndex = "1080";
+        });
+    });
+
+    global.KsCrud = {
+        dtLang: dtLang,
+        bindDrawer: bindDrawer,
+        applyCompactColumns: applyCompactColumns,
+        bindCompactColumns: bindCompactColumns
+    };
     if (global.KsCatalog && global.KsCatalog.dtLang) {
         global.KsCrud.dtLang = global.KsCatalog.dtLang;
         global.KsCrud.actionsHtml = global.KsCatalog.actionsHtml;
