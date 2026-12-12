@@ -356,7 +356,7 @@
             var table = $('#asignacionesTable').DataTable({
                 language:{ search:"", lengthMenu:"Mostrar _MENU_", info:"Mostrando _START_ a _END_ de _TOTAL_", zeroRecords:"Sin coincidencias",
                            paginate:{first:"Primero", last:"Último", next:"→", previous:"←"} },
-                pageLength:5, responsive:true,
+                pageLength:5, responsive:false,
                 dom: 'rtip', // Oculta el buscador nativo
             });
             $('#customSearch').on('keyup', function () {

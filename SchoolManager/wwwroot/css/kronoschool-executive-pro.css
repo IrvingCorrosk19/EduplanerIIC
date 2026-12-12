@@ -2131,28 +2131,65 @@ body.ks-app .content {
   color: var(--ks-text);
   border-color: var(--ks-border);
 }
-[data-theme="dark"] .sm-staff-page,
-[data-theme="dark"] .sm-page-hero,
-[data-theme="dark"] .sm-page-hero h2,
-[data-theme="dark"] .portal-header,
-[data-theme="dark"] .portal-header h1,
-[data-theme="dark"] .portal-header h2,
-[data-theme="dark"] .portal-header h3 {
-  color: var(--ks-text) !important;
-  background: var(--ks-surface) !important;
+.ks-app .form-control::placeholder,
+.ks-app .form-select::placeholder,
+.ks-app input::placeholder,
+.ks-app textarea::placeholder {
+  color: var(--ks-muted) !important;
+  opacity: 1 !important;
 }
-[data-theme="dark"] .sm-page-subtitle,
-[data-theme="dark"] .sm-staff-page .text-muted { color: var(--ks-muted) !important; }
+.sm-filter-card,
+.sm-filter-card > .card-header,
+.sm-table-card > .card-header,
+.sm-toolbar,
+.sm-stat-pill {
+  background: var(--ks-surface) !important;
+  color: var(--ks-text) !important;
+  border-color: var(--ks-border) !important;
+}
+.sm-filter-card > .card-header .card-title,
+.sm-filter-card .card-title,
+.sm-staff-page .card-title,
+.sm-table-card > .card-header .card-title {
+  color: var(--ks-text) !important;
+}
+.sm-filter-card .form-label,
+.sm-staff-page .form-label,
+.idcard-bulk-filters .form-label,
+.ks-app .form-label,
+.ks-app .form-label.text-secondary {
+  color: var(--ks-muted) !important;
+}
+.ks-page-Schedule #scheduleTable select,
+.ks-page-StudentSchedule #studentScheduleTable select {
+  background: var(--ks-surface) !important;
+  color: var(--ks-text) !important;
+}
+[data-theme="dark"] .ks-page-Schedule #scheduleTable select,
+[data-theme="dark"] .ks-page-StudentSchedule #studentScheduleTable select {
+  color-scheme: dark;
+}
+.ks-page-Schedule .schedule-cell-subject,
+.ks-page-StudentSchedule .schedule-cell-subject { color: inherit; }
 @media (max-width: 991px) {
-  #asignacionTable th:nth-child(1), #asignacionTable td:nth-child(1),
-  #asignacionTable th:nth-child(2), #asignacionTable td:nth-child(2),
-  #asignacionTable th:nth-child(3), #asignacionTable td:nth-child(3),
-  #asignacionTable th:nth-child(6), #asignacionTable td:nth-child(6),
-  #asignacionTable th:nth-child(7), #asignacionTable td:nth-child(7),
-  #asignacionesTable th:nth-child(1), #asignacionesTable td:nth-child(1),
-  #asignacionesTable th:nth-child(3), #asignacionesTable td:nth-child(3),
-  #asignacionesTable th:nth-child(4), #asignacionesTable td:nth-child(4),
-  #asignacionesTable th:nth-child(5), #asignacionesTable td:nth-child(5),
-  #asignacionesTable th:nth-child(7), #asignacionesTable td:nth-child(7) { display: none !important; }
-  #asignacionTable .ks-row-actions, #asignacionesTable .ks-row-actions { flex-wrap: nowrap; }
+  #asignacionesTable,
+  #asignacionTable {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed;
+  }
+  #asignacionesTable .badge,
+  #asignacionTable .badge {
+    padding: 0.15rem 0.4rem !important;
+    font-size: 11px !important;
+  }
+  #asignacionesTable td:last-child,
+  #asignacionesTable th:last-child,
+  #asignacionTable td:last-child,
+  #asignacionTable th:last-child {
+    width: 5.75rem;
+    overflow: visible;
+  }
+  #asignacionesTable .ks-row-actions .btn,
+  #asignacionTable .ks-row-actions .btn { white-space: nowrap; }
 }

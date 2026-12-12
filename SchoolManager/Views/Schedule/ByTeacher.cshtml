@@ -250,21 +250,35 @@
                 });
             }
 
-            function subjectToPastelColor(subject) {
-                if (!subject || typeof subject !== 'string') return '';
+            function subjectHue(subject) {
                 var h = 0;
                 for (var i = 0; i < subject.length; i++) h = ((h << 5) - h) + subject.charCodeAt(i);
-                h = Math.abs(h) % 360;
-                return 'hsl(' + h + ', 45%, 96%)';
+                return Math.abs(h) % 360;
+            }
+            function subjectToPastelColor(subject) {
+                if (!subject || typeof subject !== 'string') return '';
+                var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+                var h = subjectHue(subject);
+                return dark ? 'hsl(' + h + ', 36%, 26%)' : 'hsl(' + h + ', 45%, 93%)';
             }
             function setCellDisplay(td, subject, group) {
                 var sub = td.querySelector('.schedule-cell-subject');
                 var grp = td.querySelector('.schedule-cell-group');
+                var dark = document.documentElement.getAttribute('data-theme') === 'dark';
                 if (sub) sub.textContent = subject || '';
                 if (grp) grp.textContent = group ? (group + '') : '';
-                if (td) {
-                    if (subject) td.style.backgroundColor = subjectToPastelColor(subject);
-                    else td.style.backgroundColor = '';
+                if (!td) return;
+                if (subject) {
+                    td.style.backgroundColor = subjectToPastelColor(subject);
+                    td.style.color = dark ? '#e8eef5' : '#132337';
+                } else {
+                    td.style.backgroundColor = '';
+                    td.style.color = '';
+                }
+                var sel = td.querySelector('select');
+                if (sel) {
+                    sel.style.backgroundColor = dark ? '#152033' : '#ffffff';
+                    sel.style.color = dark ? '#e8eef5' : '#132337';
                 }
             }
 

@@ -113,7 +113,8 @@
                 var h = 0;
                 for (var i = 0; i < subject.length; i++) h = ((h << 5) - h) + subject.charCodeAt(i);
                 h = Math.abs(h) % 360;
-                return 'hsl(' + h + ', 45%, 96%)';
+                var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+                return dark ? 'hsl(' + h + ', 36%, 26%)' : 'hsl(' + h + ', 45%, 93%)';
             }
 
             function buildTable() {
@@ -213,11 +214,13 @@
                         if (grp) grp.textContent = entry.groupName || entry.group ? (entry.groupName || entry.group) : '';
                         if (tch) tch.textContent = entry.teacherName || entry.teacher ? (entry.teacherName || entry.teacher) : '';
                         td.style.backgroundColor = subjectToPastelColor(entry.subjectName || entry.subject);
+                        td.style.color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#e8eef5' : '#132337';
                     } else {
                         if (sub) sub.textContent = '';
                         if (grp) grp.textContent = '';
                         if (tch) tch.textContent = '';
                         td.style.backgroundColor = '';
+                        td.style.color = '';
                     }
                 });
             }
