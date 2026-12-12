@@ -15,7 +15,7 @@
     var search = ViewBag.Search as string ?? "";
 }
 
-<div class="ks-dir ks-crud">
+<div class="ks-dir ks-crud ks-list">
     <div class="ks-drawer-scrim" id="ksPreDrawerScrim" hidden></div>
     <aside class="ks-drawer" id="ksPreDrawer" role="dialog" aria-modal="true">
         <div class="ks-drawer-h">
@@ -102,12 +102,12 @@
                 <thead>
                     <tr>
                         <th>Estudiante</th>
-                        <th>Documento</th>
-                        <th>Año</th>
-                        <th>Grado</th>
-                        <th>Grupo</th>
-                        <th>Estado</th>
-                        <th>Código</th>
+                        <th class="ks-hide-sm">Documento</th>
+                        <th class="ks-hide-sm">Año</th>
+                        <th class="ks-hide-sm">Grado</th>
+                        <th class="ks-hide-sm">Grupo</th>
+                        <th class="ks-col-status">Estado</th>
+                        <th class="ks-hide-sm">Código</th>
                         <th class="text-end">Acciones</th>
                     </tr>
                 </thead>
@@ -119,27 +119,46 @@
                 @foreach (var item in Model)
                 {
                     <tr>
-                        <td>@item.StudentName</td>
-                        <td>@item.StudentDocumentId</td>
-                        <td>@item.AcademicYearName</td>
-                        <td>@(item.GradeName ?? "—")</td>
-                        <td>@(item.GroupName ?? "—")</td>
-                        <td><span class="badge @(item.Status == PrematriculationWorkflow.Matriculado ? "bg-success" : item.Status == PrematriculationWorkflow.Rechazado ? "bg-danger" : "bg-info")">@item.Status</span></td>
-                        <td><code>@item.PrematriculationCode</code></td>
+                        <td>@item.StudentName<span class="gradebook-doc-inline">@item.StudentDocumentId</span></td>
+                        <td class="ks-hide-sm">@item.StudentDocumentId</td>
+                        <td class="ks-hide-sm">@item.AcademicYearName</td>
+                        <td class="ks-hide-sm">@(item.GradeName ?? "—")</td>
+                        <td class="ks-hide-sm">@(item.GroupName ?? "—")</td>
+                        <td class="ks-col-status"><span class="badge @(item.Status == PrematriculationWorkflow.Matriculado ? "bg-success" : item.Status == PrematriculationWorkflow.Rechazado ? "bg-danger" : "bg-info")">@item.Status</span></td>
+                        <td class="ks-hide-sm"><code>@item.PrematriculationCode</code></td>
                         <td class="text-end">
                             <div class="ks-row-actions">
-                                <a class="btn btn-sm btn-outline-primary" href="@Url.Action("Details", new { id = item.Id })">Detalle</a>
-                                @if (PrematriculationWorkflow.CanApprove(item.Status))
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-primary btn-approve" data-id="@item.Id">Aprobar</button>
-                                }
                                 @if (PrematriculationWorkflow.CanConfirm(item.Status))
                                 {
                                     <button type="button" class="btn btn-sm btn-primary btn-confirm" data-id="@item.Id">Confirmar matrícula</button>
                                 }
-                                @if (PrematriculationWorkflow.CanReject(item.Status))
+                                else if (PrematriculationWorkflow.CanApprove(item.Status))
                                 {
-                                    <button type="button" class="btn btn-sm btn-outline-danger btn-reject" data-id="@item.Id">Rechazar</button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary btn-approve" data-id="@item.Id">Aprobar</button>
+                                }
+                                else
+                                {
+                                    <a class="btn btn-sm btn-outline-primary" href="@Url.Action("Details", new { id = item.Id })">Detalle</a>
+                                }
+                                @if (PrematriculationWorkflow.CanReject(item.Status) || PrematriculationWorkflow.CanApprove(item.Status) || PrematriculationWorkflow.CanConfirm(item.Status))
+                                {
+                                <div class="dropdown ks-row-menu">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Más acciones">Más</button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        @if (PrematriculationWorkflow.CanConfirm(item.Status) || PrematriculationWorkflow.CanApprove(item.Status))
+                                        {
+                                            <li><a class="dropdown-item" href="@Url.Action("Details", new { id = item.Id })">Detalle</a></li>
+                                        }
+                                        @if (PrematriculationWorkflow.CanApprove(item.Status) && PrematriculationWorkflow.CanConfirm(item.Status))
+                                        {
+                                            <li><button type="button" class="dropdown-item btn-approve" data-id="@item.Id">Aprobar</button></li>
+                                        }
+                                        @if (PrematriculationWorkflow.CanReject(item.Status))
+                                        {
+                                            <li><button type="button" class="dropdown-item text-danger btn-reject" data-id="@item.Id">Rechazar</button></li>
+                                        }
+                                    </ul>
+                                </div>
                                 }
                             </div>
                         </td>

@@ -14,7 +14,7 @@
     var search = ViewBag.Search as string ?? "";
 }
 
-<div class="ks-dir ks-crud">
+<div class="ks-dir ks-crud ks-list">
     <div class="ks-drawer-scrim" id="ksEnrollDrawerScrim" hidden></div>
     <aside class="ks-drawer" id="ksEnrollDrawer" role="dialog" aria-modal="true" aria-labelledby="ksEnrollDrawerTitle" aria-hidden="true" tabindex="-1">
         <div class="ks-drawer-h">
@@ -134,11 +134,11 @@
                 <thead>
                     <tr>
                         <th>Estudiante</th>
-                        <th>Documento</th>
-                        <th>Estado</th>
-                        <th>Grado</th>
-                        <th>Grupo</th>
-                        <th>Jornada</th>
+                        <th class="ks-hide-sm">Documento</th>
+                        <th class="ks-col-status">Estado</th>
+                        <th class="ks-hide-sm">Grado</th>
+                        <th class="ks-hide-sm">Grupo</th>
+                        <th class="ks-hide-sm">Jornada</th>
                         <th class="text-end">Acciones</th>
                     </tr>
                 </thead>
@@ -146,9 +146,9 @@
                 @foreach (var row in Model)
                 {
                     <tr>
-                        <td>@row.FullName</td>
-                        <td>@row.DocumentId</td>
-                        <td>
+                        <td>@row.FullName<span class="gradebook-doc-inline">@row.DocumentId</span></td>
+                        <td class="ks-hide-sm">@row.DocumentId</td>
+                        <td class="ks-col-status">
                             @if (row.Status == "Matriculado")
                             { <span class="badge bg-success">Matriculado</span> }
                             else if (row.Status == "Retirado")
@@ -156,19 +156,24 @@
                             else
                             { <span class="badge bg-secondary">Sin matrícula</span> }
                         </td>
-                        <td>@row.GradeName</td>
-                        <td>@row.GroupName</td>
-                        <td>@row.ShiftName</td>
+                        <td class="ks-hide-sm">@row.GradeName</td>
+                        <td class="ks-hide-sm">@row.GroupName</td>
+                        <td class="ks-hide-sm">@row.ShiftName</td>
                         <td class="text-end">
                             <div class="ks-row-actions">
                                 <a class="btn btn-sm btn-outline-primary" href="@Url.Action("Details", "Enrollment", new { id = row.StudentId })">Historial</a>
                                 @if (row.EnrolledInYear && selectedYear.HasValue)
                                 {
-                                    <button type="button" class="btn btn-sm btn-outline-danger btn-withdraw"
-                                            data-student-id="@row.StudentId"
-                                            data-student-name="@row.FullName"
-                                            data-placement="@row.GradeName / @row.GroupName / @row.ShiftName"
-                                            data-year-id="@selectedYear">Retirar</button>
+                                    <div class="dropdown ks-row-menu">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Más acciones">Más</button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><button type="button" class="dropdown-item text-danger btn-withdraw"
+                                                data-student-id="@row.StudentId"
+                                                data-student-name="@row.FullName"
+                                                data-placement="@row.GradeName / @row.GroupName / @row.ShiftName"
+                                                data-year-id="@selectedYear">Retirar</button></li>
+                                        </ul>
+                                    </div>
                                 }
                             </div>
                         </td>

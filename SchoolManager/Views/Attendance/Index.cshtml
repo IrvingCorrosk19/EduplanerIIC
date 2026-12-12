@@ -73,15 +73,16 @@
                                             </td>
                                             <td>@(attendance.Teacher?.Name ?? "N/A")</td>
                                             <td>
-                                                <a href="@Url.Action("Details", new { id = attendance.Id })" class="btn btn-sm btn-info" title="Ver detalles">
-                                                    <i class="fas fa-eye"></i>
-                                                </a>
-                                                <a href="@Url.Action("Edit", new { id = attendance.Id })" class="btn btn-sm btn-warning" title="Editar">
-                                                    <i class="fas fa-edit"></i>
-                                                </a>
-                                                <a href="@Url.Action("Delete", new { id = attendance.Id })" class="btn btn-sm btn-danger" title="Eliminar">
-                                                    <i class="fas fa-trash"></i>
-                                                </a>
+                                                <div class="ks-row-actions">
+                                                <a href="@Url.Action("Edit", new { id = attendance.Id })" class="btn btn-sm btn-outline-primary" title="Editar">Editar</a>
+                                                <div class="dropdown ks-row-menu">
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Más acciones">Más</button>
+                                                    <ul class="dropdown-menu dropdown-menu-end">
+                                                        <li><a class="dropdown-item" href="@Url.Action("Details", new { id = attendance.Id })">Ver</a></li>
+                                                        <li><a class="dropdown-item text-danger" href="@Url.Action("Delete", new { id = attendance.Id })">Eliminar</a></li>
+                                                    </ul>
+                                                </div>
+                                                </div>
                                             </td>
                                         </tr>
                                     }

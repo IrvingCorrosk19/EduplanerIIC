@@ -206,15 +206,16 @@
                                                         <small>@TimeZoneService.ToLocalDisplayString(assignment.CreatedAt, "dd/MM/yyyy HH:mm")</small>
                                                     </td>
                                                     <td class="text-center">
-                                                        <div class="btn-group" role="group">
-                                                            <button type="button" class="btn btn-sm btn-outline-primary edit-btn" 
-                                                                    data-assignment-id="@assignment.Id" title="Editar">
-                                                                <i class="bi bi-pencil"></i>
+                                                        <div class="ks-row-actions">
+                                                            <button type="button" class="btn btn-sm btn-outline-primary edit-btn" data-assignment-id="@assignment.Id" title="Editar" aria-label="Editar">
+                                                                <i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span>
                                                             </button>
-                                                            <button type="button" class="btn btn-sm btn-outline-danger delete-btn" 
-                                                                    data-assignment-id="@assignment.Id" title="Eliminar">
-                                                                <i class="bi bi-trash"></i>
-                                                            </button>
+                                                            <div class="dropdown ks-row-menu">
+                                                                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Más acciones">Más</button>
+                                                                <ul class="dropdown-menu dropdown-menu-end">
+                                                                    <li><button type="button" class="dropdown-item text-danger delete-btn" data-assignment-id="@assignment.Id">Eliminar</button></li>
+                                                                </ul>
+                                                            </div>
                                                         </div>
                                                     </td>
                                                 </tr>

@@ -4,7 +4,7 @@
     Layout = "_AdminLayout";
 }
 
-<div class="ks-dir ks-crud">
+<div class="ks-dir ks-crud ks-list">
     <div class="ks-drawer-scrim" id="ksYearDrawerScrim" hidden></div>
     <aside class="ks-drawer" id="ksYearDrawer" role="dialog" aria-modal="true" aria-labelledby="ksYearDrawerTitle" aria-hidden="true" tabindex="-1">
         <div class="ks-drawer-h">
@@ -53,10 +53,10 @@
                 <thead>
                     <tr>
                         <th>Nombre</th>
-                        <th>Inicio</th>
-                        <th>Fin</th>
-                        <th>Estado</th>
-                        <th>Matrículas activas</th>
+                        <th class="ks-hide-sm">Inicio</th>
+                        <th class="ks-hide-sm">Fin</th>
+                        <th class="ks-col-status">Estado</th>
+                        <th class="ks-hide-sm">Matrículas activas</th>
                         <th class="text-end">Acciones</th>
                     </tr>
                 </thead>
@@ -65,9 +65,9 @@
                 {
                     <tr data-name="@year.Name">
                         <td>@year.Name</td>
-                        <td>@year.StartDate.ToString("dd/MM/yyyy")</td>
-                        <td>@year.EndDate.ToString("dd/MM/yyyy")</td>
-                        <td>
+                        <td class="ks-hide-sm">@year.StartDate.ToString("dd/MM/yyyy")</td>
+                        <td class="ks-hide-sm">@year.EndDate.ToString("dd/MM/yyyy")</td>
+                        <td class="ks-col-status">
                             @if (year.Status == "Activo")
                             { <span class="badge bg-success">Activo</span> }
                             else if (year.Status == "Cerrado")
@@ -75,7 +75,7 @@
                             else
                             { <span class="badge bg-info text-dark">Planificado</span> }
                         </td>
-                        <td>@year.ActiveEnrollments</td>
+                        <td class="ks-hide-sm">@year.ActiveEnrollments</td>
                         <td class="text-end">
                             <div class="ks-row-actions">
                                 @if (year.Status != "Activo" && year.Status != "Cerrado")
@@ -84,7 +84,19 @@
                                 }
                                 @if (year.Status != "Cerrado")
                                 {
-                                    <button type="button" class="btn btn-sm btn-outline-danger btn-close-year" data-id="@year.Id">Cerrar</button>
+                                    @if (year.Status == "Activo")
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-primary btn-close-year" data-id="@year.Id">Cerrar</button>
+                                    }
+                                    else
+                                    {
+                                        <div class="dropdown ks-row-menu">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Más acciones">Más</button>
+                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                <li><button type="button" class="dropdown-item btn-close-year" data-id="@year.Id">Cerrar</button></li>
+                                            </ul>
+                                        </div>
+                                    }
                                 }
                             </div>
                         </td>

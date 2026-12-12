@@ -152,14 +152,15 @@
                                         <small>@TimeZoneService.ToLocalDisplayString(message.SentAt, "dd/MM/yyyy HH:mm")</small>
                                     </td>
                                     <td class="text-center">
-                                        <a href="@Url.Action("Detail", "Messaging", new { id = message.Id })" 
-                                           class="btn btn-sm btn-outline-primary" title="Ver">
-                                            <i class="bi bi-eye"></i>
-                                        </a>
-                                        <button type="button" class="btn btn-sm btn-outline-danger delete-message" 
-                                                data-message-id="@message.Id" title="Eliminar">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
+                                        <div class="ks-row-actions">
+                                        <a href="@Url.Action("Detail", "Messaging", new { id = message.Id })" class="btn btn-sm btn-outline-primary" title="Ver">Ver</a>
+                                        <div class="dropdown ks-row-menu">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Más acciones">Más</button>
+                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                <li><button type="button" class="dropdown-item text-danger delete-message" data-message-id="@message.Id">Eliminar</button></li>
+                                            </ul>
+                                        </div>
+                                        </div>
                                     </td>
                                 </tr>
                             }

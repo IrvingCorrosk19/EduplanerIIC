@@ -2020,3 +2020,69 @@ body.ks-app .content {
 }
 .ks-page-TeacherGradebook #searchStudent::placeholder { color: var(--ks-muted); opacity: 1; }
 .ks-page-TeacherGradebook .text-muted { color: var(--ks-muted) !important; }
+
+/* Extensión: listados con el módulo del catálogo */
+.ks-dir.ks-crud {
+  background: var(--ks-surface);
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+  box-shadow: var(--ks-shadow);
+}
+.ks-dir.ks-crud .search-bar,
+.ks-dir.ks-crud .ks-toolbar,
+.ks-dir.ks-crud .table-container,
+.ks-dir.ks-crud > .card {
+  border: 0;
+  box-shadow: none;
+  background: transparent !important;
+}
+.ks-dir.ks-crud .search-bar,
+.ks-dir.ks-crud .ks-toolbar {
+  border-bottom: 1px solid var(--ks-border);
+  border-radius: 0;
+  margin: 0;
+}
+.ks-dir.ks-crud .dataTables_paginate,
+.ks-list .dataTables_paginate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px;
+  position: relative;
+  z-index: 4;
+}
+.ks-list .gradebook-doc-inline { display: none; color: var(--ks-muted); font-size: 11px; font-weight: 550; }
+@media (max-width: 767px) {
+  .ks-list .gradebook-doc-inline { display: block; }
+  .ks-list .ks-hide-sm,
+  #users-table .ks-col-secondary,
+  #users-table .ks-col-email,
+  #users-table .ks-col-meta,
+  #users-table .specialization-column { display: none !important; }
+  .ks-list .ks-row-actions .btn,
+  .ks-dense .btn,
+  .ks-dense .form-select,
+  #scheduleTable select { min-height: 36px; }
+}
+.ks-dense,
+.ks-page-Attendance .table-responsive,
+.ks-page-Schedule .ks-schedule-grid,
+.ks-page-StudentSchedule .table-responsive {
+  overflow: auto;
+}
+.ks-page-Attendance #attendanceTable th:first-child,
+.ks-page-Attendance #attendanceTable td:first-child,
+.ks-page-Schedule #scheduleTable th:first-child,
+.ks-page-Schedule #scheduleTable td:first-child,
+.ks-page-StudentSchedule #studentScheduleTable th:first-child,
+.ks-page-StudentSchedule #studentScheduleTable td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  background: var(--ks-surface);
+  min-width: 6.5rem;
+}
+.ks-page-Schedule #scheduleTable,
+.ks-page-StudentSchedule #studentScheduleTable { overflow: visible; }
+.ks-page-Schedule #scheduleTable select,
+.ks-page-StudentSchedule #studentScheduleTable select { min-width: 8.5rem; }

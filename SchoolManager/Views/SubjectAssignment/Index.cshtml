@@ -216,12 +216,13 @@
                                             aria-label="Editar" title="Editar">
                                         <i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span>
                                     </button>
-                                    <a href="@Url.Action("ChangeStatus", new { id = item.Id })" class="btn btn-sm btn-outline-secondary" aria-label="@(item.Status == "Active" ? "Desactivar" : "Activar")">
-                                        <i class="bi @(item.Status == "Active" ? "bi-pause-circle" : "bi-play-circle")"></i><span class="ks-btn-label">@(item.Status == "Active" ? "Desactivar" : "Activar")</span>
-                                    </a>
-                                    <button type="button" class="btn btn-sm btn-outline-danger btn-delete-assignment" data-assignment-id="@item.Id" aria-label="Eliminar" title="Eliminar">
-                                        <i class="bi bi-trash"></i><span class="ks-btn-label">Eliminar</span>
-                                    </button>
+                                    <div class="dropdown ks-row-menu">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Más acciones">Más</button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="@Url.Action("ChangeStatus", new { id = item.Id })">@(item.Status == "Active" ? "Desactivar" : "Activar")</a></li>
+                                            <li><button type="button" class="dropdown-item text-danger btn-delete-assignment" data-assignment-id="@item.Id">Eliminar</button></li>
+                                        </ul>
+                                    </div>
                                     </div>
                                 </td>
                             </tr>
