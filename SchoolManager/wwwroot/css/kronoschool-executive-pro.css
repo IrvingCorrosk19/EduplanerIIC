@@ -1991,7 +1991,15 @@ body.ks-app .content {
   overflow: visible !important;
 }
 .ks-page-TeacherGradebook #gradebook tbody td.gradebook-sticky-name,
-.ks-page-TeacherGradebook #gradebook tbody td.gradebook-sticky-doc,
+.ks-page-TeacherGradebook #gradebook tbody td.gradebook-sticky-doc {
+  z-index: 5 !important;
+  background: var(--ks-surface) !important;
+  color: var(--ks-text) !important;
+}
+.ks-page-TeacherGradebook #gradebook thead th.gradebook-sticky-name,
+.ks-page-TeacherGradebook #gradebook thead th.gradebook-sticky-doc {
+  z-index: 7 !important;
+}
 .ks-page-TeacherGradebook #gradebook tbody td.gradebook-score-cell,
 .ks-page-TeacherGradebook #gradebook .score-cell {
   background: var(--ks-surface) !important;
