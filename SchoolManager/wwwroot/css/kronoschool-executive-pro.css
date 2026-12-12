@@ -1896,6 +1896,11 @@ body.ks-app .content {
   background: transparent !important;
   padding: 0 !important;
 }
+.ks-catalog-module tbody tr:has(.dropdown-menu.show) {
+  position: relative;
+  z-index: 30;
+}
+.ks-catalog-module .dropdown-menu.show { z-index: 40; }
 @media (max-width: 767px) {
   .ks-catalog-module th:nth-child(2),
   .ks-catalog-module td:nth-child(2) { display: none; }
