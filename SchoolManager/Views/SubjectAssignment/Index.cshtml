@@ -196,7 +196,7 @@
                                 <td>@i</td>
                                 <td class="text-start">@item.SpecialtyName</td>
                                 <td class="text-start">@item.AreaName</td>
-                                <td class="text-start">@item.SubjectName</td>
+                                <td class="text-start">@item.SubjectName <span class="d-lg-none">@item.GradeLevelName @item.GroupName</span></td>
                                 <td>
                                     <span class="badge @(item.Status == "Active" ? "bg-success" : "bg-danger")">
                                         @(item.Status == "Active" ? "Activo" : "Inactivo")

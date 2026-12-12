@@ -263,7 +263,7 @@
                             var est = Model[i];
                             <tr data-student-id="@est.StudentId">
                                 <td>@(i + 1)</td>
-                                <td class="text-start">@est.FirstName</td>
+                                <td class="text-start">@est.FirstName <span class="d-lg-none">@est.LastName</span></td>
                                 <td class="text-start">@est.LastName</td>
                                 <td class="text-start">@est.DocumentId</td>
                                 <td class="text-start">@est.Email</td>

@@ -189,7 +189,7 @@
                             var t = Model.TeachersWithAssignments[i];
                             <tr>
                                 <td>@(i + 1)</td>
-                                <td class="text-start">@t.FirstName</td>
+                                <td class="text-start">@t.FirstName <span class="d-lg-none">@t.LastName</span></td>
                                 <td class="text-start">@t.LastName</td>
                                 <td class="text-start">@t.DocumentId</td>
                                 <td class="text-start">@t.Email</td>

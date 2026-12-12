@@ -2020,6 +2020,31 @@ body.ks-app .content {
 }
 .ks-page-TeacherGradebook #searchStudent::placeholder { color: var(--ks-muted); opacity: 1; }
 .ks-page-TeacherGradebook .text-muted { color: var(--ks-muted) !important; }
+[data-theme="dark"] .sm-staff-page,
+[data-theme="dark"] .sm-page-hero,
+[data-theme="dark"] .sm-page-hero h2,
+[data-theme="dark"] .portal-header,
+[data-theme="dark"] .portal-header h1,
+[data-theme="dark"] .portal-header h2,
+[data-theme="dark"] .portal-header h3 {
+  color: var(--ks-text) !important;
+  background: var(--ks-surface) !important;
+}
+[data-theme="dark"] .sm-page-subtitle,
+[data-theme="dark"] .sm-staff-page .text-muted { color: var(--ks-muted) !important; }
+@media (max-width: 991px) {
+  #asignacionTable th:nth-child(1), #asignacionTable td:nth-child(1),
+  #asignacionTable th:nth-child(2), #asignacionTable td:nth-child(2),
+  #asignacionTable th:nth-child(3), #asignacionTable td:nth-child(3),
+  #asignacionTable th:nth-child(6), #asignacionTable td:nth-child(6),
+  #asignacionTable th:nth-child(7), #asignacionTable td:nth-child(7),
+  #asignacionesTable th:nth-child(1), #asignacionesTable td:nth-child(1),
+  #asignacionesTable th:nth-child(3), #asignacionesTable td:nth-child(3),
+  #asignacionesTable th:nth-child(4), #asignacionesTable td:nth-child(4),
+  #asignacionesTable th:nth-child(5), #asignacionesTable td:nth-child(5),
+  #asignacionesTable th:nth-child(7), #asignacionesTable td:nth-child(7) { display: none !important; }
+  #asignacionTable .ks-row-actions, #asignacionesTable .ks-row-actions { flex-wrap: nowrap; }
+}
 
 /* Extensión: listados con el módulo del catálogo */
 .ks-dir.ks-crud {
@@ -2086,3 +2111,28 @@ body.ks-app .content {
 .ks-page-StudentSchedule #studentScheduleTable { overflow: visible; }
 .ks-page-Schedule #scheduleTable select,
 .ks-page-StudentSchedule #studentScheduleTable select { min-width: 8.5rem; }
+[data-theme="dark"] .sm-staff-page,
+[data-theme="dark"] .sm-page-hero,
+[data-theme="dark"] .sm-page-hero h2,
+[data-theme="dark"] .portal-header,
+[data-theme="dark"] .portal-header h1,
+[data-theme="dark"] .portal-header h2,
+[data-theme="dark"] .portal-header h3 {
+  color: var(--ks-text) !important;
+  background: var(--ks-surface) !important;
+}
+[data-theme="dark"] .sm-page-subtitle,
+[data-theme="dark"] .sm-staff-page .text-muted { color: var(--ks-muted) !important; }
+@media (max-width: 991px) {
+  #asignacionTable th:nth-child(1), #asignacionTable td:nth-child(1),
+  #asignacionTable th:nth-child(2), #asignacionTable td:nth-child(2),
+  #asignacionTable th:nth-child(3), #asignacionTable td:nth-child(3),
+  #asignacionTable th:nth-child(6), #asignacionTable td:nth-child(6),
+  #asignacionTable th:nth-child(7), #asignacionTable td:nth-child(7),
+  #asignacionesTable th:nth-child(1), #asignacionesTable td:nth-child(1),
+  #asignacionesTable th:nth-child(3), #asignacionesTable td:nth-child(3),
+  #asignacionesTable th:nth-child(4), #asignacionesTable td:nth-child(4),
+  #asignacionesTable th:nth-child(5), #asignacionesTable td:nth-child(5),
+  #asignacionesTable th:nth-child(7), #asignacionesTable td:nth-child(7) { display: none !important; }
+  #asignacionTable .ks-row-actions, #asignacionesTable .ks-row-actions { flex-wrap: nowrap; }
+}
