@@ -2120,6 +2120,17 @@ body.ks-app .content {
 .ks-page-Schedule #scheduleTable select {
   scroll-margin-left: 11rem;
 }
+.ks-page-Schedule .text-muted,
+.ks-page-Attendance .text-muted,
+.ks-page-StudentSchedule .text-muted {
+  color: var(--ks-muted) !important;
+  opacity: 1 !important;
+}
+[data-theme="dark"] .ks-page-Schedule .alert-info {
+  background: var(--ks-surface-2);
+  color: var(--ks-text);
+  border-color: var(--ks-border);
+}
 [data-theme="dark"] .sm-staff-page,
 [data-theme="dark"] .sm-page-hero,
 [data-theme="dark"] .sm-page-hero h2,
