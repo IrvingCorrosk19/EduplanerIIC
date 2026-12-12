@@ -1354,7 +1354,9 @@ body.ks-app:has(.ks-shell.nav-open) .ks-nav-scrim { display: block; }
 }
 @media (max-width: 760px) {
   .ks-btn-label { display: none; }
-  .ks-dir #users-table .ks-btn-label { display: inline !important; }
+  .ks-dir #users-table .ks-btn-label,
+  #asignacionesTable .ks-btn-label,
+  #asignacionTable .ks-btn-label { display: inline !important; }
   .ks-crud .search-bar .btn-primary,
   .ks-crud .ks-toolbar .btn-primary { width: auto; }
   .ks-app .modal .modal-dialog,
@@ -2187,8 +2189,9 @@ body.ks-app .content {
   #asignacionesTable th:last-child,
   #asignacionTable td:last-child,
   #asignacionTable th:last-child {
-    width: 5.75rem;
+    width: 6.4rem;
     overflow: visible;
+    padding-right: 0.35rem;
   }
   #asignacionesTable .ks-row-actions .btn,
   #asignacionTable .ks-row-actions .btn { white-space: nowrap; }
