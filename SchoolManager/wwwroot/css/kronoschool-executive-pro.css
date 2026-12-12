@@ -2111,6 +2111,15 @@ body.ks-app .content {
 .ks-page-StudentSchedule #studentScheduleTable { overflow: visible; }
 .ks-page-Schedule #scheduleTable select,
 .ks-page-StudentSchedule #studentScheduleTable select { min-width: 8.5rem; }
+.ks-page-Schedule #tableContainer,
+.ks-page-StudentSchedule .table-responsive,
+.ks-page-Attendance .table-responsive {
+  scroll-padding-left: 11rem;
+}
+.ks-page-Schedule #scheduleTable td:not(:first-child),
+.ks-page-Schedule #scheduleTable select {
+  scroll-margin-left: 11rem;
+}
 [data-theme="dark"] .sm-staff-page,
 [data-theme="dark"] .sm-page-hero,
 [data-theme="dark"] .sm-page-hero h2,
