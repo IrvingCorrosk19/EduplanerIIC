@@ -190,7 +190,8 @@
     }
 
     #gradebook tbody td.gradebook-sticky-name {
-        background-color: #fff;
+        background-color: var(--ks-surface, #fff);
+        color: var(--ks-text, #132337);
     }
 
     #gradebook thead th.gradebook-sticky-doc,
@@ -217,12 +218,14 @@
     }
 
     #gradebook tbody td.gradebook-sticky-doc {
-        background-color: #fff;
+        background-color: var(--ks-surface, #fff);
+        color: var(--ks-text, #132337);
     }
 
     #gradebook.table-hover > tbody > tr:hover > td.gradebook-sticky-name,
     #gradebook.table-hover > tbody > tr:hover > td.gradebook-sticky-doc {
-        background-color: rgba(0, 0, 0, 0.04) !important;
+        background-color: var(--ks-surface-2, #e8eef4) !important;
+        color: var(--ks-text, #132337) !important;
     }
 
     #gradebook tbody td.gradebook-score-cell:focus {
@@ -508,13 +511,14 @@
     }
 
     .score-cell {
-        background-color: white;
-        border: 1px solid var(--border-color);
+        background-color: var(--ks-surface, #fff);
+        color: var(--ks-text, #132337);
+        border: 1px solid var(--ks-border, var(--border-color));
         border-radius: 0.25rem;
         padding: 0.5rem;
         text-align: center;
         transition: all 0.2s ease;
-        min-width: 80px;
+        min-width: 72px;
     }
 
     .score-cell:focus {
@@ -803,6 +807,32 @@
 
         .statistics-card {
             margin-bottom: 1rem;
+        }
+    }
+    .gradebook-doc-inline {
+        display: none;
+        margin-top: 0.15rem;
+        color: var(--ks-muted, #5b6b7c);
+        font-size: 11px;
+        font-weight: 550;
+        line-height: 1.2;
+    }
+
+    @@media (max-width: 767px) {
+        :root {
+            --gradebook-name-col: 132px;
+            --gb-activity-col: 76px;
+        }
+
+        #gradebook thead th.gradebook-sticky-doc,
+        #gradebook tbody td.gradebook-sticky-doc {
+            display: none !important;
+        }
+
+        .gradebook-doc-inline { display: block; }
+
+        #gradebook tbody td.gradebook-score-cell {
+            min-width: 76px;
         }
     }
 </style>
@@ -1959,7 +1989,7 @@
                     students.forEach(s => {
                         const docCell = s.documentId ? escapeHtml(s.documentId) : 'Sin cédula';
 
-                        let row = `<tr data-stu-id="${escapeAttr(String(s.id))}"><td class="gradebook-sticky-name">${renderGradebookStudentName(s.fullName, s.isInclusive)}</td><td class="gradebook-sticky-doc" title="${escapeAttr(s.documentId || '')}">${docCell}</td>`;
+                        let row = `<tr data-stu-id="${escapeAttr(String(s.id))}"><td class="gradebook-sticky-name">${renderGradebookStudentName(s.fullName, s.isInclusive)}<span class="gradebook-doc-inline">${docCell}</span></td><td class="gradebook-sticky-doc" title="${escapeAttr(s.documentId || '')}">${docCell}</td>`;
 
                         if (hasActivities) {
                             activeTypes.forEach(type => {

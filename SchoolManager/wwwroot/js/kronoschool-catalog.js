@@ -58,6 +58,7 @@
             '<button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-label="Más acciones">Más</button>' +
             '<ul class="dropdown-menu dropdown-menu-end">' +
             extra +
+            '<li><button type="button" class="dropdown-item btn-show-desc">Descripción</button></li>' +
             '<li><button type="button" class="dropdown-item text-danger btn-delete-' + kind + '">Eliminar</button></li>' +
             "</ul></div></div>";
     }
@@ -84,6 +85,27 @@
             if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
             else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
         });
+
+        $(document).on("click", ".btn-show-desc", function () {
+            var row = $(this).closest("tr");
+            var text = (row.attr("data-description") || "").trim();
+            if (!text) text = (row.find("[class$='-description-text']").first().text() || "").trim();
+            if (global.Swal) {
+                global.Swal.fire({ title: "Descripción", text: text || "Sin descripción", confirmButtonText: "Cerrar" });
+            }
+        });
+        var jump = document.getElementById("catalogSectionJump");
+        if (jump) {
+            jump.addEventListener("change", function () {
+                var tab = document.querySelector('.ks-catalog-tabs [data-bs-target="' + jump.value + '"]');
+                if (tab) tab.click();
+            });
+            document.querySelectorAll(".ks-catalog-tabs [role='tab']").forEach(function (tab) {
+                tab.addEventListener("shown.bs.tab", function () {
+                    jump.value = tab.getAttribute("data-bs-target");
+                });
+            });
+        }
 
         var tabs = document.querySelectorAll(".ks-catalog-tabs [role='tab']");
         tabs.forEach(function (tab, i) {

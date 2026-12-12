@@ -1902,8 +1902,8 @@ body.ks-app .content {
 }
 .ks-catalog-module .dropdown-menu.show { z-index: 40; }
 @media (max-width: 767px) {
-  .ks-catalog-module th:nth-child(2),
-  .ks-catalog-module td:nth-child(2) { display: none; }
+  .ks-catalog-module .tab-pane:not(#trimesters) th:nth-child(2),
+  .ks-catalog-module .tab-pane:not(#trimesters) td:nth-child(2) { display: none; }
 }
 .ks-gb-bar {
   display: flex;
@@ -1925,3 +1925,84 @@ body.ks-app .content {
 .ks-gb-bar .btn { min-height: 38px; }
 .ks-file { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .ks-page-TeacherGradebook .gradebook-export-actions .btn-primary { min-height: 36px; }
+
+.ks-task-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.ks-task-grid .ks-action span { display: flex; flex-direction: column; min-width: 0; }
+.ks-task-grid .ks-action small { font-size: 11px; font-weight: 650; color: var(--ks-muted); }
+@media (min-width: 900px) {
+  .ks-task-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.ks-catalog-jump { display: none; }
+.ks-page-AcademicCatalog .ks-catalog-module,
+.ks-page-AcademicCatalog .table-container,
+.ks-page-AcademicCatalog .dataTables_wrapper,
+.ks-page-AcademicCatalog .ks-catalog-table-wrap { overflow: visible; }
+.ks-page-AcademicCatalog .dataTables_paginate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px 0 4px;
+  position: relative;
+  z-index: 4;
+}
+.ks-page-AcademicCatalog .dataTables_wrapper .dataTables_paginate .paginate_button {
+  color: var(--ks-text) !important;
+  background: var(--ks-surface) !important;
+  border: 1px solid var(--ks-border) !important;
+  border-radius: 8px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px !important;
+}
+@media (max-width: 767px) {
+  .ks-catalog-jump {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 12px 0;
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--ks-muted);
+  }
+  .ks-catalog-jump select {
+    min-height: 40px;
+    color: var(--ks-text);
+    background: var(--ks-surface);
+    border: 1px solid var(--ks-border);
+    border-radius: var(--ks-radius);
+  }
+  .ks-catalog-module .tab-pane:not(#trimesters) th:nth-child(2),
+  .ks-catalog-module .tab-pane:not(#trimesters) td:nth-child(2) { display: none; }
+  #trimesters th:nth-child(3),
+  #trimesters td:nth-child(3),
+  #trimesters th:nth-child(4),
+  #trimesters td:nth-child(4) { display: none; }
+}
+
+.ks-page-TeacherGradebook #gradebook tbody td.gradebook-sticky-name,
+.ks-page-TeacherGradebook #gradebook tbody td.gradebook-sticky-doc,
+.ks-page-TeacherGradebook #gradebook tbody td.gradebook-score-cell,
+.ks-page-TeacherGradebook #gradebook .score-cell {
+  background: var(--ks-surface) !important;
+  color: var(--ks-text) !important;
+  border-color: var(--ks-border) !important;
+}
+.ks-page-TeacherGradebook #gradebook.table-hover > tbody > tr:hover > td.gradebook-sticky-name,
+.ks-page-TeacherGradebook #gradebook.table-hover > tbody > tr:hover > td.gradebook-sticky-doc,
+.ks-page-TeacherGradebook #gradebook.table-hover > tbody > tr:hover > td.gradebook-score-cell {
+  background: var(--ks-surface-2) !important;
+  color: var(--ks-text) !important;
+}
+.ks-page-TeacherGradebook #searchStudent,
+.ks-page-TeacherGradebook .input-group-text {
+  background: var(--ks-surface) !important;
+  color: var(--ks-text) !important;
+  border-color: var(--ks-border) !important;
+}
+.ks-page-TeacherGradebook #searchStudent::placeholder { color: var(--ks-muted); opacity: 1; }
+.ks-page-TeacherGradebook .text-muted { color: var(--ks-muted) !important; }
