@@ -1942,13 +1942,15 @@ body.ks-app .content {
 .ks-page-AcademicCatalog .table-container,
 .ks-page-AcademicCatalog .dataTables_wrapper,
 .ks-page-AcademicCatalog .ks-catalog-table-wrap { overflow: visible; }
+.ks-page-AcademicCatalog .ks-canvas { padding-bottom: 2rem; }
 .ks-page-AcademicCatalog .dataTables_paginate {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin: 12px 0 4px;
+  margin: 12px 0 1.25rem;
   position: relative;
   z-index: 4;
+  clear: both;
 }
 .ks-page-AcademicCatalog .dataTables_wrapper .dataTables_paginate .paginate_button {
   color: var(--ks-text) !important;
@@ -1984,6 +1986,10 @@ body.ks-app .content {
   #trimesters td:nth-child(4) { display: none; }
 }
 
+.ks-page-TeacherGradebook #gradebook,
+.ks-page-TeacherGradebook #gradebook.table {
+  overflow: visible !important;
+}
 .ks-page-TeacherGradebook #gradebook tbody td.gradebook-sticky-name,
 .ks-page-TeacherGradebook #gradebook tbody td.gradebook-sticky-doc,
 .ks-page-TeacherGradebook #gradebook tbody td.gradebook-score-cell,
