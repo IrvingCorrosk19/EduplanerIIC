@@ -1854,3 +1854,69 @@ body.ks-app .content {
   }
   .ks-header-context { max-width: 56vw; }
 }
+
+/* Composición: inicio, catálogo, calificaciones */
+.ks-page-Home .ks-header-context { display: none; }
+.ks-home-primary { margin: 4px 0 16px; }
+.ks-home-primary .btn { min-height: 44px; }
+.ks-task-groups { display: grid; gap: 16px; }
+.ks-task-groups h2 {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ks-muted);
+  margin: 0 0 8px;
+}
+.ks-catalog-module {
+  background: var(--ks-surface);
+  border: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius);
+  box-shadow: var(--ks-shadow);
+}
+.ks-catalog-module .ks-catalog-tabs {
+  border: 0;
+  border-bottom: 1px solid var(--ks-border);
+  border-radius: var(--ks-radius) var(--ks-radius) 0 0;
+  box-shadow: none;
+  margin: 0;
+}
+.ks-catalog-module .tab-content { padding: 12px 12px 4px; }
+.ks-catalog-module .search-bar,
+.ks-catalog-module .ks-toolbar {
+  border: 0;
+  border-bottom: 1px solid var(--ks-border);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  margin: 0 0 8px;
+  padding: 0 0 10px;
+}
+.ks-catalog-module .table-container {
+  border: 0;
+  box-shadow: none;
+  background: transparent !important;
+  padding: 0 !important;
+}
+@media (max-width: 767px) {
+  .ks-catalog-module th:nth-child(2),
+  .ks-catalog-module td:nth-child(2) { display: none; }
+}
+.ks-gb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin: 8px 0 12px;
+}
+.ks-gb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 140px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ks-muted);
+}
+.ks-gb-field-grow { flex: 1 1 240px; }
+.ks-gb-bar .btn { min-height: 38px; }
+.ks-file { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.ks-page-TeacherGradebook .gradebook-export-actions .btn-primary { min-height: 36px; }

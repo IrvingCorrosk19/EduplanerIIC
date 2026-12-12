@@ -31,7 +31,12 @@
                         <td class="text-end">
                             <div class="ks-row-actions">
                                 <button type="button" class="btn btn-sm btn-outline-primary btn-edit-shift" aria-label="Editar" title="Editar"><i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span></button>
-                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-shift" aria-label="Eliminar" title="Eliminar"><i class="bi bi-trash"></i><span class="ks-btn-label">Eliminar</span></button>
+                                <div class="dropdown ks-row-menu">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-label="Más acciones">Más</button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><button type="button" class="dropdown-item text-danger btn-delete-shift">Eliminar</button></li>
+                                    </ul>
+                                </div>
                             </div>
                         </td>
                     </tr>

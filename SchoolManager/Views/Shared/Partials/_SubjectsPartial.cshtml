@@ -37,15 +37,22 @@
                         <td class="text-end">
                             <div class="ks-row-actions">
                                 <button type="button" class="btn btn-sm btn-outline-primary btn-edit-subject" aria-label="Editar" title="Editar"><i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span></button>
-                                @if (subject.Status ?? false)
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-toggle-subject" aria-label="Desactivar" title="Desactivar"><i class="bi bi-pause-circle"></i><span class="ks-btn-label">Desactivar</span></button>
-                                }
-                                else
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-toggle-subject" aria-label="Activar" title="Activar"><i class="bi bi-play-circle"></i><span class="ks-btn-label">Activar</span></button>
-                                }
-                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-subject" aria-label="Eliminar" title="Eliminar"><i class="bi bi-trash"></i><span class="ks-btn-label">Eliminar</span></button>
+                                <div class="dropdown ks-row-menu">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-label="Más acciones">Más</button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li>
+                                            @if (subject.Status ?? false)
+                                            {
+                                                <button type="button" class="dropdown-item btn-toggle-subject">Desactivar</button>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="dropdown-item btn-toggle-subject">Activar</button>
+                                            }
+                                        </li>
+                                        <li><button type="button" class="dropdown-item text-danger btn-delete-subject">Eliminar</button></li>
+                                    </ul>
+                                </div>
                             </div>
                         </td>
                     </tr>

@@ -848,38 +848,34 @@
     <div class="tab-content" id="mainTabContent">
         <!-- TAB: REGISTRO DE NOTAS -->
         <div class="tab-pane fade show active" id="notasTab" role="tabpanel">
-            <!-- Filtros -->
-            <div class="card">
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <label class="form-label fw-semibold">Trimestre</label>
-                            <select id="selTrimester" class="form-select">
-                                @foreach (var t in Model.Trimesters)
-                                {
-                                    <option value="@t.Name">@t.Name</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-md-8">
-                            <label class="form-label fw-semibold">Materia y Grupo</label>
-                            <select id="selGroup" class="form-select">
-                                @foreach (var subject in Model.Teacher.SubjectGroupDetails)
-                                {
-                                    foreach (var group in subject.GroupGradePairs)
-                                    {
-                                        var value = $"{subject.SubjectId}|{group.GroupId}|{group.GradeLevelId}";
-                                        <option value="@value">@subject.SubjectName - @group.GradeLevelName @group.GroupName</option>
-                                    }
-                                }
-                            </select>
-                        </div>
-                    </div>
-                </div>
+            <div class="ks-gb-bar">
+                <label class="ks-gb-field">
+                    <span>Trimestre</span>
+                    <select id="selTrimester" class="form-select">
+                        @foreach (var t in Model.Trimesters)
+                        {
+                            <option value="@t.Name">@t.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="ks-gb-field ks-gb-field-grow">
+                    <span>Materia y grupo</span>
+                    <select id="selGroup" class="form-select">
+                        @foreach (var subject in Model.Teacher.SubjectGroupDetails)
+                        {
+                            foreach (var group in subject.GroupGradePairs)
+                            {
+                                var value = $"{subject.SubjectId}|{group.GroupId}|{group.GradeLevelId}";
+                                <option value="@value">@subject.SubjectName - @group.GradeLevelName @group.GroupName</option>
+                            }
+                        }
+                    </select>
+                </label>
+                <button type="button" id="btnShowActivity" class="btn btn-outline-primary">Agregar actividad</button>
             </div>
 
             <!-- FORMULARIO: AGREGAR/EDITAR ACTIVIDAD -->
-            <div class="card">
+            <div class="card d-none" id="ksActivityPanel">
                 <div class="card-header d-flex align-items-center gap-2">
                     <i class="bi bi-plus-circle text-success fs-4" id="formIcon"></i>
                     <h5 class="mb-0" id="formTitle">Agregar Nueva Actividad</h5>
@@ -910,7 +906,11 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Archivo (opcional)</label>
-                            <input type="file" id="activityFile" name="Pdf" class="form-control" />
+                            <div class="ks-file">
+                                <input type="file" id="activityFile" name="Pdf" class="visually-hidden" />
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPickFile">Elegir archivo</button>
+                                <span id="activityFileName">Ningún archivo seleccionado</span>
+                            </div>
                         </div>
                         <div class="col-md-2">
                             <button type="submit" id="btnAddActivity" class="btn btn-primary w-100">
@@ -928,30 +928,20 @@
                         <i class="bi bi-journal-check fs-4"></i>
                         <h5 class="mb-0">Registro de Calificaciones</h5>
                     </div>
-                    <div class="gradebook-export-actions">
-                    <button type="button" id="btnExportRegistroPdf" class="btn btn-export-pdf btn-sm" title="Imprimir registro en PDF" aria-label="Imprimir registro en PDF">
-                        <i class="bi bi-file-earmark-pdf me-1"></i> Imprimir PDF
-                    </button>
-                    <button type="button" id="btnExportRegistroExcel" class="btn btn-export-excel btn-sm" title="Exportar registro a Excel" aria-label="Exportar registro a Excel">
-                        <i class="bi bi-file-earmark-excel me-1"></i> Exportar Excel
-                    </button>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3 align-items-end mb-3">
-                        <div class="col-md-9">
-                            <div class="text-muted">
-                                <i class="bi bi-info-circle me-2"></i>
-                                Asegúrese de guardar los cambios después de ingresar las calificaciones.
-                            </div>
+                    <div class="gradebook-export-actions d-flex gap-2">
+                        <div class="dropdown">
+                            <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Exportar</button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><button type="button" id="btnExportRegistroPdf" class="dropdown-item" title="Imprimir registro en PDF" aria-label="Imprimir registro en PDF">Imprimir PDF</button></li>
+                                <li><button type="button" id="btnExportRegistroExcel" class="dropdown-item" title="Exportar registro a Excel" aria-label="Exportar registro a Excel">Exportar Excel</button></li>
+                            </ul>
                         </div>
-                        <div class="col-md-3">
-                            <button type="button" id="btnGuardarNotas" class="btn btn-primary w-100">
-                            <i class="bi bi-save me-2"></i> Guardar Notas
+                        <button type="button" id="btnGuardarNotas" class="btn btn-primary btn-sm">
+                            <i class="bi bi-save me-1"></i> Guardar notas
                         </button>
                     </div>
                 </div>
-                
+                <div class="card-body">
                 <!-- Búsqueda de estudiantes -->
                 <div class="row mb-3">
                     <div class="col-md-6">
@@ -1780,6 +1770,18 @@
             console.log("Datos de studentAnnualScores al cargar:", studentAnnualScores);
 
             // Event listener para mostrar helper de recuperación
+            $('#btnShowActivity').on('click', function () {
+                $('#ksActivityPanel').toggleClass('d-none');
+                if (!$('#ksActivityPanel').hasClass('d-none')) {
+                    $('#activityName').trigger('focus');
+                }
+            });
+            $('#btnPickFile').on('click', function () { $('#activityFile').trigger('click'); });
+            $('#activityFile').on('change', function () {
+                var file = this.files && this.files[0];
+                $('#activityFileName').text(file ? file.name : 'Ningún archivo seleccionado');
+            });
+
             $('#activityType').on('change', function() {
                 if ($(this).val().toLowerCase() === 'recuperación') {
                     $('#recuperacionHelper').slideDown();
@@ -1795,7 +1797,9 @@
                 $('#activityType').val('');
                 $('#activityDueDate').val('');
                 $('#activityFile').val('');
+                $('#activityFileName').text('Ningún archivo seleccionado');
                 $('#recuperacionHelper').hide();
+                $('#ksActivityPanel').addClass('d-none');
                 
                 // Resetear UI a modo agregar
                 $('#formIcon').removeClass('bi-pencil text-warning').addClass('bi-plus-circle text-success');
@@ -2165,6 +2169,7 @@
                     $('#formTitle').text('Editar Actividad');
                     $('#btnIcon').removeClass('bi-plus-circle').addClass('bi-check-circle');
                     $('#btnText').text('Actualizar');
+                    $('#ksActivityPanel').removeClass('d-none');
                     
                     // Scroll al formulario
                     $('html, body').animate({
@@ -2291,8 +2296,8 @@
             }
 
             function loadStudents(groupId, gradeLevelId, subjectId, callback) {
-                $('#hdrRow').html('<th colspan="100%">Cargando estudiantes...</th>');
-                $('#bodyRows').html('<tr><td colspan="100%" class="text-center">Cargando estudiantes...</td></tr>');
+                $('#hdrRow').html('<th colspan="100%">Cargando calificaciones…</th>');
+                $('#bodyRows').html('<tr><td colspan="100%" class="text-center">Cargando calificaciones…</td></tr>');
 
                 $.get(`/TeacherGradebook/StudentsByGroupAndGrade?groupId=${groupId}&gradeId=${gradeLevelId}&subjectId=${subjectId}`)
                     .done(data => {
@@ -2324,8 +2329,10 @@
             }
 
             function loadNotasCargadas(subjectId, groupId, gradeLevelId, trimester) {
-                $('#hdrRow').html('<th colspan="100%">Cargando notas...</th>');
-                $('#bodyRows').html('<tr><td colspan="100%" class="text-center">Cargando notas...</td></tr>');
+                if ($('#bodyRows').text().indexOf('Cargando calificaciones') === -1) {
+                    $('#hdrRow').html('<th colspan="100%">Cargando calificaciones…</th>');
+                    $('#bodyRows').html('<tr><td colspan="100%" class="text-center">Cargando calificaciones…</td></tr>');
+                }
 
                 $.ajax({
                     url: '/TeacherGradebook/GetNotasCargadas',

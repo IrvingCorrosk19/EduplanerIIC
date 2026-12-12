@@ -56,19 +56,45 @@ else
             </div>
         }
 
+        @if (role == "admin")
+        {
+            <div class="ks-home-primary">
+                <a class="btn btn-primary" href="@Url.Action("Index", "User")"><i class="fas fa-users" aria-hidden="true"></i> Usuarios</a>
+            </div>
+            <div class="ks-task-groups">
+                <section>
+                    <h2>Académico</h2>
+                    <div class="ks-action-grid">
+                        <a class="ks-action" href="@Url.Action("Index", "AcademicCatalog")"><i class="fas fa-layer-group" aria-hidden="true"></i><strong>Catálogo</strong></a>
+                        <a class="ks-action" href="@Url.Action("Index", "StudentAssignment")"><i class="fas fa-user-graduate" aria-hidden="true"></i><strong>Asignaciones</strong></a>
+                    </div>
+                </section>
+                <section>
+                    <h2>Matrícula</h2>
+                    <div class="ks-action-grid">
+                        <a class="ks-action" href="@Url.Action("Index", "Enrollment")"><i class="fas fa-file-signature" aria-hidden="true"></i><strong>Matrícula</strong></a>
+                    </div>
+                </section>
+                <section>
+                    <h2>Tesorería</h2>
+                    <div class="ks-action-grid">
+                        <a class="ks-action" href="@Url.Action("Index", "Payment")"><i class="fas fa-cash-register" aria-hidden="true"></i><strong>Caja</strong></a>
+                    </div>
+                </section>
+                <section>
+                    <h2>Consulta</h2>
+                    <div class="ks-action-grid">
+                        <a class="ks-action" href="@Url.Action("Index", "Reportes")"><i class="fas fa-chart-pie" aria-hidden="true"></i><strong>Reportes</strong></a>
+                    </div>
+                </section>
+            </div>
+        }
+        else
+        {
         <section class="ks-block" aria-label="Accesos">
             <h2>Accesos</h2>
             <div class="ks-action-grid">
-                @if (role == "admin")
-                {
-                    <a class="ks-action" href="@Url.Action("Index", "User")"><i class="fas fa-users" aria-hidden="true"></i><strong>Usuarios</strong></a>
-                    <a class="ks-action" href="@Url.Action("Index", "AcademicCatalog")"><i class="fas fa-layer-group" aria-hidden="true"></i><strong>Catálogo</strong></a>
-                    <a class="ks-action" href="@Url.Action("Index", "Enrollment")"><i class="fas fa-file-signature" aria-hidden="true"></i><strong>Matrícula</strong></a>
-                    <a class="ks-action" href="@Url.Action("Index", "StudentAssignment")"><i class="fas fa-user-graduate" aria-hidden="true"></i><strong>Asignaciones</strong></a>
-                    <a class="ks-action" href="@Url.Action("Index", "Payment")"><i class="fas fa-cash-register" aria-hidden="true"></i><strong>Caja</strong></a>
-                    <a class="ks-action" href="@Url.Action("Index", "Reportes")"><i class="fas fa-chart-pie" aria-hidden="true"></i><strong>Reportes</strong></a>
-                }
-                else if (role == "secretaria")
+                @if (role == "secretaria")
                 {
                     <a class="ks-action" href="@Url.Action("Index", "User")"><i class="fas fa-users" aria-hidden="true"></i><strong>Usuarios</strong></a>
                     <a class="ks-action" href="@Url.Action("Index", "Enrollment")"><i class="fas fa-file-signature" aria-hidden="true"></i><strong>Matrícula</strong></a>
@@ -138,6 +164,7 @@ else
                 }
             </div>
         </section>
+        }
 
         @if (schoolToShow == null && schoolsDropdown != null && schoolsDropdown.Any())
         {

@@ -53,10 +53,13 @@
     function actionsHtml(kind, extra) {
         extra = extra || "";
         return '<div class="ks-row-actions">' +
-            extra +
             '<button type="button" class="btn btn-sm btn-outline-primary btn-edit-' + kind + '" aria-label="Editar" title="Editar"><i class="bi bi-pencil"></i><span class="ks-btn-label">Editar</span></button>' +
-            '<button type="button" class="btn btn-sm btn-outline-danger btn-delete-' + kind + '" aria-label="Eliminar" title="Eliminar"><i class="bi bi-trash"></i><span class="ks-btn-label">Eliminar</span></button>' +
-            "</div>";
+            '<div class="dropdown ks-row-menu">' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-label="Más acciones">Más</button>' +
+            '<ul class="dropdown-menu dropdown-menu-end">' +
+            extra +
+            '<li><button type="button" class="dropdown-item text-danger btn-delete-' + kind + '">Eliminar</button></li>' +
+            "</ul></div></div>";
     }
 
     function ident(grade, group, shift) {

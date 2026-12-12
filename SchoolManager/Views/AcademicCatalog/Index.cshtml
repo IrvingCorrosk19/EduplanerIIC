@@ -6,7 +6,7 @@
 }
 
 
-<div class="ks-catalog">
+<div class="ks-catalog ks-catalog-module">
     <div class="ks-catalog-tabs" id="catalogTabs" role="tablist" aria-label="Secciones del catálogo académico">
         <button type="button" class="active" role="tab" data-bs-toggle="tab" data-bs-target="#grades" aria-controls="grades" aria-selected="true">Grados</button>
         <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#groups" aria-controls="groups" aria-selected="false">Grupos</button>
@@ -17,7 +17,7 @@
         <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#trimesters" aria-controls="trimesters" aria-selected="false">Trimestres</button>
     </div>
 
-    <div class="tab-content mt-3">
+    <div class="tab-content">
         <div class="tab-pane fade show active" id="grades">
             @await Html.PartialAsync("~/Views/Shared/Partials/_GradesPartial.cshtml", Model.GradesLevel ?? new List<GradeLevel>())
         </div>
