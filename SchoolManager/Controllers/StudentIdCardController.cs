@@ -84,6 +84,9 @@ public class StudentIdCardController : Controller
             });
         }
 
+        if (!await CanAccessStudentSchoolAsync(student.SchoolId))
+            return StudentCardForbidden();
+
         if (!student.HasPaid)
         {
             _logger.LogWarning(
@@ -243,6 +246,13 @@ public class StudentIdCardController : Controller
         if (userIdClaim == null || !Guid.TryParse(userIdClaim, out var userId))
             return Unauthorized("Usuario no autenticado.");
 
+        var studentSchoolId = await StudentRoleFilter.WhereIsStudent(_context.Users.AsNoTracking())
+            .Where(u => u.Id == studentId)
+            .Select(u => u.SchoolId)
+            .FirstOrDefaultAsync();
+        if (!await CanAccessStudentSchoolAsync(studentSchoolId))
+            return StudentCardForbidden();
+
         // PAY-GATE: bloquear generación de PDF sin pago confirmado
         var hasPaidPdf = await _context.StudentPaymentAccesses
             .AnyAsync(x => x.StudentId == studentId && x.CarnetStatus == "Pagado");
@@ -298,6 +308,13 @@ public class StudentIdCardController : Controller
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (userIdClaim == null || !Guid.TryParse(userIdClaim, out var userId))
             return Unauthorized("Usuario no autenticado");
+
+        var studentSchoolId = await StudentRoleFilter.WhereIsStudent(_context.Users.AsNoTracking())
+            .Where(u => u.Id == studentId)
+            .Select(u => u.SchoolId)
+            .FirstOrDefaultAsync();
+        if (!await CanAccessStudentSchoolAsync(studentSchoolId))
+            return StudentCardForbidden();
 
         // PAY-GATE doble guard (controller + service) — defensa en profundidad
         var hasPaidGen = await _context.StudentPaymentAccesses
@@ -712,6 +729,19 @@ public class StudentIdCardController : Controller
 
         return query;
     }
+
+    private async Task<bool> CanAccessStudentSchoolAsync(Guid? studentSchoolId)
+    {
+        var actor = await _currentUserService.GetCurrentUserAsync();
+        return SchoolTenantScope.CanAccessSchool(actor, studentSchoolId);
+    }
+
+    private static ContentResult StudentCardForbidden() => new()
+    {
+        Content = "No autorizado para el carnet de otro colegio.",
+        ContentType = "text/plain; charset=utf-8",
+        StatusCode = StatusCodes.Status403Forbidden
+    };
 
     private Task MarkCardAsPrintedAsync(Guid studentId) =>
         MarkCardsAsPrintedAsync(new[] { studentId });

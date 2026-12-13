@@ -20,6 +20,7 @@ public class InstitutionalCredentialController : Controller
     private readonly IInstitutionalCredentialHtmlCaptureService _htmlCapture;
     private readonly SchoolDbContext _context;
     private readonly IQrSignatureService _qrSignatureService;
+    private readonly ICurrentUserService _currentUserService;
     private readonly ILogger<InstitutionalCredentialController> _logger;
 
     public InstitutionalCredentialController(
@@ -28,6 +29,7 @@ public class InstitutionalCredentialController : Controller
         IInstitutionalCredentialHtmlCaptureService htmlCapture,
         SchoolDbContext context,
         IQrSignatureService qrSignatureService,
+        ICurrentUserService currentUserService,
         ILogger<InstitutionalCredentialController> logger)
     {
         _service = service;
@@ -35,6 +37,7 @@ public class InstitutionalCredentialController : Controller
         _htmlCapture = htmlCapture;
         _context = context;
         _qrSignatureService = qrSignatureService;
+        _currentUserService = currentUserService;
         _logger = logger;
     }
 
@@ -89,6 +92,9 @@ public class InstitutionalCredentialController : Controller
             });
         }
 
+        if (!await CanAccessCredentialSubjectAsync(row.SchoolId))
+            return CredentialForbidden();
+
         var schoolId = row.SchoolId.Value;
         var bundle = await _context.Schools.AsNoTracking().IgnoreQueryFilters()
             .Where(s => s.Id == schoolId)
@@ -119,9 +125,11 @@ public class InstitutionalCredentialController : Controller
         if (userIdClaim == null || !Guid.TryParse(userIdClaim, out var currentUserId))
             return Unauthorized("Usuario no autenticado.");
 
-        var eligible = await StaffInstitutionalRoleFilter.WhereIsInstitutionalStaff(_context.Users.AsNoTracking())
-            .AnyAsync(u => u.Id == userId && u.SchoolId != null);
-        if (!eligible)
+        var subjectSchoolId = await StaffInstitutionalRoleFilter.WhereIsInstitutionalStaff(_context.Users.AsNoTracking())
+            .Where(u => u.Id == userId)
+            .Select(u => u.SchoolId)
+            .FirstOrDefaultAsync();
+        if (!await CanAccessCredentialSubjectAsync(subjectSchoolId))
         {
             return new ContentResult
             {
@@ -168,6 +176,13 @@ public class InstitutionalCredentialController : Controller
         if (userIdClaim == null || !Guid.TryParse(userIdClaim, out var actorId))
             return Unauthorized("Usuario no autenticado");
 
+        var subjectSchoolId = await StaffInstitutionalRoleFilter.WhereIsInstitutionalStaff(_context.Users.AsNoTracking())
+            .Where(u => u.Id == userId)
+            .Select(u => u.SchoolId)
+            .FirstOrDefaultAsync();
+        if (!await CanAccessCredentialSubjectAsync(subjectSchoolId))
+            return CredentialForbidden();
+
         try
         {
             var result = await _service.GenerateAsync(userId, actorId);
@@ -188,9 +203,15 @@ public class InstitutionalCredentialController : Controller
         string? credentialStatus = null,
         string? printed = null)
     {
+        var actor = await _currentUserService.GetCurrentUserAsync();
+        if (!SchoolTenantScope.AllowsSchoolFilter(actor, schoolId))
+            return Json(new { data = Array.Empty<object>() });
+
         var query = ApplyInstitutionalCredentialListFilters(
-            StaffInstitutionalRoleFilter.WhereIsInstitutionalStaff(_context.Users.AsNoTracking())
-                .Where(u => u.SchoolId != null),
+            SchoolTenantScope.RestrictUsers(
+                StaffInstitutionalRoleFilter.WhereIsInstitutionalStaff(_context.Users.AsNoTracking())
+                    .Where(u => u.SchoolId != null),
+                actor),
             schoolId,
             role,
             search,
@@ -274,10 +295,14 @@ public class InstitutionalCredentialController : Controller
     [HttpGet("api/list-filters")]
     public async Task<IActionResult> ListFilters()
     {
-        var staffQuery = StaffInstitutionalRoleFilter.WhereIsInstitutionalStaff(_context.Users.AsNoTracking())
-            .Where(u => u.SchoolId != null);
+        var actor = await _currentUserService.GetCurrentUserAsync();
+        var staffQuery = SchoolTenantScope.RestrictUsers(
+            StaffInstitutionalRoleFilter.WhereIsInstitutionalStaff(_context.Users.AsNoTracking())
+                .Where(u => u.SchoolId != null),
+            actor);
 
-        var schools = await _context.Schools.AsNoTracking().IgnoreQueryFilters()
+        var schools = await SchoolTenantScope.RestrictSchools(
+                _context.Schools.AsNoTracking().IgnoreQueryFilters(), actor)
             .OrderBy(s => s.Name)
             .Select(s => new { id = s.Id.ToString(), name = s.Name })
             .ToListAsync();
@@ -299,6 +324,13 @@ public class InstitutionalCredentialController : Controller
     [HttpGet("api/qr-preview/{userId:guid}")]
     public async Task<IActionResult> QrPreview(Guid userId)
     {
+        var subjectSchoolId = await _context.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => u.SchoolId)
+            .FirstOrDefaultAsync();
+        if (!await CanAccessCredentialSubjectAsync(subjectSchoolId))
+            return CredentialForbidden();
+
         var card = await _service.GetCurrentCardAsync(userId);
         if (card == null)
             return Json(new { success = false, message = "No hay credencial activa con QR vigente." });
@@ -446,4 +478,17 @@ public class InstitutionalCredentialController : Controller
         }
         await _context.SaveChangesAsync();
     }
+
+    private async Task<bool> CanAccessCredentialSubjectAsync(Guid? subjectSchoolId)
+    {
+        var actor = await _currentUserService.GetCurrentUserAsync();
+        return SchoolTenantScope.CanAccessSchool(actor, subjectSchoolId);
+    }
+
+    private static ContentResult CredentialForbidden() => new()
+    {
+        Content = "No autorizado para la credencial de otro colegio.",
+        ContentType = "text/plain; charset=utf-8",
+        StatusCode = StatusCodes.Status403Forbidden
+    };
 }
