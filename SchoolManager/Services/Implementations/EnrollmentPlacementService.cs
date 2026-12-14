@@ -393,7 +393,7 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
         }).ToList();
 
         var rawScores = await _context.StudentActivityScores.AsNoTracking()
-            .Where(s => s.StudentId == studentId)
+            .Where(s => s.StudentId == studentId && s.Score != null)
             .OrderBy(s => s.CreatedAt)
             .ToListAsync();
         var activityIds = rawScores.Select(s => s.ActivityId).Distinct().ToList();

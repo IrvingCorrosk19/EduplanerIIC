@@ -129,19 +129,6 @@ public class TeacherGradebookRegistroService : ITeacherGradebookRegistroService
                         .GroupBy(x => x.ActivityId)
                         .ToDictionary(x => x.Key, x => x.First().Score));
 
-        var promediosIndex = await _scoreService.GetPromediosFinalesAsync(new GetNotesDto
-        {
-            TeacherId = teacherId,
-            SubjectId = subjectId,
-            GroupId = groupId,
-            GradeLevelId = gradeLevelId,
-            Trimester = trimester
-        });
-        var notaFinalPorEstudiante = promediosIndex
-            .Where(p => string.Equals(p.Trimester, trimester, StringComparison.Ordinal))
-            .GroupBy(p => p.StudentId)
-            .ToDictionary(g => g.Key, g => g.First().NotaFinal, StringComparer.OrdinalIgnoreCase);
-
         var studentRows = new List<GradebookPdfStudentRowDto>();
         var index = 1;
         foreach (var stu in students)
@@ -150,6 +137,7 @@ public class TeacherGradebookRegistroService : ITeacherGradebookRegistroService
             scores ??= new Dictionary<Guid, decimal?>();
 
             var typeAvgs = new Dictionary<string, decimal>();
+            var typesWithScores = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var section in typeSections)
             {
@@ -157,10 +145,14 @@ public class TeacherGradebookRegistroService : ITeacherGradebookRegistroService
                     .Select(a => GradebookVisibleActivitySelector.ResolveScore(a, scores))
                     .ToList();
 
+                if (!GradebookFinalGradeCalculator.HasAnyScore(cells))
+                    continue;
+
                 typeAvgs[section.TypeKey] = GradebookFinalGradeCalculator.TruncatedAverageOrZero(cells);
+                typesWithScores.Add(section.TypeKey);
             }
 
-            notaFinalPorEstudiante.TryGetValue(stu.StudentId.ToString(), out var finalNullable);
+            var finalNullable = GradebookFinalGradeCalculator.ComputeFinalGradeFromTypeAverages(typeAvgs, typesWithScores);
 
             studentRows.Add(new GradebookPdfStudentRowDto
             {
