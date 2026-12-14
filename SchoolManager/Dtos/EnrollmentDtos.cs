@@ -139,6 +139,7 @@ public sealed class EnrollmentHistoryItemDto
     public string ShiftName { get; init; } = string.Empty;
     public Guid? ShiftId { get; init; }
     public bool IsActive { get; init; }
+    public string Status { get; init; } = string.Empty;
     public DateTime? CreatedAt { get; init; }
     public DateTime? EndDate { get; init; }
 }
@@ -158,6 +159,7 @@ public sealed class EnrollmentAttendanceRowDto
     public string Date { get; init; } = string.Empty;
     public string Status { get; init; } = string.Empty;
     public string SubjectName { get; init; } = string.Empty;
+    public string GroupName { get; init; } = string.Empty;
 }
 
 public sealed class EnrollmentDetailDto

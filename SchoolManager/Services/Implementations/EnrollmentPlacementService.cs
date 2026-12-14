@@ -236,12 +236,20 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
         var years = await _context.AcademicYears.AsNoTracking()
             .Where(y => yearIds.Contains(y.Id)).ToDictionaryAsync(y => y.Id);
 
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var inForceIds = new HashSet<Guid>();
         var byStudent = assignments
             .GroupBy(a => a.StudentId)
-            .ToDictionary(g => g.Key, g => g
-                .OrderByDescending(a => a.IsActive)
-                .ThenByDescending(a => a.CreatedAt)
-                .First());
+            .ToDictionary(g => g.Key, g =>
+            {
+                var picked = EnrollmentWindow.Pick(g, a => a.EndDate, today);
+                if (picked != null)
+                    inForceIds.Add(picked.Id);
+                return picked ?? g
+                    .OrderByDescending(a => a.IsActive)
+                    .ThenByDescending(a => a.CreatedAt)
+                    .First();
+            });
 
         var rows = new List<EnrollmentRowDto>(studentList.Count);
         foreach (var student in studentList)
@@ -287,8 +295,10 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                 GroupName = groupName,
                 ShiftId = sa?.ShiftId,
                 ShiftName = shiftName,
-                EnrolledInYear = sa != null && sa.IsActive,
-                Status = sa == null ? "Sin matrícula" : sa.IsActive ? "Matriculado" : "Retirado",
+                EnrolledInYear = sa != null && (inForceIds.Contains(sa.Id) || (sa.IsActive && sa.EndDate == null)),
+                Status = sa == null
+                    ? "Sin matrícula"
+                    : inForceIds.Contains(sa.Id) || (sa.IsActive && sa.EndDate == null) ? "Matriculado" : "Retirado",
                 EndDate = sa?.EndDate
             });
         }
@@ -322,7 +332,9 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
         var years = await _context.AcademicYears.AsNoTracking()
             .Where(y => yearIds.Contains(y.Id)).ToDictionaryAsync(y => y.Id);
 
-        var history = assignments.Select(sa =>
+        var historyToday = DateOnly.FromDateTime(DateTime.UtcNow);
+        var historyOrder = assignments.OrderBy(sa => sa.EndDate ?? DateTime.MaxValue).ThenBy(sa => sa.CreatedAt).ToList();
+        var history = historyOrder.Select((sa, index) =>
         {
             grades.TryGetValue(sa.GradeId, out var gr);
             groups.TryGetValue(sa.GroupId, out var gp);
@@ -334,6 +346,10 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             string yearName = sa.AcademicYearId.HasValue && years.TryGetValue(sa.AcademicYearId.Value, out var yr)
                 ? yr.Name
                 : "(sin año)";
+            var previousEnd = EnrollmentWindow.PreviousEnd(historyOrder, index, row => row.EndDate);
+            DateOnly? end = sa.EndDate.HasValue ? DateOnly.FromDateTime(sa.EndDate.Value) : null;
+            var inForce = EnrollmentWindow.Contains(previousEnd, end, historyToday);
+            var scheduled = !inForce && previousEnd.HasValue && historyToday < previousEnd.Value && end == null;
             return new EnrollmentHistoryItemDto
             {
                 AssignmentId = sa.Id,
@@ -345,7 +361,8 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                 GroupName = gp?.Name ?? "?",
                 ShiftId = sa.ShiftId,
                 ShiftName = shiftName,
-                IsActive = sa.IsActive,
+                IsActive = inForce,
+                Status = inForce ? "Activa" : scheduled ? "Programada" : "Historial",
                 CreatedAt = sa.CreatedAt,
                 EndDate = sa.EndDate
             };
@@ -474,11 +491,24 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                     years[yid] = extra;
             }
         }
+        var attGroupIds = rawAttendance.Where(a => a.GroupId.HasValue).Select(a => a.GroupId!.Value).Distinct().ToList();
+        foreach (var gid in attGroupIds)
+        {
+            if (!groups.ContainsKey(gid))
+            {
+                var extraGroup = await _context.Groups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == gid);
+                if (extraGroup != null)
+                    groups[gid] = extraGroup;
+            }
+        }
         var attendance = rawAttendance.Select(a =>
         {
             Subject? sub = null;
             if (a.SubjectId.HasValue)
                 subjects.TryGetValue(a.SubjectId.Value, out sub);
+            Group? attGroup = null;
+            if (a.GroupId.HasValue)
+                groups.TryGetValue(a.GroupId.Value, out attGroup);
             string yearName = a.AcademicYearId.HasValue && years.TryGetValue(a.AcademicYearId.Value, out var yr)
                 ? yr.Name
                 : "";
@@ -487,7 +517,8 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                 AcademicYearName = yearName,
                 Date = a.Date.ToString("dd/MM/yyyy"),
                 Status = a.Status ?? "",
-                SubjectName = sub?.Name ?? ""
+                SubjectName = sub?.Name ?? "",
+                GroupName = attGroup?.Name ?? ""
             };
         }).ToList();
 

@@ -127,31 +127,23 @@ namespace SchoolManager.Services
                 return Array.Empty<StudentBasicDto>();
 
             var assignments = await _context.StudentAssignments.AsNoTracking()
-                .Where(sa => sa.GroupId == groupId && sa.GradeId == gradeId
+                .Where(sa => sa.GradeId == gradeId
                     && (yearId == null || sa.AcademicYearId == yearId || sa.AcademicYearId == null))
-                .Select(sa => new { sa.StudentId, sa.EndDate })
+                .Select(sa => new { sa.StudentId, sa.GroupId, sa.EndDate })
                 .ToListAsync();
-            var studentIds = assignments.Select(sa => sa.StudentId).Distinct().ToList();
-            var ends = await _context.StudentAssignments.AsNoTracking()
-                .Where(sa => studentIds.Contains(sa.StudentId) && sa.EndDate != null
-                    && (yearId == null || sa.AcademicYearId == yearId || sa.AcademicYearId == null))
-                .Select(sa => new { sa.StudentId, sa.EndDate })
-                .ToListAsync();
-            var boundary = ends
-                .GroupBy(sa => sa.StudentId)
-                .ToDictionary(g => g.Key, g => DateOnly.FromDateTime(g.Max(x => x.EndDate!.Value)));
 
             var visibleIds = new HashSet<Guid>();
-            foreach (var sa in assignments)
+            foreach (var studentRows in assignments.GroupBy(sa => sa.StudentId))
             {
-                if (sa.EndDate == null)
+                var ordered = studentRows.OrderBy(sa => sa.EndDate ?? DateTime.MaxValue).ToList();
+                DateOnly? previous = null;
+                foreach (var sa in ordered)
                 {
-                    if (!boundary.TryGetValue(sa.StudentId, out var start) || rosterDate >= start)
+                    DateOnly? end = sa.EndDate.HasValue ? DateOnly.FromDateTime(sa.EndDate.Value) : null;
+                    if (sa.GroupId == groupId && EnrollmentWindow.Contains(previous, end, rosterDate))
                         visibleIds.Add(sa.StudentId);
-                }
-                else if (rosterDate < DateOnly.FromDateTime(sa.EndDate.Value))
-                {
-                    visibleIds.Add(sa.StudentId);
+                    if (end.HasValue)
+                        previous = end;
                 }
             }
 

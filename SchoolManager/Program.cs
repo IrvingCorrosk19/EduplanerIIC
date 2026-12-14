@@ -392,7 +392,7 @@ app.MapGet("/health", () => Results.Ok(new
     status = "ok",
     app = "kronoschool",
     env = "qa",
-    version = "qa-promedios-cambio-salon-20261214"
+    version = "qa-regresion-traslados-20261214"
 }));
 
 // Asegurar que existan las tablas del módulo de carnets (por si la migración no se aplicó)

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SchoolManager.Models;
+using SchoolManager.Services.Helpers;
 using SchoolManager.Services.Interfaces;
 
 namespace SchoolManager.Services.Implementations;
@@ -212,17 +213,16 @@ public class ScheduleService : IScheduleService
         if (userSchoolId == null || userSchoolId == Guid.Empty)
             return new List<ScheduleEntry>();
 
-        var assignment = await _context.StudentAssignments
+        var candidates = await _context.StudentAssignments
             .AsNoTracking()
             .Include(sa => sa.Group)
             .Where(sa =>
                 sa.StudentId == studentUserId &&
-                sa.IsActive &&
                 (sa.AcademicYearId == academicYearId || sa.AcademicYearId == null))
-            .OrderByDescending(sa => sa.AcademicYearId != null)
-            .ThenByDescending(sa => sa.CreatedAt)
-            .FirstOrDefaultAsync(CancellationToken.None)
+            .ToListAsync(CancellationToken.None)
             .ConfigureAwait(false);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var assignment = EnrollmentWindow.Pick(candidates, sa => sa.EndDate, today);
 
         if (assignment == null || assignment.Group == null)
             return new List<ScheduleEntry>();

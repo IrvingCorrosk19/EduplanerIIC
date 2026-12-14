@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using SchoolManager.Models;
 using SchoolManager.Services.Interfaces;
 using SchoolManager.Dtos;
+using SchoolManager.Services.Helpers;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 
@@ -186,18 +187,7 @@ namespace SchoolManager.Services.Implementations
                 Console.WriteLine($"Calificaciones encontradas: {studentScores?.Count ?? 0}");
 
                 // Obtener el Grado y Grupo del estudiante
-                var studentAssignment = await _context.StudentAssignments
-                    .Where(sa => sa.StudentId == studentId && sa.IsActive)
-                    .OrderByDescending(sa => sa.CreatedAt)
-                    .Join(_context.GradeLevels,
-                          sa => sa.GradeId,
-                          gl => gl.Id,
-                          (sa, gl) => new { sa.GroupId, sa.GradeId, GradeName = gl.Name })
-                    .Join(_context.Groups,
-                          sa => sa.GroupId,
-                          g => g.Id,
-                          (sa, g) => new { sa.GroupId, GradeName = sa.GradeName, GroupName = g.Name })
-                    .FirstOrDefaultAsync();
+                var studentAssignment = await ResolveInForceAssignmentAsync(studentId);
 
                 _logger.LogInformation("Asignación encontrada: {Assignment}", studentAssignment != null ? $"Grado: {studentAssignment.GradeName}, Grupo: {studentAssignment.GroupName}" : "NULL");
                 Console.WriteLine($"Asignación encontrada: {(studentAssignment != null ? $"Grado: {studentAssignment.GradeName}, Grupo: {studentAssignment.GroupName}" : "NULL")}");
@@ -446,18 +436,7 @@ namespace SchoolManager.Services.Implementations
             }
 
             // Obtener el Grado y Grupo del estudiante
-            var studentAssignment = await _context.StudentAssignments
-                .Where(sa => sa.StudentId == studentId && sa.IsActive)
-                .OrderByDescending(sa => sa.CreatedAt)
-                .Join(_context.GradeLevels,
-                      sa => sa.GradeId,
-                      gl => gl.Id,
-                      (sa, gl) => new { sa.GroupId, sa.GradeId, GradeName = gl.Name })
-                .Join(_context.Groups,
-                      sa => sa.GroupId,
-                      g => g.Id,
-                      (sa, g) => new { sa.GroupId, GradeName = sa.GradeName, GroupName = g.Name })
-                .FirstOrDefaultAsync();
+            var studentAssignment = await ResolveInForceAssignmentAsync(studentId);
 
             if (studentAssignment == null)
             {
@@ -587,6 +566,28 @@ namespace SchoolManager.Services.Implementations
                 PendingActivities = pendingActivities
             };
         }
+
+        private async Task<InForceAssignment?> ResolveInForceAssignmentAsync(Guid studentId)
+        {
+            var rows = await _context.StudentAssignments.AsNoTracking()
+                .Where(sa => sa.StudentId == studentId)
+                .Select(sa => new { sa.GroupId, sa.GradeId, sa.EndDate })
+                .ToListAsync();
+            var picked = EnrollmentWindow.Pick(rows, sa => sa.EndDate, DateOnly.FromDateTime(DateTime.UtcNow));
+            if (picked == null)
+                return null;
+            var gradeName = await _context.GradeLevels.AsNoTracking()
+                .Where(g => g.Id == picked.GradeId)
+                .Select(g => g.Name)
+                .FirstOrDefaultAsync() ?? "";
+            var groupName = await _context.Groups.AsNoTracking()
+                .Where(g => g.Id == picked.GroupId)
+                .Select(g => g.Name)
+                .FirstOrDefaultAsync() ?? "";
+            return new InForceAssignment(picked.GroupId, gradeName, groupName);
+        }
+
+        private sealed record InForceAssignment(Guid GroupId, string GradeName, string GroupName);
 
         public async Task<List<DisciplineReportDto>> GetDisciplineReportsByStudentIdAsync(Guid studentId)
         {

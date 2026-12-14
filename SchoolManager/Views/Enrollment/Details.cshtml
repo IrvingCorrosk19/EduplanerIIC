@@ -35,7 +35,9 @@
                         <td>@item.GroupName</td>
                         <td>@item.ShiftName</td>
                         <td>
-                            @if (item.IsActive)
+                            @if (item.Status == "Programada")
+                            { <span class="badge bg-warning text-dark">Programada</span> }
+                            else if (item.IsActive)
                             { <span class="badge bg-success">Activa</span> }
                             else
                             { <span class="badge bg-secondary">Historial</span> }
@@ -127,6 +129,7 @@
                         <th>Fecha</th>
                         <th>Estado</th>
                         <th>Materia</th>
+                        <th>Grupo</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -137,11 +140,12 @@
                         <td>@a.Date</td>
                         <td>@a.Status</td>
                         <td>@(string.IsNullOrWhiteSpace(a.SubjectName) ? "—" : a.SubjectName)</td>
+                        <td>@(string.IsNullOrWhiteSpace(a.GroupName) ? "—" : a.GroupName)</td>
                     </tr>
                 }
                 @if (Model.Attendance.Count == 0)
                 {
-                    <tr><td colspan="4" class="text-muted">Sin asistencia registrada.</td></tr>
+                    <tr><td colspan="5" class="text-muted">Sin asistencia registrada.</td></tr>
                 }
                 </tbody>
             </table>
