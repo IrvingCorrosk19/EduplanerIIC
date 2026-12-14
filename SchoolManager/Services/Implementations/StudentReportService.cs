@@ -187,7 +187,8 @@ namespace SchoolManager.Services.Implementations
 
                 // Obtener el Grado y Grupo del estudiante
                 var studentAssignment = await _context.StudentAssignments
-                    .Where(sa => sa.StudentId == studentId)
+                    .Where(sa => sa.StudentId == studentId && sa.IsActive)
+                    .OrderByDescending(sa => sa.CreatedAt)
                     .Join(_context.GradeLevels,
                           sa => sa.GradeId,
                           gl => gl.Id,
@@ -440,7 +441,8 @@ namespace SchoolManager.Services.Implementations
 
             // Obtener el Grado y Grupo del estudiante
             var studentAssignment = await _context.StudentAssignments
-                .Where(sa => sa.StudentId == studentId)
+                .Where(sa => sa.StudentId == studentId && sa.IsActive)
+                .OrderByDescending(sa => sa.CreatedAt)
                 .Join(_context.GradeLevels,
                       sa => sa.GradeId,
                       gl => gl.Id,
