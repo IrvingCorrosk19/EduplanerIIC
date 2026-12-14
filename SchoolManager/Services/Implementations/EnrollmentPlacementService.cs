@@ -349,7 +349,7 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             var previousEnd = EnrollmentWindow.PreviousEnd(historyOrder, index, row => row.EndDate);
             DateOnly? end = sa.EndDate.HasValue ? DateOnly.FromDateTime(sa.EndDate.Value) : null;
             var inForce = EnrollmentWindow.Contains(previousEnd, end, historyToday);
-            var scheduled = !inForce && previousEnd.HasValue && historyToday < previousEnd.Value && end == null;
+            var scheduled = !inForce && previousEnd.HasValue && historyToday < previousEnd.Value;
             return new EnrollmentHistoryItemDto
             {
                 AssignmentId = sa.Id,
