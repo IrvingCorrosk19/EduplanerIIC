@@ -86,7 +86,9 @@ public class EnrollmentController : Controller
         Guid gradeId,
         Guid groupId,
         Guid? shiftId,
-        string operation)
+        string operation,
+        string? reason,
+        DateTime? effectiveOn)
     {
         var school = await _currentUserService.GetCurrentUserSchoolAsync();
         var user = await _currentUserService.GetCurrentUserAsync();
@@ -105,7 +107,9 @@ public class EnrollmentController : Controller
             GroupId = groupId,
             ShiftId = shiftId,
             Operation = op,
-            OperatorUserId = user.Id
+            OperatorUserId = user.Id,
+            Reason = reason,
+            EffectiveOn = effectiveOn
         });
 
         return Json(new { success = result.Success, message = result.Message, duplicate = result.DuplicateRejected });

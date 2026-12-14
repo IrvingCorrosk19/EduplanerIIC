@@ -3104,7 +3104,7 @@
                     $.ajax({
                         url: '/TeacherGradebook/StudentsByGroupAndGrade',
                         method: 'GET',
-                        data: { subjectId: subjectId, groupId: groupId, gradeId: gradeLevelId }
+                        data: { subjectId: subjectId, groupId: groupId, gradeId: gradeLevelId, rosterDate: fecha }
                     }),
                     fecha ? $.ajax({
                         url: '/TeacherGradebook/GetAttendancesByDate',

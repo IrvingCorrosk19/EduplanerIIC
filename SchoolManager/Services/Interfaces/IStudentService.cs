@@ -11,4 +11,5 @@ public interface IStudentService
     Task<List<Student>> GetByGroupAsync(string groupName);
     Task<IEnumerable<StudentBasicDto>> GetByGroupAndGradeAsync(Guid groupId, Guid gradeId);
     Task<IEnumerable<StudentBasicDto>> GetBySubjectGroupAndGradeAsync(Guid subjectId, Guid groupId, Guid gradeId);
+    Task<IEnumerable<StudentBasicDto>> GetBySubjectGroupAndGradeOnDateAsync(Guid subjectId, Guid groupId, Guid gradeId, DateOnly rosterDate);
 }

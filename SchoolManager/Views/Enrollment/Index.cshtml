@@ -83,6 +83,12 @@
                         }
                     </select>
                 </div>
+                <div class="form-group mb-3 d-none" id="enrollChangeFields">
+                    <label for="enrollReason">Motivo</label>
+                    <textarea class="form-control mb-3" id="enrollReason" name="reason" rows="2" maxlength="500" disabled></textarea>
+                    <label for="enrollEffectiveOn">Fecha efectiva</label>
+                    <input type="date" class="form-control" id="enrollEffectiveOn" name="effectiveOn" disabled />
+                </div>
             </div>
             <div class="ks-drawer-actions">
                 <button type="button" class="btn btn-outline-secondary" id="ksEnrollDrawerCancel">Cancelar</button>
@@ -262,6 +268,22 @@
     });
     loadStudents();
     loadGroups();
+
+    const opSel = document.getElementById('enrollOperation');
+    const changeFields = document.getElementById('enrollChangeFields');
+    function syncChangeFields() {
+        const on = opSel.value === 'ChangePlacement';
+        changeFields.classList.toggle('d-none', !on);
+        document.getElementById('enrollReason').disabled = !on;
+        document.getElementById('enrollEffectiveOn').disabled = !on;
+        document.getElementById('enrollReason').required = on;
+        document.getElementById('enrollEffectiveOn').required = on;
+        if (on && !document.getElementById('enrollEffectiveOn').value) {
+            document.getElementById('enrollEffectiveOn').value = new Date().toISOString().slice(0, 10);
+        }
+    }
+    opSel.addEventListener('change', syncChangeFields);
+    syncChangeFields();
 
     document.getElementById('enrollForm').addEventListener('submit', async function (e) {
         e.preventDefault();

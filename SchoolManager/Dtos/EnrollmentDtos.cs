@@ -12,6 +12,8 @@ public sealed class EnrollmentPlacementRequest
     public Guid? ShiftId { get; init; }
     public EnrollmentOperation Operation { get; init; }
     public Guid? OperatorUserId { get; init; }
+    public string? Reason { get; init; }
+    public DateTime? EffectiveOn { get; init; }
 }
 
 public sealed class EnrollmentPlacementResult

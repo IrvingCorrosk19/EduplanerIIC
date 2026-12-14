@@ -207,12 +207,15 @@ namespace SchoolManager.Controllers
 
 
         [HttpGet]
-        public async Task<JsonResult> StudentsByGroupAndGrade(Guid groupId, Guid gradeId, Guid? subjectId = null)
+        public async Task<JsonResult> StudentsByGroupAndGrade(Guid groupId, Guid gradeId, Guid? subjectId = null, DateOnly? rosterDate = null)
         {
             IEnumerable<StudentBasicDto> students;
-            if (subjectId.HasValue && subjectId.Value != Guid.Empty)
+            if (rosterDate.HasValue && subjectId.HasValue && subjectId.Value != Guid.Empty)
             {
-                // Filtrar por materia, grupo y grado
+                students = await _studentService.GetBySubjectGroupAndGradeOnDateAsync(subjectId.Value, groupId, gradeId, rosterDate.Value);
+            }
+            else if (subjectId.HasValue && subjectId.Value != Guid.Empty)
+            {
                 students = await _studentService.GetBySubjectGroupAndGradeAsync(subjectId.Value, groupId, gradeId);
             }
             else

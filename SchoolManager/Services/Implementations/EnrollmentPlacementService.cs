@@ -94,18 +94,25 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                     || opError.Contains("ya está matriculado", StringComparison.OrdinalIgnoreCase)
                     || opError.Contains("ya está en ese grado", StringComparison.OrdinalIgnoreCase));
 
+            DateTime? effective = null;
+            List<StudentAssignment> closedRows = new();
             if (request.Operation == EnrollmentOperation.ChangePlacement)
             {
+                if (string.IsNullOrWhiteSpace(request.Reason))
+                    return await FailAndRollback(tx, ownsTx, "Indique el motivo del cambio.");
+                if (request.EffectiveOn == null)
+                    return await FailAndRollback(tx, ownsTx, "Indique la fecha efectiva.");
+
+                effective = DateTime.SpecifyKind(request.EffectiveOn.Value.Date, DateTimeKind.Utc);
                 var toClose = EnrollmentPlacementRules.AssignmentsToCloseForChange(
                     current, request.StudentId, request.AcademicYearId);
-                var now = DateTime.UtcNow;
-                var rows = await _context.StudentAssignments
+                closedRows = await _context.StudentAssignments
                     .Where(sa => toClose.Contains(sa.Id))
                     .ToListAsync();
-                foreach (var row in rows)
+                foreach (var row in closedRows)
                 {
                     row.IsActive = false;
-                    row.EndDate = now;
+                    row.EndDate = effective;
                 }
             }
 
@@ -118,9 +125,40 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                 ShiftId = shiftId,
                 AcademicYearId = request.AcademicYearId,
                 IsActive = true,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = effective ?? DateTime.UtcNow
             };
             _context.StudentAssignments.Add(assignment);
+            if (request.Operation == EnrollmentOperation.ChangePlacement && effective.HasValue)
+            {
+                var origin = closedRows.FirstOrDefault();
+                var originGrade = origin == null
+                    ? ""
+                    : await _context.GradeLevels.AsNoTracking()
+                        .Where(g => g.Id == origin.GradeId)
+                        .Select(g => g.Name)
+                        .FirstOrDefaultAsync() ?? "";
+                var originGroup = origin == null
+                    ? ""
+                    : await _context.Groups.AsNoTracking()
+                        .Where(g => g.Id == origin.GroupId)
+                        .Select(g => g.Name)
+                        .FirstOrDefaultAsync() ?? "";
+                var originLabel = $"{originGrade} {originGroup}".Trim();
+                var destLabel = $"{grade.Name} {group.Name}".Trim();
+                _context.EnrollmentEvents.Add(new EnrollmentEvent
+                {
+                    Id = Guid.NewGuid(),
+                    SchoolId = request.SchoolId,
+                    StudentId = request.StudentId,
+                    AcademicYearId = request.AcademicYearId,
+                    AssignmentId = assignment.Id,
+                    EventType = "ChangePlacement",
+                    Reason = $"{originLabel} → {destLabel}. {request.Reason.Trim()}",
+                    EffectiveOn = effective,
+                    OperatorUserId = request.OperatorUserId,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
             await _context.SaveChangesAsync();
             if (ownsTx && tx != null)
                 await tx.CommitAsync();
@@ -1015,6 +1053,7 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
     private static string EventLabel(string eventType) => eventType switch
     {
         "Withdraw" => "Retiro",
+        "ChangePlacement" => "Cambio de grupo o jornada",
         "BulkPromote" => "Promoción masiva",
         "BulkRepeat" => "Repitencia masiva",
         "BulkRenewal" => "Renovación masiva",
