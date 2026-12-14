@@ -31,6 +31,12 @@
 
     private static string FmtGrade(decimal value) => GradebookFinalGradeCalculator.FormatTruncatedGrade(value);
     private static string FmtGrade(decimal? value) => value.HasValue ? FmtGrade(value.Value) : "-";
+
+    private static bool SpansClassrooms(IEnumerable<SchoolManager.Dtos.GradeDto> grades) =>
+        grades.Select(g => g.GroupName)
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count() > 1;
 }
 
 <style>
@@ -358,7 +364,13 @@
                                                     firstRowForType = false;
                                                 }
                                                 
-                                                <td style="text-align: left; padding-left: 1rem;">@actividad.ActivityName</td>
+                                                <td style="text-align: left; padding-left: 1rem;">
+                                                    @actividad.ActivityName
+                                                    @if (!string.IsNullOrWhiteSpace(actividad.GroupName))
+                                                    {
+                                                        <div class="small text-muted">Grupo @actividad.GroupName</div>
+                                                    }
+                                                </td>
                                                 <td class="text-center" style="font-weight: 600;">
                                                     <span class="badge @(actividad.Value >= 3.0m ? "bg-success" : "bg-danger")">
                                                         @FmtGrade(actividad.Value!.Value)
@@ -386,7 +398,13 @@
                                     
                                     <!-- Fila final para mostrar el promedio de la materia -->
                                     <tr style="background-color: #fff3cd; border-top: 2px solid #2563eb;">
-                                        <td colspan="3" class="text-end fw-bold" style="font-size: 1.05rem;">PROMEDIO FINAL DE @materia.ToUpper():</td>
+                                        <td colspan="3" class="text-end fw-bold" style="font-size: 1.05rem;">
+                                            Promedio trimestral consolidado
+                                            @if (SpansClassrooms(subjectGroup))
+                                            {
+                                                <div class="small fw-normal text-muted">Incluye notas de ambos salones.</div>
+                                            }
+                                        </td>
                                         <td class="text-center fw-bold" style="font-size: 1.2rem;">
                                             <span class="@(promedioFinal >= 3.0m ? "text-success" : "text-danger")">
                                                 @FmtGrade(promedioFinal)
@@ -751,7 +769,7 @@
                         // Actividad y nota
                         const badgeClass = actividad.value >= 3.0 ? 'bg-success' : 'bg-danger';
                         rowHtml += `
-                            <td style="text-align: left; padding-left: 1rem;">${actividad.activityName}</td>
+                            <td style="text-align: left; padding-left: 1rem;">${actividad.activityName}${actividad.groupName ? `<div class="small text-muted">Grupo ${$('<div>').text(actividad.groupName).html()}</div>` : ''}</td>
                             <td class="text-center" style="font-weight: 600;">
                                 <span class="badge ${badgeClass}">${fmtGrade(actividad.value)}</span>
                             </td>
@@ -777,9 +795,13 @@
                 
                 // Fila final para mostrar el promedio de la materia
                 const finalClass = promedioFinal >= 3.0 ? 'text-success' : 'text-danger';
+                const salonNames = [...new Set(subjectGrades.map(g => (g.groupName || '').trim()).filter(Boolean))];
+                const bothNote = salonNames.length > 1
+                    ? '<div class="small fw-normal text-muted">Incluye notas de ambos salones.</div>'
+                    : '';
                 const finalRowHtml = `
                     <tr style="background-color: #fff3cd; border-top: 2px solid #2563eb;">
-                        <td colspan="3" class="text-end fw-bold" style="font-size: 1.05rem;">PROMEDIO FINAL DE ${subject.toUpperCase()}:</td>
+                        <td colspan="3" class="text-end fw-bold" style="font-size: 1.05rem;">Promedio trimestral consolidado${bothNote}</td>
                         <td class="text-center fw-bold" style="font-size: 1.2rem;">
                             <span class="${finalClass}">${fmtGrade(promedioFinal)}</span>
                         </td>

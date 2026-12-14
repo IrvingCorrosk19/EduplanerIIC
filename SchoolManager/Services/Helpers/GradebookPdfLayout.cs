@@ -28,7 +28,7 @@ public static class GradebookPdfLayout
     public const float ColDocument = 74f;
     public const float ColActivity = 40f;
     public const float ColAverage = 46f;
-    public const float ColFinal = 50f;
+    public const float ColFinal = 68f;
 
     public static float IdentityWidth => ColNumber + ColName + ColDocument;
 

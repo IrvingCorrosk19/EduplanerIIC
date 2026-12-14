@@ -21,7 +21,7 @@
         /* Columnas de calificación: ancho uniforme (no dictado solo por el texto del encabezado) */
         --gb-activity-col: 122px;
         --gb-avg-col: 78px;
-        --gb-final-col: 88px;
+        --gb-final-col: 128px;
         --gb-empty-col: 140px;
     }
 
@@ -160,6 +160,12 @@
         padding: 0.35rem 0.2rem;
         font-size: 0.85rem;
         box-sizing: border-box;
+    }
+
+    #gradebook thead th.gradebook-col-final {
+        font-size: 0.68rem;
+        line-height: 1.15;
+        white-space: normal;
     }
 
     #gradebook thead th.gradebook-col-empty,
@@ -1980,7 +1986,7 @@
                 if (!hasActivities) {
                     hdrRow.append('<th class="text-center gradebook-col-empty gradebook-th-empty" scope="col">Sin actividades</th>');
                 }
-                hdrRow.append('<th class="text-center gradebook-col-final gradebook-th-final" scope="col">Nota final</th>');
+                hdrRow.append('<th class="text-center gradebook-col-final gradebook-th-final" scope="col">Promedio del grupo actual</th>');
 
                 const body = $('#bodyRows');
                 body.empty();

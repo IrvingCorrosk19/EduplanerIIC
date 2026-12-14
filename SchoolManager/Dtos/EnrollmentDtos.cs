@@ -148,6 +148,7 @@ public sealed class EnrollmentScoreRowDto
     public string AcademicYearName { get; init; } = string.Empty;
     public string SubjectName { get; init; } = string.Empty;
     public string ActivityName { get; init; } = string.Empty;
+    public string GroupName { get; init; } = string.Empty;
     public decimal? Score { get; init; }
 }
 

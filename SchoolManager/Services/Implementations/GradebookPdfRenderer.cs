@@ -221,7 +221,7 @@ public static class GradebookPdfRenderer
                     HeaderCell(header.Cell(), ColorPrimary, block.AverageCaption, fontSize);
 
                 if (block.ShowFinalGrade)
-                    HeaderCell(header.Cell(), ColorPrimaryDark, "Nota\nfinal", fontSize);
+                    HeaderCell(header.Cell(), ColorPrimaryDark, "Promedio\ndel grupo", fontSize);
             });
 
             var rowIndex = 0;

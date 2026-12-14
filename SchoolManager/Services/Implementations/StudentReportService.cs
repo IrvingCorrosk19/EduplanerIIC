@@ -244,12 +244,18 @@ namespace SchoolManager.Services.Implementations
                 .Where(a => activityIds.Contains(a.Id))
                 .ToDictionaryAsync(a => a.Id, a => new { a.Type, a.PdfUrl });
 
+            var groupIds = studentScores.Where(s => s.GroupId.HasValue).Select(s => s.GroupId!.Value).Distinct().ToList();
+            var groupNames = await _context.Groups
+                .Where(g => groupIds.Contains(g.Id))
+                .ToDictionaryAsync(g => g.Id, g => g.Name);
+
             var grades = studentScores.Select(a => new GradeDto
             {
                 ActivityId = a.ActivityId,
                 Subject = a.SubjectId.HasValue ? subjects.GetValueOrDefault(a.SubjectId.Value, "Desconocida") : "Desconocida",
                 Teacher = a.TeacherId.HasValue ? teachers.GetValueOrDefault(a.TeacherId.Value, "Desconocido") : "Desconocido",
                 ActivityName = a.Name,
+                GroupName = a.GroupId.HasValue ? groupNames.GetValueOrDefault(a.GroupId.Value, "") : "",
                 Type = activities.GetValueOrDefault(a.ActivityId)?.Type ?? "SinTipo",
                 Value = a.Score,
                 CreatedAt = a.CreatedAt.ToUniversalTime(),
@@ -471,12 +477,18 @@ namespace SchoolManager.Services.Implementations
 
             var name = $"{studentData.Name} {studentData.LastName}";
 
+            var trimesterGroupIds = studentScores.Where(s => s.GroupId.HasValue).Select(s => s.GroupId!.Value).Distinct().ToList();
+            var trimesterGroupNames = await _context.Groups
+                .Where(g => trimesterGroupIds.Contains(g.Id))
+                .ToDictionaryAsync(g => g.Id, g => g.Name);
+
             var grades = studentScores.Select(a => new GradeDto
             {
                 ActivityId = a.Id,
                 Subject = a.Subject?.Name ?? "Desconocida",
                 Teacher = a.Teacher != null ? $"{a.Teacher.Name} {a.Teacher.LastName}" : "Desconocido",
                 ActivityName = a.Name,
+                GroupName = a.GroupId.HasValue ? trimesterGroupNames.GetValueOrDefault(a.GroupId.Value, "") : "",
                 Type = a.Type ?? "SinTipo",
                 Value = a.Score,
                 CreatedAt = a.CreatedAt ?? DateTime.UtcNow,

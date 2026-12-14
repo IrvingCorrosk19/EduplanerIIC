@@ -35,7 +35,7 @@ public class GradebookExcelRendererTests
         Assert.Contains("San Miguelito", ws.Cells[2, 1].Text, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("Estudiante", Header(ws, 1));
         Assert.Equal("Cédula", Header(ws, 2));
-        Assert.Equal("Nota final", FindHeader(ws, "Nota final"));
+        Assert.Equal("Promedio del grupo actual", FindHeader(ws, "Promedio del grupo actual"));
         Assert.Contains("Docente", ConcatUsed(ws));
         Assert.Contains("Materia", ConcatUsed(ws));
         Assert.Contains("Grupo", ConcatUsed(ws));

@@ -74,7 +74,7 @@ public static class GradebookExcelRenderer
             columns.Add(new(index++, $"Prom. {section.ShortLabel}", GradebookExcelColumnKind.TypeAverage, section));
         }
 
-        columns.Add(new(index, "Nota final", GradebookExcelColumnKind.Final));
+        columns.Add(new(index, "Promedio del grupo actual", GradebookExcelColumnKind.Final));
         return columns;
     }
 

@@ -94,6 +94,7 @@
                         <th>Año</th>
                         <th>Materia</th>
                         <th>Actividad</th>
+                        <th>Grupo</th>
                         <th>Nota</th>
                     </tr>
                 </thead>
@@ -104,12 +105,13 @@
                         <td>@(string.IsNullOrWhiteSpace(s.AcademicYearName) ? "—" : s.AcademicYearName)</td>
                         <td>@(string.IsNullOrWhiteSpace(s.SubjectName) ? "—" : s.SubjectName)</td>
                         <td>@(string.IsNullOrWhiteSpace(s.ActivityName) ? "—" : s.ActivityName)</td>
+                        <td>@(string.IsNullOrWhiteSpace(s.GroupName) ? "—" : s.GroupName)</td>
                         <td>@(s.Score.HasValue ? s.Score.Value.ToString("0.00") : "—")</td>
                     </tr>
                 }
                 @if (Model.Scores.Count == 0)
                 {
-                    <tr><td colspan="4" class="text-muted">Sin notas registradas.</td></tr>
+                    <tr><td colspan="5" class="text-muted">Sin notas registradas.</td></tr>
                 }
                 </tbody>
             </table>

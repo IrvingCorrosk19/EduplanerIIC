@@ -408,6 +408,12 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             : await _context.Subjects.AsNoTracking()
                 .Where(s => subjectIds.Contains(s.Id))
                 .ToDictionaryAsync(s => s.Id);
+        var scoreGroupIds = activities.Values.Where(a => a.GroupId.HasValue).Select(a => a.GroupId!.Value).Distinct().ToList();
+        var scoreGroups = scoreGroupIds.Count == 0
+            ? new Dictionary<Guid, Group>()
+            : await _context.Groups.AsNoTracking()
+                .Where(g => scoreGroupIds.Contains(g.Id))
+                .ToDictionaryAsync(g => g.Id);
         var scoreYearIds = rawScores.Where(s => s.AcademicYearId.HasValue).Select(s => s.AcademicYearId!.Value).Distinct().ToList();
         foreach (var yid in scoreYearIds)
         {
@@ -418,12 +424,18 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                     years[yid] = extra;
             }
         }
-        var scores = rawScores.Select(s =>
+        var scores = rawScores
+            .GroupBy(s => s.ActivityId)
+            .Select(g => g.Last())
+            .Select(s =>
         {
             activities.TryGetValue(s.ActivityId, out var act);
             Subject? sub = null;
             if (act?.SubjectId is Guid sid)
                 subjects.TryGetValue(sid, out sub);
+            Group? scoreGroup = null;
+            if (act?.GroupId is Guid gid)
+                scoreGroups.TryGetValue(gid, out scoreGroup);
             string yearName = s.AcademicYearId.HasValue && years.TryGetValue(s.AcademicYearId.Value, out var yr)
                 ? yr.Name
                 : "";
@@ -432,6 +444,7 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                 AcademicYearName = yearName,
                 SubjectName = sub?.Name ?? "",
                 ActivityName = act?.Name ?? "",
+                GroupName = scoreGroup?.Name ?? "",
                 Score = s.Score
             };
         }).ToList();
