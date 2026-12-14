@@ -3086,7 +3086,9 @@
             }
 
             // --- TOMAR ASISTENCIA: Recargar estudiantes al cambiar filtro ---
+            let asistenciaLoadToken = 0;
             function cargarEstudiantesAsistenciaPorFiltro() {
+                const token = ++asistenciaLoadToken;
                 const combo = $('#filtroGradoAsistencia').val();
                 if (!combo) {
                     $('#asistenciaBody').html('<tr><td colspan="4" class="text-center">Seleccione un grupo para ver los estudiantes</td></tr>');
@@ -3110,6 +3112,7 @@
                         data: { groupId: groupId, gradeId: gradeLevelId, date: fecha, subjectId: subjectId }
                     }) : Promise.resolve([])
                 ]).then(([students, attendances]) => {
+                    if (token !== asistenciaLoadToken) return;
                     const asistenciaBody = $('#asistenciaBody');
                     asistenciaBody.empty();
                     
