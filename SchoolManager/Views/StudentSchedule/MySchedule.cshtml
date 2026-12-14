@@ -18,7 +18,7 @@
 <div class="content-wrapper">
     <section class="content-header">
         <div class="container-fluid">
-            <h1>Mi horario</h1>
+            <h1>@(ViewBag.ScheduleOwner as string ?? "Mi horario")</h1>
             <p class="text-muted small mb-0">Vista de su horario de clases según su grupo asignado. Solo consulta; no se puede modificar.</p>
         </div>
     </section>

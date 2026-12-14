@@ -17,91 +17,57 @@ public class StudentReportController : Controller
 {
     private readonly IStudentReportService _reportService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IGuardianLinkService _guardianLinks;
     private readonly ILogger<StudentReportController> _logger;
 
-    public StudentReportController(IStudentReportService reportService, ICurrentUserService currentUserService, ILogger<StudentReportController> logger)
+    public StudentReportController(
+        IStudentReportService reportService,
+        ICurrentUserService currentUserService,
+        IGuardianLinkService guardianLinks,
+        ILogger<StudentReportController> logger)
     {
         _reportService = reportService;
         _currentUserService = currentUserService;
+        _guardianLinks = guardianLinks;
         _logger = logger;
     }
 
+    [HttpGet("/StudentReport")]
+    [HttpGet("/StudentReport/Index")]
     public async Task<IActionResult> Index()
     {
         try
         {
             _logger.LogInformation("=== INICIO StudentReportController.Index ===");
-            Console.WriteLine("=== INICIO StudentReportController.Index ===");
 
-            // Obtener el ID del usuario autenticado
-            var studentId = await _currentUserService.GetCurrentUserIdAsync();
-            _logger.LogInformation("StudentId obtenido: {StudentId}", studentId);
-            Console.WriteLine($"StudentId obtenido: {studentId}");
-
-            if (studentId == null)
+            var user = await _currentUserService.GetCurrentUserAsync();
+            if (user == null)
             {
                 _logger.LogWarning("No se pudo identificar al usuario actual");
-                Console.WriteLine("No se pudo identificar al usuario actual");
                 return Unauthorized("No se pudo identificar al usuario actual.");
             }
 
-            // Obtener el reporte real desde el servicio (sin pasar trimestre)
+            var studentId = await ResolveAuthorizedStudentIdAsync(user);
+            if (studentId == null)
+            {
+                return View(EmptyReport(user.Id, "Sin estudiantes vinculados", "Sin asignación"));
+            }
+
             _logger.LogInformation("Llamando a GetReportByStudentIdAsync para StudentId: {StudentId}", studentId.Value);
-            Console.WriteLine($"Llamando a GetReportByStudentIdAsync para StudentId: {studentId.Value}");
-            
             var report = await _reportService.GetReportByStudentIdAsync(studentId.Value);
-            _logger.LogInformation("Reporte obtenido: {Report}", report != null ? "NO NULL" : "NULL");
-            Console.WriteLine($"Reporte obtenido: {(report != null ? "NO NULL" : "NULL")}");
 
             if (report == null)
             {
                 _logger.LogWarning("No se encontró reporte - estudiante sin calificaciones");
-                Console.WriteLine("No se encontró reporte - estudiante sin calificaciones");
-                
-                // Si no hay reporte, crea un modelo vacío y agrega mensaje para SweetAlert
-                report = new StudentReportDto
-                {
-                    StudentId = studentId.Value,
-                    Grades = new List<GradeDto>(),
-                    AttendanceByTrimester = new List<AttendanceDto>(),
-                    AttendanceByMonth = new List<AttendanceDto>(),
-                    AvailableTrimesters = new List<AvailableTrimesters>(),
-                    DisciplineReports = new List<DisciplineReportDto>(),
-                    StudentName = "Estudiante" // Nombre por defecto
-                };
-                
-                // Agregar mensaje para mostrar con SweetAlert
+                report = EmptyReport(studentId.Value, "Estudiante", "Sin asignación");
                 TempData["ShowNoGradesAlert"] = "true";
             }
             else
             {
-                _logger.LogInformation("Reporte encontrado - Grades: {GradesCount}, AvailableTrimesters: {TrimestersCount}", 
-                    report.Grades?.Count ?? 0, report.AvailableTrimesters?.Count ?? 0);
-                Console.WriteLine($"Reporte encontrado - Grades: {report.Grades?.Count ?? 0}, AvailableTrimesters: {report.AvailableTrimesters?.Count ?? 0}");
+                _logger.LogInformation("Reporte encontrado - Grades: {GradesCount}, Trimester: {Trimester}",
+                    report.Grades?.Count ?? 0, report.Trimester);
             }
 
-            // Forzar que el trimestre seleccionado sea 1T si existe, si no el primero disponible
-            var availableTrimesters = report.AvailableTrimesters?.Select(t => t.Trimester).ToList() ?? new List<string>();
-            _logger.LogInformation("Trimestres disponibles: {Trimesters}", string.Join(", ", availableTrimesters));
-            Console.WriteLine($"Trimestres disponibles: {string.Join(", ", availableTrimesters)}");
-
-            string selectedTrimester = availableTrimesters.Contains("1T") ? "1T" : availableTrimesters.FirstOrDefault() ?? "1T";
-            _logger.LogInformation("Trimestre seleccionado: {SelectedTrimester}", selectedTrimester);
-            Console.WriteLine($"Trimestre seleccionado: {selectedTrimester}");
-
-            if (selectedTrimester != null && report.Trimester != selectedTrimester)
-            {
-                _logger.LogInformation("Solicitando reporte específico para trimestre: {Trimester}", selectedTrimester);
-                Console.WriteLine($"Solicitando reporte específico para trimestre: {selectedTrimester}");
-                
-                // Volver a pedir el reporte solo para el trimestre seleccionado
-                report = await _reportService.GetReportByStudentIdAndTrimesterAsync(studentId.Value, selectedTrimester) ?? report;
-                report.AvailableTrimesters = availableTrimesters.Select(t => new AvailableTrimesters { Trimester = t }).ToList();
-                
-                _logger.LogInformation("Reporte específico obtenido - Grades: {GradesCount}", report.Grades?.Count ?? 0);
-                Console.WriteLine($"Reporte específico obtenido - Grades: {report.Grades?.Count ?? 0}");
-            }
-            
             report.StudentId = studentId.Value;
             ViewBag.AvailableTrimesters = report.AvailableTrimesters;
             
@@ -126,6 +92,10 @@ public class StudentReportController : Controller
         {
             _logger.LogInformation("=== INICIO GetTrimesterData - StudentId: {StudentId}, Trimester: {Trimester} ===", studentId, trimester);
             Console.WriteLine($"=== INICIO GetTrimesterData - StudentId: {studentId}, Trimester: {trimester} ===");
+
+            var user = await _currentUserService.GetCurrentUserAsync();
+            if (user == null || !await CanViewStudentAsync(user, studentId))
+                return Json(new { error = "No autorizado para consultar este reporte." });
 
             var report = await _reportService.GetReportByStudentIdAndTrimesterAsync(studentId, trimester);
             _logger.LogInformation("Reporte obtenido en GetTrimesterData: {Report}", report != null ? "NO NULL" : "NULL");
@@ -237,6 +207,10 @@ public class StudentReportController : Controller
         {
             _logger.LogInformation("=== INICIO ExportDisciplinePdf - StudentId: {StudentId} ===", studentId);
             Console.WriteLine($"=== INICIO ExportDisciplinePdf - StudentId: {studentId} ===");
+
+            var user = await _currentUserService.GetCurrentUserAsync();
+            if (user == null || !await CanViewStudentAsync(user, studentId))
+                return Forbid();
 
             // Obtener todos los reportes de disciplina del estudiante
             var disciplineReports = await _reportService.GetDisciplineReportsByStudentIdAsync(studentId);
@@ -365,6 +339,49 @@ public class StudentReportController : Controller
         html.AppendLine("</html>");
         
         return html.ToString();
+    }
+
+    private static StudentReportDto EmptyReport(Guid studentId, string name, string grade) => new()
+    {
+        StudentId = studentId,
+        StudentName = name,
+        Grade = grade,
+        Grades = new List<GradeDto>(),
+        AttendanceByTrimester = new List<AttendanceDto>(),
+        AttendanceByMonth = new List<AttendanceDto>(),
+        AvailableTrimesters = new List<AvailableTrimesters>(),
+        DisciplineReports = new List<DisciplineReportDto>(),
+        PendingActivities = new List<PendingActivityDto>(),
+        AvailableSubjects = new List<string>()
+    };
+
+    private static bool IsGuardianRole(string? role)
+    {
+        var value = role?.Trim().ToLowerInvariant();
+        return value is "acudiente" or "parent";
+    }
+
+    private async Task<Guid?> ResolveAuthorizedStudentIdAsync(User user)
+    {
+        if (!IsGuardianRole(user.Role))
+            return user.Id;
+
+        if (!user.SchoolId.HasValue)
+            return null;
+
+        var linked = await _guardianLinks.ListLinkedStudentsAsync(user.SchoolId.Value, user.Id);
+        return linked.FirstOrDefault()?.Id;
+    }
+
+    private async Task<bool> CanViewStudentAsync(User user, Guid studentId)
+    {
+        if (!IsGuardianRole(user.Role))
+            return user.Id == studentId;
+
+        if (!user.SchoolId.HasValue)
+            return false;
+
+        return await _guardianLinks.IsLinkedAsync(user.SchoolId.Value, user.Id, studentId);
     }
 
     private static string FormatDisciplineActionsForHtml(string? json)

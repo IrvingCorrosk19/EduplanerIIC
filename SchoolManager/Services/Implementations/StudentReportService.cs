@@ -124,10 +124,21 @@ namespace SchoolManager.Services.Implementations
                     trimesters = new List<string> { "1T", "2T", "3T" }; // Trimestres por defecto
                 }
 
-                // Seleccionar SIEMPRE el primer trimestre disponible (por orden: 1T, 2T, 3T)
-                var selectedTrimester = trimesters.FirstOrDefault(t => t == "1T") ??
-                                        trimesters.FirstOrDefault(t => t == "2T") ??
-                                        trimesters.FirstOrDefault(t => t == "3T");
+                // El período vigente es el trimestre activo del año lectivo, no el primero de la lista.
+                var activeAcademicYear = await _academicYearService.GetActiveAcademicYearAsync(studentUser.SchoolId);
+                var activeYearId = activeAcademicYear?.Id;
+                var trimesterRows = await _context.Trimesters
+                    .Where(t => t.SchoolId == studentUser.SchoolId && t.IsActive)
+                    .Select(t => new { t.Name, t.Order, t.AcademicYearId })
+                    .ToListAsync();
+                var selectedTrimester = trimesterRows
+                    .Where(t => activeYearId == null || t.AcademicYearId == activeYearId || t.AcademicYearId == null)
+                    .OrderByDescending(t => activeYearId != null && t.AcademicYearId == activeYearId)
+                    .ThenByDescending(t => t.Order)
+                    .Select(t => t.Name)
+                    .FirstOrDefault()
+                    ?? trimesters.LastOrDefault()
+                    ?? "1T";
 
                 _logger.LogInformation("Trimestre seleccionado: {SelectedTrimester}", selectedTrimester);
                 Console.WriteLine($"Trimestre seleccionado: {selectedTrimester}");
@@ -135,9 +146,6 @@ namespace SchoolManager.Services.Implementations
                 // Obtener las actividades del estudiante con la calificación para el trimestre seleccionado
                 _logger.LogInformation("Buscando calificaciones para StudentId: {StudentId}, Trimester: {Trimester}", studentId, selectedTrimester);
                 Console.WriteLine($"Buscando calificaciones para StudentId: {studentId}, Trimester: {selectedTrimester}");
-
-                // MEJORADO: Obtener año académico activo para filtrar notas
-                var activeAcademicYear = await _academicYearService.GetActiveAcademicYearAsync(studentUser.SchoolId);
 
                 // MEJORADO: Verificar si la columna academic_year_id existe antes de usarla
                 var academicYearColumnExists = await ColumnExistsAsync("student_activity_scores", "academic_year_id");

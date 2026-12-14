@@ -164,6 +164,13 @@
 @if (userRole == "acudiente" || userRole == "parent")
 {
 <div class="ks-nav-cat" data-ks-collapsible>
+    <button type="button" class="ks-nav-cat-label" aria-expanded="false">Académico <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
+    <div class="ks-nav-cat-body">
+    <a class="ks-nav-link nav-link" href="@Url.Action("Index", "StudentReport")"><i class="fas fa-chart-line" aria-hidden="true"></i><span class="ks-nav-txt">Calificaciones</span></a>
+    <a class="ks-nav-link nav-link" href="@Url.Action("MySchedule", "StudentSchedule")"><i class="fas fa-calendar-alt" aria-hidden="true"></i><span class="ks-nav-txt">Horario</span></a>
+    </div>
+</div>
+<div class="ks-nav-cat" data-ks-collapsible>
     <button type="button" class="ks-nav-cat-label" aria-expanded="false">Prematrícula <i class="fas fa-chevron-down ks-nav-caret" aria-hidden="true"></i></button>
     <div class="ks-nav-cat-body">
     <a class="ks-nav-link nav-link" href="@Url.Action("MyPrematriculations", "Prematriculation")"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span class="ks-nav-txt">Solicitudes</span></a>

@@ -10,12 +10,13 @@ namespace SchoolManager.Controllers;
 /// Módulo READ-ONLY para que el estudiante autenticado visualice su horario.
 /// No recibe studentId por parámetro; no modifica ScheduleEntry, StudentAssignment ni ninguna entidad.
 /// </summary>
-[Authorize(Roles = "Student,student,Estudiante,estudiante")]
+[Authorize(Roles = "Student,student,Estudiante,estudiante,acudiente,parent")]
 [AutoValidateAntiforgeryToken]
 public class StudentScheduleController : Controller
 {
     private readonly IScheduleService _scheduleService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IGuardianLinkService _guardianLinks;
     private readonly SchoolDbContext _context;
     private readonly IAcademicYearService _academicYearService;
     private readonly ILogger<StudentScheduleController> _logger;
@@ -23,12 +24,14 @@ public class StudentScheduleController : Controller
     public StudentScheduleController(
         IScheduleService scheduleService,
         ICurrentUserService currentUserService,
+        IGuardianLinkService guardianLinks,
         SchoolDbContext context,
         IAcademicYearService academicYearService,
         ILogger<StudentScheduleController> logger)
     {
         _scheduleService = scheduleService;
         _currentUserService = currentUserService;
+        _guardianLinks = guardianLinks;
         _context = context;
         _academicYearService = academicYearService;
         _logger = logger;
@@ -43,6 +46,11 @@ public class StudentScheduleController : Controller
         var user = await _currentUserService.GetCurrentUserAsync();
         if (user == null || user.SchoolId == null)
             return RedirectToAction("Index", "Home");
+
+        var scheduleStudent = await ResolveScheduleStudentAsync(user);
+        ViewBag.ScheduleOwner = scheduleStudent == null
+            ? "Sin estudiantes vinculados"
+            : IsGuardian(user.Role) ? $"Horario de {scheduleStudent.Value.Name}" : "Mi horario";
 
         var effectiveAcademicYearId = academicYearId ?? Guid.Empty;
         if (effectiveAcademicYearId == Guid.Empty)
@@ -82,6 +90,10 @@ public class StudentScheduleController : Controller
         if (user == null || user.SchoolId == null)
             return Json(new { success = false, message = "Usuario no autenticado o sin escuela.", data = (object?)null });
 
+        var scheduleStudent = await ResolveScheduleStudentAsync(user);
+        if (scheduleStudent == null)
+            return Json(new { success = true, message = "Sin estudiantes vinculados.", data = Array.Empty<object>() });
+
         var effectiveAcademicYearId = academicYearId ?? Guid.Empty;
         if (effectiveAcademicYearId == Guid.Empty)
         {
@@ -91,9 +103,28 @@ public class StudentScheduleController : Controller
             effectiveAcademicYearId = currentYear.Id;
         }
 
-        var entries = await _scheduleService.GetByStudentUserAsync(user.Id, effectiveAcademicYearId).ConfigureAwait(false);
+        var entries = await _scheduleService.GetByStudentUserAsync(scheduleStudent.Value.Id, effectiveAcademicYearId).ConfigureAwait(false);
         var data = entries.Select(MapEntryToJson).ToList();
         return Json(new { success = true, message = "", data });
+    }
+
+    private static bool IsGuardian(string? role)
+    {
+        var value = role?.Trim().ToLowerInvariant();
+        return value is "acudiente" or "parent";
+    }
+
+    private async Task<(Guid Id, string Name)?> ResolveScheduleStudentAsync(User user)
+    {
+        if (!IsGuardian(user.Role))
+            return (user.Id, $"{user.Name} {user.LastName}".Trim());
+
+        if (!user.SchoolId.HasValue)
+            return null;
+
+        var linked = await _guardianLinks.ListLinkedStudentsAsync(user.SchoolId.Value, user.Id);
+        var student = linked.FirstOrDefault();
+        return student == null ? null : (student.Id, student.Name);
     }
 
     private static object MapEntryToJson(ScheduleEntry e)
