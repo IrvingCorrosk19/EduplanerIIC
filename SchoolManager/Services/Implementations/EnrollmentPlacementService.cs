@@ -104,6 +104,18 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                     return await FailAndRollback(tx, ownsTx, "Indique la fecha efectiva.");
 
                 effective = DateTime.SpecifyKind(request.EffectiveOn.Value.Date, DateTimeKind.Utc);
+                var previousEnds = await _context.StudentAssignments.AsNoTracking()
+                    .Where(sa => sa.StudentId == request.StudentId
+                        && sa.AcademicYearId == request.AcademicYearId
+                        && sa.EndDate != null)
+                    .Select(sa => sa.EndDate!.Value)
+                    .ToListAsync();
+                if (previousEnds.Count > 0 && effective.Value.Date < previousEnds.Max().Date)
+                {
+                    return await FailAndRollback(
+                        tx, ownsTx,
+                        "La fecha efectiva no puede ser anterior al inicio del grupo vigente.");
+                }
                 var toClose = EnrollmentPlacementRules.AssignmentsToCloseForChange(
                     current, request.StudentId, request.AcademicYearId);
                 closedRows = await _context.StudentAssignments
