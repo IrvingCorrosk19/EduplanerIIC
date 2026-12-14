@@ -121,34 +121,59 @@ namespace SchoolManager.Services
             Guid subjectId, Guid groupId, Guid gradeId, DateOnly rosterDate)
         {
             var yearId = await GetOperationalYearIdAsync();
-            var dayStart = rosterDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-            var dayEnd = rosterDate.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
-            var result = await (from sa in _context.StudentAssignments
-                                join student in _context.Users on sa.StudentId equals student.Id
-                                join grade in _context.GradeLevels on sa.GradeId equals grade.Id
-                                join grupo in _context.Groups on sa.GroupId equals grupo.Id
-                                where (student.Role == "estudiante" || student.Role == "student" || student.Role == "alumno")
-                                      && sa.GroupId == groupId
-                                      && sa.GradeId == gradeId
-                                      && (yearId == null || sa.AcademicYearId == yearId || sa.AcademicYearId == null)
-                                      && (sa.CreatedAt == null || sa.CreatedAt <= dayEnd)
-                                      && (sa.EndDate == null || sa.EndDate > dayStart)
-                                      && _context.SubjectAssignments.Any(suj =>
-                                          suj.SubjectId == subjectId
-                                          && suj.GroupId == groupId
-                                          && suj.GradeLevelId == gradeId)
-                                orderby student.LastName, student.Name
-                                select new StudentBasicDto
-                                {
-                                    StudentId = student.Id,
-                                    FullName = $"{student.LastName}, {student.Name}",
-                                    GradeName = grade.Name,
-                                    GroupName = grupo.Name,
-                                    DocumentId = student.DocumentId ?? "",
-                                    IsInclusive = student.Inclusivo == true
-                                }).ToListAsync();
+            var hasSubject = await _context.SubjectAssignments.AnyAsync(suj =>
+                suj.SubjectId == subjectId && suj.GroupId == groupId && suj.GradeLevelId == gradeId);
+            if (!hasSubject)
+                return Array.Empty<StudentBasicDto>();
 
-            return result;
+            var assignments = await _context.StudentAssignments.AsNoTracking()
+                .Where(sa => sa.GroupId == groupId && sa.GradeId == gradeId
+                    && (yearId == null || sa.AcademicYearId == yearId || sa.AcademicYearId == null))
+                .Select(sa => new { sa.StudentId, sa.EndDate })
+                .ToListAsync();
+            var studentIds = assignments.Select(sa => sa.StudentId).Distinct().ToList();
+            var ends = await _context.StudentAssignments.AsNoTracking()
+                .Where(sa => studentIds.Contains(sa.StudentId) && sa.EndDate != null
+                    && (yearId == null || sa.AcademicYearId == yearId || sa.AcademicYearId == null))
+                .Select(sa => new { sa.StudentId, sa.EndDate })
+                .ToListAsync();
+            var boundary = ends
+                .GroupBy(sa => sa.StudentId)
+                .ToDictionary(g => g.Key, g => DateOnly.FromDateTime(g.Max(x => x.EndDate!.Value)));
+
+            var visibleIds = new HashSet<Guid>();
+            foreach (var sa in assignments)
+            {
+                if (sa.EndDate == null)
+                {
+                    if (!boundary.TryGetValue(sa.StudentId, out var start) || rosterDate >= start)
+                        visibleIds.Add(sa.StudentId);
+                }
+                else if (rosterDate < DateOnly.FromDateTime(sa.EndDate.Value))
+                {
+                    visibleIds.Add(sa.StudentId);
+                }
+            }
+
+            var visible = visibleIds.ToList();
+            var gradeName = await _context.GradeLevels.AsNoTracking()
+                .Where(g => g.Id == gradeId).Select(g => g.Name).FirstOrDefaultAsync() ?? "";
+            var groupName = await _context.Groups.AsNoTracking()
+                .Where(g => g.Id == groupId).Select(g => g.Name).FirstOrDefaultAsync() ?? "";
+            var students = await _context.Users.AsNoTracking()
+                .Where(student => visible.Contains(student.Id)
+                    && (student.Role == "estudiante" || student.Role == "student" || student.Role == "alumno"))
+                .OrderBy(student => student.LastName).ThenBy(student => student.Name)
+                .Select(student => new StudentBasicDto
+                {
+                    StudentId = student.Id,
+                    FullName = student.LastName + ", " + student.Name,
+                    GradeName = gradeName,
+                    GroupName = groupName,
+                    DocumentId = student.DocumentId ?? "",
+                    IsInclusive = student.Inclusivo == true
+                }).ToListAsync();
+            return students;
         }
 
         private async Task<Guid?> GetOperationalYearIdAsync()

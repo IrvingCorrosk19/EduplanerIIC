@@ -280,33 +280,8 @@ namespace SchoolManager.Controllers
                     return Json(new { success = false, message = message });
                 }
 
-                // Verificar combinaciones parciales que podrían causar conflictos
-                var sameSpecialtyAreaSubject = await _context.SubjectAssignments
-                    .Include(sa => sa.Specialty)
-                    .Include(sa => sa.Area)
-                    .Include(sa => sa.Subject)
-                    .Include(sa => sa.GradeLevel)
-                    .Include(sa => sa.Group)
-                    .FirstOrDefaultAsync(sa =>
-                        sa.SpecialtyId == model.SpecialtyId &&
-                        sa.AreaId == model.AreaId &&
-                        sa.SubjectId == model.SubjectId &&
-                        sa.SchoolId == schoolId &&
-                        (sa.GradeLevelId != model.GradeLevelId || sa.GroupId != model.GroupId)
-                    );
-
-                if (sameSpecialtyAreaSubject != null)
-                {
-                    var message = $"Ya existe una asignación con la misma Especialidad, Área y Materia:\n" +
-                                $"• Especialidad: {sameSpecialtyAreaSubject.Specialty.Name}\n" +
-                                $"• Área: {sameSpecialtyAreaSubject.Area.Name}\n" +
-                                $"• Materia: {sameSpecialtyAreaSubject.Subject.Name}\n" +
-                                $"• Grado: {sameSpecialtyAreaSubject.GradeLevel.Name}\n" +
-                                $"• Grupo: {sameSpecialtyAreaSubject.Group.Name}\n\n" +
-                                $"Verifique que no esté duplicando la misma materia para diferentes grados o grupos.";
-
-                    return Json(new { success = false, message = message });
-                }
+                // La misma materia puede existir en otro grupo del grado, por ejemplo 7.º A y 7.º B.
+                // El duplicado exacto y la misma materia en el mismo grupo se rechazan arriba y abajo.
 
                 // Verificar si la materia ya está asignada al mismo grupo
                 var sameSubjectGroup = await _context.SubjectAssignments
