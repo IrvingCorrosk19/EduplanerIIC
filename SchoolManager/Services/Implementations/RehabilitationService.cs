@@ -142,7 +142,7 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
     {
         var active = await ActivePolicyAsync(schoolId, academicYearId)
             ?? throw new InvalidOperationException("No hay una política activa para este año.");
-        var roster = (await LoadRoster(schoolId, academicYearId)).FirstOrDefault(s => s.StudentId == studentId)
+        var roster = (await LoadRoster(schoolId, academicYearId, [studentId])).FirstOrDefault(s => s.StudentId == studentId)
             ?? throw new InvalidOperationException("El estudiante no tiene matrícula en este colegio y año.");
         var opening = RehabilitationRules.Open(ToRule(active), roster.Grade, roster.Shift, roster.Subjects, roster.Transferred);
         if (opening.Outcome != RehabilitationRules.Pending && opening.Outcome != RehabilitationRules.Review && opening.Outcome != RehabilitationRules.Repeat)
@@ -327,23 +327,58 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
 
     public async Task<RehabEnrollmentDecision> DecideAsync(Guid schoolId, Guid academicYearId, Guid studentId)
     {
-        var active = await ActivePolicyAsync(schoolId, academicYearId);
-        var existing = await _context.RehabilitationCases.AsNoTracking()
-            .FirstOrDefaultAsync(c => c.SchoolId == schoolId && c.AcademicYearId == academicYearId && c.StudentId == studentId);
-        if (existing != null)
-            return await FromCaseAsync(existing);
-        if (active == null)
-            return new RehabEnrollmentDecision(false, false, false, null);
+        var decisions = await DecideManyAsync(schoolId, academicYearId, [studentId]);
+        return decisions.TryGetValue(studentId, out var decision)
+            ? decision
+            : new RehabEnrollmentDecision(false, false, false, null);
+    }
 
-        var roster = (await LoadRoster(schoolId, academicYearId)).FirstOrDefault(s => s.StudentId == studentId);
-        if (roster == null)
-            return new RehabEnrollmentDecision(false, false, false, null);
-        var opening = RehabilitationRules.Open(ToRule(active), roster.Grade, roster.Shift, roster.Subjects, roster.Transferred);
-        if (opening.Outcome == RehabilitationRules.Regular || opening.Outcome == RehabilitationRules.OutOfScope)
-            return new RehabEnrollmentDecision(false, false, false, null);
-        if (opening.Outcome == RehabilitationRules.Pending)
-            return new RehabEnrollmentDecision(true, false, true, "Hay una política de rehabilitación activa. Tres materias reprobadas no promocionan hasta cerrar el expediente.");
-        return FromStatus(opening.Outcome, opening.Reason);
+    public async Task<IReadOnlyDictionary<Guid, RehabEnrollmentDecision>> DecideManyAsync(
+        Guid schoolId, Guid academicYearId, IReadOnlyCollection<Guid> studentIds)
+    {
+        var ids = studentIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        var result = ids.ToDictionary(id => id, _ => new RehabEnrollmentDecision(false, false, false, null));
+        if (ids.Count == 0)
+            return result;
+
+        var active = await ActivePolicyAsync(schoolId, academicYearId);
+        var cases = await _context.RehabilitationCases.AsNoTracking()
+            .Where(c => c.SchoolId == schoolId && c.AcademicYearId == academicYearId && ids.Contains(c.StudentId))
+            .ToListAsync();
+        var pendingCaseIds = cases
+            .Where(c => c.Status == RehabilitationRules.PromotedPending)
+            .Select(c => c.Id)
+            .ToList();
+        var carriedByCase = pendingCaseIds.Count == 0
+            ? new Dictionary<Guid, List<string>>()
+            : (await _context.RehabilitationSubjectLines.AsNoTracking()
+                .Where(s => pendingCaseIds.Contains(s.CaseId) && s.Carried)
+                .Select(s => new { s.CaseId, s.SubjectName })
+                .ToListAsync())
+                .GroupBy(s => s.CaseId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.SubjectName).ToList());
+
+        var covered = new HashSet<Guid>();
+        foreach (var existing in cases)
+        {
+            covered.Add(existing.StudentId);
+            result[existing.StudentId] = DecisionFromCase(existing, carriedByCase);
+        }
+
+        var missing = ids.Where(id => !covered.Contains(id)).ToList();
+        if (active == null || missing.Count == 0)
+            return result;
+
+        var roster = await LoadRoster(schoolId, academicYearId, missing);
+        var byStudent = roster.ToDictionary(s => s.StudentId);
+        foreach (var studentId in missing)
+        {
+            if (!byStudent.TryGetValue(studentId, out var student))
+                continue;
+            var opening = RehabilitationRules.Open(ToRule(active), student.Grade, student.Shift, student.Subjects, student.Transferred);
+            result[studentId] = DecisionFromOpening(opening);
+        }
+        return result;
     }
 
     private async Task Mutate(Guid schoolId, Guid actorId, Guid subjectLineId, int expectedVersion, Func<RehabilitationCase, RehabilitationSubjectLine, RehabilitationPolicy, Task> action)
@@ -388,20 +423,29 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
         return new RehabOpening(RehabilitationRules.Regular, 0, reason, [], student.Transferred);
     }
 
-    private async Task<RehabEnrollmentDecision> FromCaseAsync(RehabilitationCase existing)
+    private static RehabEnrollmentDecision DecisionFromCase(
+        RehabilitationCase existing, IReadOnlyDictionary<Guid, List<string>> carriedByCase)
     {
         var decision = FromStatus(existing.Status, existing.Reason);
         if (existing.Status != RehabilitationRules.PromotedPending)
             return decision;
-        var names = await _context.RehabilitationSubjectLines.AsNoTracking()
-            .Where(s => s.CaseId == existing.Id && s.Carried)
-            .Select(s => s.SubjectName)
-            .ToListAsync();
+        var names = carriedByCase.TryGetValue(existing.Id, out var carriedNames)
+            ? carriedNames
+            : [];
         var carried = string.Join(", ", names);
         var message = string.IsNullOrWhiteSpace(carried)
             ? existing.Reason
             : $"{existing.Reason} Pasan al siguiente año: {carried}.";
         return decision with { Message = message, CarriedSubjects = carried };
+    }
+
+    private static RehabEnrollmentDecision DecisionFromOpening(RehabOpening opening)
+    {
+        if (opening.Outcome == RehabilitationRules.Regular || opening.Outcome == RehabilitationRules.OutOfScope)
+            return new RehabEnrollmentDecision(false, false, false, null);
+        if (opening.Outcome == RehabilitationRules.Pending)
+            return new RehabEnrollmentDecision(true, false, true, "Hay una política de rehabilitación activa. Tres materias reprobadas no promocionan hasta cerrar el expediente.");
+        return FromStatus(opening.Outcome, opening.Reason);
     }
 
     private static RehabEnrollmentDecision FromStatus(string status, string? reason) => status switch
@@ -442,70 +486,62 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
         await _context.AcademicYears.FirstOrDefaultAsync(y => y.Id == yearId && y.SchoolId == schoolId)
         ?? throw new InvalidOperationException("El año lectivo no pertenece a este colegio.");
 
-    private async Task<List<RosterStudent>> LoadRoster(Guid schoolId, Guid academicYearId)
+    private async Task<List<RosterStudent>> LoadRoster(
+        Guid schoolId, Guid academicYearId, IReadOnlyCollection<Guid>? onlyStudents = null)
     {
-        var assignments = await _context.StudentAssignments.AsNoTracking()
-            .Include(a => a.Grade)
-            .Include(a => a.Group).ThenInclude(g => g.ShiftNavigation)
-            .Where(a => a.AcademicYearId == academicYearId)
+        var only = onlyStudents?.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (only is { Count: 0 })
+            return [];
+
+        var assignmentQuery = _context.StudentAssignments.AsNoTracking()
+            .Where(a => a.AcademicYearId == academicYearId
+                && a.AcademicYear != null
+                && a.AcademicYear.SchoolId == schoolId
+                && a.Student.SchoolId == schoolId);
+        if (only != null)
+            assignmentQuery = assignmentQuery.Where(a => only.Contains(a.StudentId));
+
+        var assignments = await assignmentQuery
+            .Select(a => new RosterAssignmentRow(
+                a.StudentId,
+                a.IsActive,
+                a.CreatedAt,
+                a.GroupId,
+                a.Grade != null ? a.Grade.Name : "",
+                a.Group == null
+                    ? ""
+                    : a.Group.ShiftNavigation != null
+                        ? (a.Group.ShiftNavigation.Name ?? "")
+                        : (a.Group.Shift ?? "")))
             .ToListAsync();
         var byStudent = assignments.GroupBy(a => a.StudentId).ToList();
         var ids = byStudent.Select(g => g.Key).ToList();
-        var users = await _context.Users.AsNoTracking().Where(u => ids.Contains(u.Id) && u.SchoolId == schoolId).ToListAsync();
-        var scores = await _context.StudentActivityScores.AsNoTracking()
-            .Include(s => s.Activity).ThenInclude(a => a!.Subject)
-            .Where(s => ids.Contains(s.StudentId) && s.AcademicYearId == academicYearId && s.Activity != null)
+        var users = await _context.Users.AsNoTracking()
+            .Where(u => ids.Contains(u.Id) && u.SchoolId == schoolId)
+            .Select(u => new { u.Id, u.LastName, u.Name })
             .ToListAsync();
+        var scores = ids.Count == 0
+            ? []
+            : await RehabRosterQueries.ProjectedScores(
+                _context.StudentActivityScores.AsNoTracking(), schoolId, academicYearId, ids).ToListAsync();
+        var scoresByStudent = scores.GroupBy(s => s.StudentId).ToDictionary(g => g.Key, g => g.ToList());
+        var usersById = users.ToDictionary(u => u.Id);
         var rows = new List<RosterStudent>();
         foreach (var group in byStudent)
         {
-            var user = users.FirstOrDefault(u => u.Id == group.Key);
-            if (user == null)
+            if (!usersById.TryGetValue(group.Key, out var user))
                 continue;
             var current = group.OrderByDescending(a => a.IsActive).ThenByDescending(a => a.CreatedAt).First();
-            var subjects = BuildSubjects(scores.Where(s => s.StudentId == group.Key));
+            var studentScores = scoresByStudent.TryGetValue(group.Key, out var own) ? own : [];
             rows.Add(new RosterStudent(
                 group.Key,
                 $"{user.LastName}, {user.Name}",
-                current.Grade?.Name ?? "",
-                current.Group?.ShiftNavigation?.Name ?? current.Group?.Shift ?? "",
+                current.GradeName ?? "",
+                current.ShiftName ?? "",
                 group.Select(a => a.GroupId).Distinct().Count() > 1,
-                subjects));
+                RehabRosterMath.BuildFromProjection(studentScores)));
         }
         return rows;
-    }
-
-    private static List<RehabSubjectInput> BuildSubjects(IEnumerable<StudentActivityScore> scores)
-    {
-        var list = scores.Where(s => s.Activity?.SubjectId != null).ToList();
-        var result = new List<RehabSubjectInput>();
-        foreach (var subject in list.GroupBy(s => s.Activity!.SubjectId!.Value))
-        {
-            var name = subject.First().Activity?.Name ?? "Materia";
-            var activityName = subject.Select(s => s.Activity?.Subject?.Name).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
-            if (!string.IsNullOrWhiteSpace(activityName))
-                name = activityName;
-            var byTrimester = subject.GroupBy(s => s.Activity!.Trimester ?? "");
-            var finals = new List<decimal>();
-            var incomplete = false;
-            foreach (var trimester in byTrimester)
-            {
-                var activities = trimester.Select(s => s.Activity!).DistinctBy(a => a.Id).ToList();
-                var dict = trimester.GroupBy(s => s.ActivityId).ToDictionary(g => g.Key, g => g.First().Score);
-                if (activities.Count > 0 && dict.Values.All(v => v is null))
-                {
-                    incomplete = true;
-                    break;
-                }
-                var final = GradebookFinalGradeCalculator.CalcularNotaFinal(activities, dict);
-                if (final is null)
-                    incomplete = true;
-                else
-                    finals.Add(final.Value);
-            }
-            result.Add(new RehabSubjectInput(name!, incomplete ? null : RehabilitationRules.AnnualFromTrimesters(finals)));
-        }
-        return result;
     }
 
     private static void ValidateDraft(RehabDraft draft)
@@ -603,6 +639,9 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
         });
         await Task.CompletedTask;
     }
+
+    private sealed record RosterAssignmentRow(
+        Guid StudentId, bool IsActive, DateTime? CreatedAt, Guid GroupId, string? GradeName, string? ShiftName);
 
     private sealed record RosterStudent(Guid StudentId, string Name, string Grade, string Shift, bool Transferred, List<RehabSubjectInput> Subjects);
 }

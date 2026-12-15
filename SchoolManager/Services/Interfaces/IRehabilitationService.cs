@@ -21,6 +21,13 @@ public interface IRehabilitationService
 public interface IRehabilitationGate
 {
     Task<RehabEnrollmentDecision> DecideAsync(Guid schoolId, Guid academicYearId, Guid studentId);
+
+    /// <summary>
+    /// Misma decisión que <see cref="DecideAsync"/> para cada estudiante.
+    /// La política, los expedientes y el roster del año se leen una vez.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, RehabEnrollmentDecision>> DecideManyAsync(
+        Guid schoolId, Guid academicYearId, IReadOnlyCollection<Guid> studentIds);
 }
 
 public sealed record RehabEnrollmentDecision(bool Applies, bool Promotes, bool Block, string? Message, string? CarriedSubjects = null);

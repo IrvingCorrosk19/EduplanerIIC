@@ -875,7 +875,8 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
         groupById.TryGetValue(request.PromoteGroupId, out var promoteGroup);
         groupById.TryGetValue(request.RepeatGroupId, out var repeatGroup);
 
-        var failedMap = await CountFailedSubjectsAsync(studentIds);
+        var failedMap = await CountFailedSubjectsAsync(request.SchoolId, request.OriginYearId, studentIds);
+        var rehabByStudent = await RehabDecisionsForEligibleAsync(request, studentIds, studentMap, originByStudent, destByStudent, destYearError, originSchoolError);
 
         foreach (var studentId in studentIds)
         {
@@ -951,9 +952,9 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             failedMap.TryGetValue(studentId, out var failedSubjects);
             var promotes = EnrollmentAcademicRules.Promotes(failedSubjects);
             RehabEnrollmentDecision? rehabDecision = null;
-            if (_rehabilitation != null)
+            if (rehabByStudent.TryGetValue(studentId, out var decided))
             {
-                rehabDecision = await _rehabilitation.DecideAsync(request.SchoolId, request.OriginYearId, studentId);
+                rehabDecision = decided;
                 if (rehabDecision.Applies && rehabDecision.Block)
                 {
                     rows.Add(Excluded(studentId, fullName, document, rehabDecision.Message ?? "Rehabilitación académica pendiente."));
@@ -1102,22 +1103,41 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
         return rows;
     }
 
-    private async Task<Dictionary<Guid, int>> CountFailedSubjectsAsync(List<Guid> studentIds)
-    {
-        var scores = await _context.StudentActivityScores
-            .Include(s => s.Activity)
-            .Where(s => studentIds.Contains(s.StudentId) && s.Activity != null)
-            .ToListAsync();
+    private Task<Dictionary<Guid, int>> CountFailedSubjectsAsync(Guid schoolId, Guid academicYearId, List<Guid> studentIds) =>
+        EnrollmentFailedSubjectQuery.CountFailedAsync(
+            _context.StudentActivityScores.AsNoTracking(), schoolId, academicYearId, studentIds);
 
-        var result = studentIds.ToDictionary(id => id, _ => 0);
-        foreach (var group in scores.Where(s => s.Activity!.SubjectId.HasValue).GroupBy(s => s.StudentId))
+    private async Task<Dictionary<Guid, RehabEnrollmentDecision>> RehabDecisionsForEligibleAsync(
+        EnrollmentBulkPreviewRequest request,
+        List<Guid> studentIds,
+        Dictionary<Guid, User> studentMap,
+        Dictionary<Guid, StudentAssignment> originByStudent,
+        Dictionary<Guid, StudentAssignment> destByStudent,
+        string? destYearError,
+        string? originSchoolError)
+    {
+        if (_rehabilitation == null || destYearError != null || originSchoolError != null)
+            return new Dictionary<Guid, RehabEnrollmentDecision>();
+
+        var eligible = new List<Guid>();
+        foreach (var studentId in studentIds)
         {
-            result[group.Key] = group
-                .GroupBy(s => s.Activity!.SubjectId!.Value)
-                .Select(g => g.Average(s => (decimal)(s.Score ?? 0)))
-                .Count(avg => avg < EnrollmentAcademicRules.MinPassingGrade);
+            if (!studentMap.TryGetValue(studentId, out var student))
+                continue;
+            if (EnrollmentPlacementRules.ValidateStudentScope(student.SchoolId, request.SchoolId, student.Role) != null)
+                continue;
+            if (!originByStudent.TryGetValue(studentId, out var origin) || !origin.IsActive)
+                continue;
+            if (destByStudent.ContainsKey(studentId))
+                continue;
+            eligible.Add(studentId);
         }
-        return result;
+
+        if (eligible.Count == 0)
+            return new Dictionary<Guid, RehabEnrollmentDecision>();
+
+        var decisions = await _rehabilitation.DecideManyAsync(request.SchoolId, request.OriginYearId, eligible);
+        return decisions.ToDictionary(pair => pair.Key, pair => pair.Value);
     }
 
     private async Task<string?> RenewalRehabErrorAsync(Guid schoolId, Guid studentId, Guid destinationYearId, string destinationGrade)
