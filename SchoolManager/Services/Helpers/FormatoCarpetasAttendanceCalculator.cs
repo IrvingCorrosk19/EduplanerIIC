@@ -17,17 +17,16 @@ public sealed record FormatoCarpetasAttendanceTotals(
 /// </summary>
 public static class FormatoCarpetasAttendanceCalculator
 {
-    private static readonly string[] Trimestres = ["1T", "2T", "3T"];
-
     public static FormatoCarpetasAttendanceTotals FromBulk(ReportesGrupoBulkData bulk, Guid studentId)
     {
+        var trimestres = ReportesInstitucionalesBulkLoader.TrimestresCarpetas(bulk);
         var a = new int[3];
         var t = new int[3];
 
-        for (var i = 0; i < Trimestres.Length; i++)
+        for (var i = 0; i < trimestres.Length && i < 3; i++)
         {
             var trimester = bulk.TrimesterEntities.FirstOrDefault(x =>
-                string.Equals(x.Name, Trimestres[i], StringComparison.OrdinalIgnoreCase));
+                string.Equals(x.Name, trimestres[i], StringComparison.OrdinalIgnoreCase));
             var (ausencias, tardanzas) = ReportesInstitucionalesBulkLoader.ContarAsistencia(
                 bulk, studentId, trimester);
             a[i] = ausencias;

@@ -495,7 +495,7 @@ public class ReportesInstitucionalesService : IReportesInstitucionalesService
 
         var bulk = await GetBulkAsync(schoolId, groupId, gradeLevelId, materiaId);
         var estudiantes = bulk.Estudiantes;
-        var trimestresCalculo = new[] { "1T", "2T", "3T" };
+        var trimestresCalculo = ReportesInstitucionalesBulkLoader.TrimestresCarpetas(bulk);
         var notasGradebook = await NotasFinalesDesdeBulkAsync(
             bulk, schoolId, groupId, gradeLevelId, materiaId, teacherScopeId);
 
@@ -577,7 +577,7 @@ public class ReportesInstitucionalesService : IReportesInstitucionalesService
 
         var bulk = await GetBulkAsync(schoolId, groupId, gradeLevelId, materiaId);
         var estudiantes = bulk.Estudiantes;
-        var trimestresCalculo = new[] { "1T", "2T", "3T" };
+        var trimestresCalculo = ReportesInstitucionalesBulkLoader.TrimestresCarpetas(bulk);
         var notasGradebook = await NotasFinalesDesdeBulkAsync(
             bulk, schoolId, groupId, gradeLevelId, materiaId, teacherScopeId);
 
@@ -763,7 +763,7 @@ public class ReportesInstitucionalesService : IReportesInstitucionalesService
 
         foreach (var est in bulk.Estudiantes)
         {
-            foreach (var trimestre in new[] { "1T", "2T", "3T" })
+            foreach (var trimestre in ReportesInstitucionalesBulkLoader.TrimestresCarpetas(bulk))
             {
                 result[(est.StudentId, trimestre)] = ReportesInstitucionalesBulkLoader.NotaFinalIndexDesdeBulk(
                     bulk, est.StudentId, trimestre, materiaId, schoolId, teacherId.Value);

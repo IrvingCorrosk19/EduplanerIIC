@@ -218,6 +218,29 @@ public static class ReportesInstitucionalesBulkLoader
     }
 
     /// <summary>
+    /// Columnas del formato de carpetas. Si el colegio nombra 1T, 2T y 3T, se conservan.
+    /// Si no, se usan los tres trimestres oficiales en su orden.
+    /// </summary>
+    public static string[] TrimestresCarpetas(ReportesGrupoBulkData bulk)
+    {
+        var canonical = new[] { "1T", "2T", "3T" };
+        if (canonical.All(bulk.TrimesterNameToId.ContainsKey))
+            return canonical;
+
+        var ordered = bulk.TrimesterEntities
+            .Where(t => !string.IsNullOrWhiteSpace(t.Name))
+            .OrderBy(t => t.Order)
+            .ThenBy(t => t.StartDate)
+            .ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(t => t.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(3)
+            .ToArray();
+
+        return ordered.Length > 0 ? ordered : canonical;
+    }
+
+    /// <summary>
     /// Nota trimestral idéntica a TeacherGradebook/Index (registro de notas):
     /// materia exacta, docente, trimestre+escuela del gradebook, columnas visibles y truncamiento.
     /// </summary>
