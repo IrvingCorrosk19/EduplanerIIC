@@ -128,7 +128,13 @@ public class GradebookExcelRendererTests
     {
         var zero = GradebookPdfFixtures.SanMiguelitoCivica9G(exerciseCount: 0);
         zero.TypeSections.Clear();
-        Assert.True(GradebookExcelRenderer.Generate(zero).Length > 100);
+        using (var empty = Open(zero))
+        {
+            var sheet = empty.Workbook.Worksheets[GradebookExcelLayout.SheetName];
+            Assert.Equal("Sin actividades registradas en este trimestre.", sheet.Cells[8, 1].Text);
+            var finalCol = GradebookExcelRenderer.BuildColumns(zero).First(c => c.Kind == GradebookExcelColumnKind.Final).Index;
+            Assert.Null(sheet.Cells[GradebookExcelLayout.FirstDataRow, finalCol].Value);
+        }
 
         var one = GradebookPdfFixtures.SanMiguelitoCivica9G(studentCount: 1);
         using (var p = Open(one))

@@ -221,9 +221,16 @@ public static class GradebookExcelRenderer
                         cell.Style.Font.Color.SetColor(ColorPrimary);
                         break;
                     case GradebookExcelColumnKind.Final:
-                        WriteGradeNumber(cell, student.FinalGrade);
+                        if (model.TypeSections.Count == 0)
+                        {
+                            cell.Value = null;
+                        }
+                        else
+                        {
+                            WriteGradeNumber(cell, student.FinalGrade);
+                            ApplyFinalColor(cell, student.FinalGrade);
+                        }
                         cell.Style.Font.Bold = true;
-                        ApplyFinalColor(cell, student.FinalGrade);
                         break;
                 }
             }
