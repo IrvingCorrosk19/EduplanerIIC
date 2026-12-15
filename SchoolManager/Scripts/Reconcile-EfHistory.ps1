@@ -130,11 +130,37 @@ foreach ($row in @(Invoke-Psql "SELECT table_name || '.' || column_name || '|' |
     $catalog.Defaults[$parts[0]] = $parts[1]
 }
 
+function Test-SchoolUniqueEquivalent([string]$name) {
+    $map = @{
+        'area_name_key' = 'area_name_school_key'
+        'activity_types_name_key' = 'activity_types_name_school_key'
+    }
+    if (-not $map.ContainsKey($name)) { return $false }
+    $alt = $map[$name]
+    if (-not $catalog.Indexes.Contains($alt)) { return $false }
+    $def = @(Invoke-Psql "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = '$alt';") -join ' '
+    if (($def -match 'UNIQUE') -and ($def -match 'name') -and ($def -match 'school_id')) {
+        $script:notedEquivalence[$name] = "$alt UNIQUE (name, school_id)"
+        return $true
+    }
+    return $false
+}
+
 function Test-Present($req) {
     switch ($req.Kind) {
         'table' { return $catalog.Tables.Contains($req.Name) }
         'column' { return $catalog.Columns.Contains($req.Name) }
-        'index' { return $catalog.Indexes.Contains($req.Name) }
+        'index' {
+            if ($catalog.Indexes.Contains($req.Name)) { return $true }
+            if ($req.Name -eq 'IX_shifts_school_id') {
+                $same = @($catalog.Indexes | Where-Object { $_.ToLower() -eq 'ix_shifts_school_id' })
+                if ($same.Count -gt 0) {
+                    $script:notedEquivalence[$req.Name] = "$($same[0]) mismo indice, distinta capitalizacion"
+                    return $true
+                }
+            }
+            return (Test-SchoolUniqueEquivalent $req.Name)
+        }
         'constraint' { return $catalog.Constraints.Contains($req.Name) }
         'default' {
             $value = $catalog.Defaults[$req.Name]
@@ -157,6 +183,7 @@ function Test-Superseded($req, $migrationId) {
     return $true
 }
 
+$script:notedEquivalence = @{}
 $history = @(Invoke-Psql 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1;')
 $dup = Invoke-Psql @"
 SELECT count(*) FROM (
@@ -261,6 +288,9 @@ FROM (SELECT "MigrationId" AS migration_id FROM "__EFMigrationsHistory") h;
 Write-Output ("esquema=" + ($fingerprint -join ''))
 Write-Output ("historial_filas=$($historyNow.Count) historial_hash=" + ($historyHash -join ''))
 
+foreach ($key in @($script:notedEquivalence.Keys | Sort-Object)) {
+    Write-Output "EQUIVALENCIA $key = $($script:notedEquivalence[$key])"
+}
 if ($blocked) { exit 2 }
 if ($stopped -or $removeYear) { exit 3 }
 exit 0
