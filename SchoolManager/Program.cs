@@ -262,6 +262,7 @@ builder.Services.AddScoped<IMessagingService, MessagingService>();
 builder.Services.AddScoped<IAprobadosReprobadosService, AprobadosReprobadosService>();
 builder.Services.AddScoped<IReportesInstitucionalesService, ReportesInstitucionalesService>();
 builder.Services.AddScoped<IInformeInstitucionalHtmlPdfService, InformeInstitucionalHtmlPdfService>();
+builder.Services.AddHostedService<SchoolManager.Services.Implementations.InformeInstitucionalPdfWarmup>();
 builder.Services.AddScoped<IInformeInstitucionalRazorRenderService, InformeInstitucionalRazorRenderService>();
 builder.Services.AddScoped<IPrematriculationPeriodService, PrematriculationPeriodService>();
 builder.Services.AddScoped<IPrematriculationService, PrematriculationService>();
@@ -408,7 +409,7 @@ app.MapGet("/health", () =>
         status = "ok",
         app = "kronoschool",
         env = "qa",
-        version = "qa-opt-linq-fase3-20261215",
+        version = "qa-opt-pdf-carpetas-fase4-20261215",
         commit
     });
 });
