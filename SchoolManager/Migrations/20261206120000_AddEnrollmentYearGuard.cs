@@ -11,22 +11,30 @@ namespace SchoolManager.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<DateTime>(
-                name: "closed_at",
-                table: "academic_years",
-                type: "timestamp with time zone",
-                nullable: true);
-
-            migrationBuilder.CreateIndex(
-                name: "ux_academic_years_school_name",
-                table: "academic_years",
-                columns: new[] { "school_id", "name" },
-                unique: true);
-
             migrationBuilder.Sql("""
-                CREATE UNIQUE INDEX IF NOT EXISTS ux_student_assignments_student_year_active
-                ON student_assignments (student_id, academic_year_id)
-                WHERE is_active = true AND academic_year_id IS NOT NULL;
+                ALTER TABLE academic_years ADD COLUMN IF NOT EXISTS closed_at timestamp with time zone;
+                CREATE UNIQUE INDEX IF NOT EXISTS ux_academic_years_school_name
+                    ON academic_years (school_id, name);
+                DO $do$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM pg_indexes
+                        WHERE indexname = 'ux_student_assignments_student_year_active') THEN
+                        RETURN;
+                    END IF;
+                    IF EXISTS (
+                        SELECT 1
+                        FROM student_assignments
+                        WHERE is_active = true AND academic_year_id IS NOT NULL
+                        GROUP BY student_id, academic_year_id
+                        HAVING count(*) > 1) THEN
+                        RAISE EXCEPTION 'ux_student_assignments_student_year_active pendiente: hay más de una matrícula activa para el mismo estudiante y año, y no hay una regla para elegir cuál queda activa';
+                    END IF;
+                    CREATE UNIQUE INDEX ux_student_assignments_student_year_active
+                        ON student_assignments (student_id, academic_year_id)
+                        WHERE is_active = true AND academic_year_id IS NOT NULL;
+                END
+                $do$;
                 """);
         }
 

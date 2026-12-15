@@ -11,6 +11,34 @@ namespace SchoolManager.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // shifts se asumía creada fuera de EF. En una base vacía no existe y time_slots
+            // no puede referenciarla. Las bases que ya aplicaron esta migración no la reejecutan.
+            migrationBuilder.Sql("""
+                CREATE TABLE IF NOT EXISTS shifts (
+                    id uuid NOT NULL DEFAULT uuid_generate_v4(),
+                    school_id uuid NULL,
+                    name character varying(50) NOT NULL,
+                    description text NULL,
+                    is_active boolean NOT NULL DEFAULT true,
+                    display_order integer NOT NULL DEFAULT 0,
+                    created_at timestamp with time zone NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at timestamp with time zone NULL,
+                    created_by uuid NULL,
+                    updated_by uuid NULL,
+                    CONSTRAINT shifts_pkey PRIMARY KEY (id)
+                );
+                CREATE INDEX IF NOT EXISTS "IX_shifts_school_id" ON shifts (school_id);
+                DO $do$
+                BEGIN
+                    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'shifts_school_id_fkey') THEN
+                        ALTER TABLE shifts
+                            ADD CONSTRAINT shifts_school_id_fkey
+                            FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE;
+                    END IF;
+                END
+                $do$;
+                """);
+
             migrationBuilder.AlterColumn<Guid>(
                 name: "student_id",
                 table: "scan_logs",
