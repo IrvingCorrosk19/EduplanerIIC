@@ -57,13 +57,23 @@ public static class AprobadosReportBulkLoader
                 .Select(sa => new { sa.GroupId, sa.GradeId, sa.StudentId })
                 .ToListAsync();
 
+            var porPar = new Dictionary<(Guid, Guid), List<Guid>>();
+            foreach (var row in rows)
+            {
+                var pair = (row.GroupId, row.GradeId);
+                if (!porPar.TryGetValue(pair, out var lista))
+                {
+                    lista = new List<Guid>();
+                    porPar[pair] = lista;
+                }
+                lista.Add(row.StudentId);
+            }
+
             foreach (var pair in grupoGradePairs)
             {
-                estudiantesPorGrupo[pair] = rows
-                    .Where(r => r.GroupId == pair.GroupId && r.GradeId == pair.GradeLevelId)
-                    .Select(r => r.StudentId)
-                    .Distinct()
-                    .ToList();
+                estudiantesPorGrupo[pair] = porPar.TryGetValue(pair, out var lista)
+                    ? lista.Distinct().ToList()
+                    : new List<Guid>();
             }
         }
 
@@ -90,21 +100,36 @@ public static class AprobadosReportBulkLoader
                 subjectIds.Contains(a.SubjectId!.Value) &&
                 (trimestresNombres.Contains(a.Trimester!) ||
                  (a.TrimesterId.HasValue && trimesterIds.Contains(a.TrimesterId.Value))))
-            .Select(a => new
+            .Select(a => new ActivityRaw
             {
-                a.Id,
-                a.Type,
-                a.Trimester,
-                a.TrimesterId,
-                a.SubjectId,
+                Id = a.Id,
+                Type = a.Type,
+                Trimester = a.Trimester,
+                TrimesterId = a.TrimesterId,
+                SubjectId = a.SubjectId,
                 SubjectName = a.Subject!.Name,
-                a.GroupId,
-                a.GradeLevelId,
-                a.TeacherId
+                GroupId = a.GroupId,
+                GradeLevelId = a.GradeLevelId,
+                TeacherId = a.TeacherId
             })
             .ToListAsync();
 
+        var actividadesPorClave = new Dictionary<(Guid, Guid, Guid), List<ActivityRaw>>();
+        foreach (var activity in activitiesRaw)
+        {
+            if (!activity.GroupId.HasValue || !activity.GradeLevelId.HasValue || !activity.SubjectId.HasValue)
+                continue;
+            var clave = (activity.GroupId.Value, activity.GradeLevelId.Value, activity.SubjectId.Value);
+            if (!actividadesPorClave.TryGetValue(clave, out var lista))
+            {
+                lista = new List<ActivityRaw>();
+                actividadesPorClave[clave] = lista;
+            }
+            lista.Add(activity);
+        }
+
         var actividadesPorAsignacion = new Dictionary<AprobadosAsignacionKey, List<ReportesActivityRow>>();
+        var teacherPorAsignacion = new Dictionary<AprobadosAsignacionKey, Guid?>();
         foreach (var a in asignaciones)
         {
             var key = new AprobadosAsignacionKey
@@ -113,45 +138,37 @@ public static class AprobadosReportBulkLoader
                 GroupId = a.GroupId,
                 GradeLevelId = a.GradeLevelId
             };
-
-            var teacherId = teacherScopeId;
-            if (!teacherId.HasValue)
-            {
-                teacherId = activitiesRaw
-                    .Where(x => x.GroupId == a.GroupId && x.GradeLevelId == a.GradeLevelId && x.SubjectId == a.SubjectId)
-                    .Select(x => x.TeacherId)
-                    .FirstOrDefault();
-            }
-
-            var acts = activitiesRaw
-                .Where(x =>
-                    x.GroupId == a.GroupId &&
-                    x.GradeLevelId == a.GradeLevelId &&
-                    x.SubjectId == a.SubjectId &&
-                    (!teacherId.HasValue || x.TeacherId == teacherId))
+            actividadesPorClave.TryGetValue((a.GroupId, a.GradeLevelId, a.SubjectId), out var coincidencias);
+            coincidencias ??= new List<ActivityRaw>();
+            var teacherId = teacherScopeId ?? coincidencias.Select(x => x.TeacherId).FirstOrDefault();
+            teacherPorAsignacion[key] = teacherId;
+            actividadesPorAsignacion[key] = coincidencias
+                .Where(x => !teacherId.HasValue || x.TeacherId == teacherId)
                 .Select(x => new ReportesActivityRow
                 {
                     Id = x.Id,
-                    Type = x.Type,
+                    Type = x.Type ?? "",
                     Trimester = x.Trimester,
                     TrimesterId = x.TrimesterId,
                     SubjectId = x.SubjectId,
                     SubjectName = x.SubjectName
                 })
                 .ToList();
-
-            actividadesPorAsignacion[key] = acts;
         }
 
-        var activityIds = activitiesRaw.Select(x => x.Id).Distinct().ToList();
-        var scores = activityIds.Count == 0 || allStudentIds.Count == 0
-            ? new Dictionary<(Guid, Guid), decimal?>()
-            : (await context.StudentActivityScores
+        var activityIds = actividadesPorAsignacion.Values.SelectMany(x => x).Select(x => x.Id).Distinct().ToList();
+        var scores = new Dictionary<(Guid, Guid), decimal?>();
+        if (activityIds.Count > 0 && allStudentIds.Count > 0)
+        {
+            await foreach (var score in context.StudentActivityScores
                 .AsNoTracking()
                 .Where(s => allStudentIds.Contains(s.StudentId) && activityIds.Contains(s.ActivityId))
                 .Select(s => new { s.StudentId, s.ActivityId, s.Score })
-                .ToListAsync())
-                .ToDictionary(s => (s.StudentId, s.ActivityId), s => s.Score);
+                .AsAsyncEnumerable())
+            {
+                scores[(score.StudentId, score.ActivityId)] = score.Score;
+            }
+        }
 
         var permitidas = new HashSet<AprobadosAsignacionKey>();
         if (teacherScopeId.HasValue)
@@ -178,21 +195,6 @@ public static class AprobadosReportBulkLoader
                     GradeLevelId = x.GradeLevelId
                 });
             }
-        }
-
-        var teacherPorAsignacion = new Dictionary<AprobadosAsignacionKey, Guid?>();
-        foreach (var a in asignaciones)
-        {
-            var key = new AprobadosAsignacionKey
-            {
-                SubjectId = a.SubjectId,
-                GroupId = a.GroupId,
-                GradeLevelId = a.GradeLevelId
-            };
-            teacherPorAsignacion[key] = teacherScopeId ?? activitiesRaw
-                .Where(x => x.GroupId == a.GroupId && x.GradeLevelId == a.GradeLevelId && x.SubjectId == a.SubjectId)
-                .Select(x => x.TeacherId)
-                .FirstOrDefault();
         }
 
         return new AprobadosReportBulkData
@@ -243,7 +245,20 @@ public static class AprobadosReportBulkLoader
         bulk.ActividadesPorAsignacion.TryGetValue(key, out var actividades);
         actividades ??= new List<ReportesActivityRow>();
 
+        var porTrimestre = new List<List<Activity>>(trimestresNombres.Count);
+        foreach (var trimestre in trimestresNombres)
+        {
+            var acts = new List<Activity>();
+            foreach (var activity in actividades)
+            {
+                if (string.Equals(activity.Trimester, trimestre, StringComparison.OrdinalIgnoreCase))
+                    acts.Add(new Activity { Id = activity.Id, Type = activity.Type });
+            }
+            porTrimestre.Add(acts);
+        }
+
         int aprobados = 0, reprobados = 0, sinCalificaciones = 0, retirados = 0;
+        var notasDelEstudiante = new ScorePorEstudiante(bulk.Scores);
 
         foreach (var estudianteId in estudiantes)
         {
@@ -253,22 +268,14 @@ public static class AprobadosReportBulkLoader
                 continue;
             }
 
-            var scoreDict = actividades.ToDictionary(
-                a => a.Id,
-                a => bulk.Scores.TryGetValue((estudianteId, a.Id), out var s) ? s : (decimal?)null);
-
+            notasDelEstudiante.StudentId = estudianteId;
             var notasFinales = new List<decimal>();
-            foreach (var trimestre in trimestresNombres)
+            foreach (var actsTrimestre in porTrimestre)
             {
-                var actsTrimestre = actividades
-                    .Where(a => string.Equals(a.Trimester, trimestre, StringComparison.OrdinalIgnoreCase))
-                    .Select(a => new Activity { Id = a.Id, Type = a.Type })
-                    .ToList();
-
-                if (actsTrimestre.Count == 0)
+                if (actsTrimestre.Count == 0 || !TieneAlgunaNota(actsTrimestre, notasDelEstudiante))
                     continue;
 
-                var notaFinal = GradebookFinalGradeCalculator.CalcularNotaFinal(actsTrimestre, scoreDict);
+                var notaFinal = GradebookFinalGradeCalculator.CalcularNotaFinal(actsTrimestre, notasDelEstudiante);
                 if (notaFinal.HasValue)
                     notasFinales.Add(notaFinal.Value);
             }
@@ -297,5 +304,57 @@ public static class AprobadosReportBulkLoader
             total > 0 ? sinCalificaciones * 100m / total : 0,
             retirados,
             total > 0 ? retirados * 100m / total : 0);
+    }
+
+    private static bool TieneAlgunaNota(List<Activity> actividades, ScorePorEstudiante notas)
+    {
+        foreach (var activity in actividades)
+        {
+            if (notas.TryGetValue(activity.Id, out var score) && score.HasValue)
+                return true;
+        }
+        return false;
+    }
+
+    private sealed class ActivityRaw
+    {
+        public Guid Id { get; set; }
+        public string? Type { get; set; }
+        public string? Trimester { get; set; }
+        public Guid? TrimesterId { get; set; }
+        public Guid? SubjectId { get; set; }
+        public string SubjectName { get; set; } = "";
+        public Guid? GroupId { get; set; }
+        public Guid? GradeLevelId { get; set; }
+        public Guid? TeacherId { get; set; }
+    }
+
+    /// <summary>
+    /// Lee la nota del estudiante en el lote. Una nota ausente y una nota nula producen el mismo promedio.
+    /// </summary>
+    private sealed class ScorePorEstudiante : IReadOnlyDictionary<Guid, decimal?>
+    {
+        private readonly Dictionary<(Guid StudentId, Guid ActivityId), decimal?> _scores;
+
+        public ScorePorEstudiante(Dictionary<(Guid StudentId, Guid ActivityId), decimal?> scores) => _scores = scores;
+
+        public Guid StudentId { get; set; }
+
+        public decimal? this[Guid key] => TryGetValue(key, out var value) ? value : null;
+
+        public IEnumerable<Guid> Keys => Array.Empty<Guid>();
+
+        public IEnumerable<decimal?> Values => Array.Empty<decimal?>();
+
+        public int Count => 0;
+
+        public bool ContainsKey(Guid key) => _scores.ContainsKey((StudentId, key));
+
+        public bool TryGetValue(Guid key, out decimal? value) => _scores.TryGetValue((StudentId, key), out value);
+
+        public IEnumerator<KeyValuePair<Guid, decimal?>> GetEnumerator() =>
+            Enumerable.Empty<KeyValuePair<Guid, decimal?>>().GetEnumerator();
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }
