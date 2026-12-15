@@ -139,8 +139,13 @@ public class PostgresPhase1EvidenceTests
             await File.WriteAllTextAsync(Path.Combine(evidence, "plan-roster-proyectado.txt"), Shorten(roster.Plan) + Environment.NewLine);
         }
 
+        var legacyPlanMs = ExecutionTime(legacyPlan);
+        var newPlanMs = ExecutionTime(plan);
+        var rosterPlanMs = ExecutionTime(roster.Plan);
         var report = new
         {
+            runId = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            percentile = "Percentil lineal: muestras ordenadas, índice p*(n-1); si cae entre dos valores, interpola. Mediana p=0.50. Conteo y lote nuevo de roster: 12 ejecuciones, se descarta la primera, n=11, p95 en el índice 9.5 (promedio de la 10.ª y la 11.ª). Roster anterior: 1 calentamiento y 8 mediciones, n=8, p95 en el índice 6.65.",
             database = actualDb,
             schoolId,
             yearId,
@@ -148,11 +153,15 @@ public class PostgresPhase1EvidenceTests
             legacyRows,
             newRowsReturned = newCounts!.Values.Count(v => v > 0),
             legacyCommandsPerRequest = 1,
+            legacyMethodSamplesMs = Round(legacyWatch),
             legacyAppMs = Stats(legacyWatch),
-            legacySqlMs = Stats(legacySql),
+            legacyReaderOpenMs = Stats(legacySql),
+            legacyPlanExecutionMs = legacyPlanMs,
             newCommandsPerRequest = newCommandCounts,
+            newMethodSamplesMs = Round(newWatch),
             newAppMs = Stats(newWatch),
-            newSqlMs = Stats(newSql),
+            newCommandMs = Stats(newSql),
+            newPlanExecutionMs = newPlanMs,
             exactMismatches = mismatches.Count,
             mismatchSample = mismatches.Take(20),
             boundary,
@@ -164,20 +173,35 @@ public class PostgresPhase1EvidenceTests
                 roster.SubjectMismatches,
                 roster.OldCommandsForEight,
                 roster.NewCommands,
-                roster.OldAppMs,
-                roster.NewAppMs,
+                oldCallSamplesMs = Round(roster.OldSamplesMs),
+                newBatchSamplesMs = Round(roster.NewSamplesMs),
+                oldPerCall = roster.OldAppMs,
+                newBatch = roster.NewAppMs,
+                oldAccumulatedMs = Math.Round(roster.OldAccumulatedMs, 2),
+                rosterPlanExecutionMs = rosterPlanMs,
                 roster.PlanNote
             },
             policy,
-            closure
+            closure,
+            httpRequestMs = "No se midió el tiempo HTTP. El tiempo de método es el cronómetro alrededor de la operación. El tiempo de plan es una ejecución EXPLAIN (ANALYZE, BUFFERS) aparte."
         };
         await File.WriteAllTextAsync(
             Path.Combine(evidence, "medicion.json"),
             JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+        var legacyStats = Stats(legacyWatch);
+        var newStats = Stats(newWatch);
+        await File.WriteAllTextAsync(Path.Combine(evidence, "INFORME.md"), InformeTexto(
+            report.runId, studentIds.Count, legacyRows, report.newRowsReturned, legacyStats, newStats,
+            Round(legacyWatch), Round(newWatch), legacyPlanMs, newPlanMs, roster, rosterPlanMs, policy, boundary, mismatches.Count));
+        await File.WriteAllTextAsync(Path.Combine(evidence, "MATRIZ_ANTES_DESPUES.md"), MatrizTexto(
+            studentIds.Count, legacyRows, report.newRowsReturned, legacyStats, newStats,
+            legacyPlanMs, newPlanMs, roster, rosterPlanMs, policy, boundary, mismatches.Count));
 
         Assert.Empty(mismatches);
         Assert.True(boundary.ExactOnFilteredSet);
+        Assert.Equal(0, boundary.StudentWithoutScores);
         Assert.Equal(0, roster.SubjectMismatches);
+        Assert.Equal(1, policy.PreviewRosterScoreLoads);
     }
 
     private static async Task<BoundaryResult> BoundaryFixture(string connection, Guid schoolId, Guid yearId, Guid studentId)
@@ -218,10 +242,12 @@ public class PostgresPhase1EvidenceTests
             && s.Activity!.SubjectId != null
             && (s.Activity.SchoolId == schoolId
                 || (s.Activity.SchoolId == null && s.Activity.Group?.SchoolId == schoolId))).ToList())[studentId];
-        var current = (await EnrollmentFailedSubjectQuery.CountFailedAsync(
-            ctx.StudentActivityScores.AsNoTracking(), schoolId, yearId, [studentId]))[studentId];
+        var ghost = Guid.NewGuid();
+        var currentMap = await EnrollmentFailedSubjectQuery.CountFailedAsync(
+            ctx.StudentActivityScores.AsNoTracking(), schoolId, yearId, [studentId, ghost]);
+        var current = currentMap[studentId];
         await tx.RollbackAsync();
-        return new BoundaryResult(legacy, filtered, current, current == filtered);
+        return new BoundaryResult(legacy, filtered, current, current == filtered, currentMap[ghost]);
     }
 
     private static async Task<RosterMeasure> RosterFixture(string connection, Guid schoolId, Guid yearId)
@@ -251,6 +277,13 @@ public class PostgresPhase1EvidenceTests
         }
 
         var probe = new CommandProbe();
+        await using (var warm = new SchoolDbContext(Options(connection, probe)))
+        {
+            await warm.StudentActivityScores.AsNoTracking()
+                .Include(s => s.Activity).ThenInclude(a => a!.Subject)
+                .Where(s => s.AcademicYearId == yearId && s.Activity != null)
+                .ToListAsync();
+        }
         var oldMs = new List<double>();
         var oldCommands = 0;
         for (var i = 0; i < 8; i++)
@@ -267,14 +300,28 @@ public class PostgresPhase1EvidenceTests
             oldCommands += probe.Commands.Count;
         }
 
-        var fresh = new CommandProbe();
-        await using var planCtx = new SchoolDbContext(Options(connection, fresh));
-        var watchNew = Stopwatch.StartNew();
-        var rows = await RehabRosterQueries.ProjectedScores(
-            planCtx.StudentActivityScores.AsNoTracking(), schoolId, yearId, sample).ToListAsync();
-        watchNew.Stop();
-        var plan = await Explain(connection, fresh.LastSql, fresh.LastParameters);
-        return new RosterMeasure(sample.Count, entities.Count, projected.Count, mismatches, oldCommands, fresh.Commands.Count, Stats(oldMs), watchNew.Elapsed.TotalMilliseconds, plan, "El plan es una ejecución aparte y no entra en la mediana.");
+        var newMs = new List<double>();
+        string? plan = null;
+        var newCommands = 0;
+        for (var run = 0; run < 12; run++)
+        {
+            var fresh = new CommandProbe();
+            await using var planCtx = new SchoolDbContext(Options(connection, fresh));
+            var watchNew = Stopwatch.StartNew();
+            await RehabRosterQueries.ProjectedScores(
+                planCtx.StudentActivityScores.AsNoTracking(), schoolId, yearId, sample).ToListAsync();
+            watchNew.Stop();
+            if (run == 0)
+                continue;
+            newMs.Add(watchNew.Elapsed.TotalMilliseconds);
+            newCommands = fresh.Commands.Count;
+            if (plan == null)
+                plan = await Explain(connection, fresh.LastSql, fresh.LastParameters);
+        }
+        return new RosterMeasure(
+            sample.Count, entities.Count, projected.Count, mismatches, oldCommands, newCommands,
+            oldMs, newMs, Stats(oldMs), Stats(newMs), oldMs.Sum(), plan ?? "",
+            "El plan es una ejecución aparte y no entra en la mediana ni en el p95.");
     }
 
     private static async Task<PolicyResult> PolicyFixture(string connection, Guid schoolId, Guid yearId)
@@ -344,6 +391,11 @@ public class PostgresPhase1EvidenceTests
         previewWatch.Stop();
         var previewCommands = probe.Commands.Count;
         var previewSql = probe.SqlMilliseconds;
+        var previewScoreLoads = probe.Commands.Count(c =>
+            c.Sql.Contains("student_activity_scores", StringComparison.OrdinalIgnoreCase)
+            && !c.Sql.Contains("avg(", StringComparison.OrdinalIgnoreCase));
+        var previewAverageLoads = probe.Commands.Count(c =>
+            c.Sql.Contains("avg(", StringComparison.OrdinalIgnoreCase));
         var outcomes = preview.Rows
             .GroupBy(r => r.Outcome)
             .ToDictionary(g => g.Key, g => g.Count());
@@ -352,7 +404,7 @@ public class PostgresPhase1EvidenceTests
         await using var check = new SchoolDbContext(Options(connection, new CommandProbe()));
         var policiesLeft = await check.RehabilitationPolicies.CountAsync(p => p.SchoolId == schoolId && p.AcademicYearId == yearId && p.Status == RehabilitationRulesStatus.Active);
         var destYearsLeft = await check.AcademicYears.CountAsync(y => y.Name == "Destino fase1");
-        return new PolicyResult(students.Count, students.Count - 3, decisions.Count(d => d.Value.Applies), decideCommands, decideSql, watch.Elapsed.TotalMilliseconds, previewCommands, previewSql, previewWatch.Elapsed.TotalMilliseconds, outcomes, rowText, policiesLeft, destYearsLeft);
+        return new PolicyResult(students.Count, students.Count - 3, decisions.Count(d => d.Value.Applies), decideCommands, decideSql, watch.Elapsed.TotalMilliseconds, previewCommands, previewScoreLoads, previewAverageLoads, previewSql, previewWatch.Elapsed.TotalMilliseconds, outcomes, rowText, policiesLeft, destYearsLeft);
     }
 
     private static RehabilitationCase Case(Guid school, Guid year, Guid student, Guid policy, int version, string status, string reason) => new()
@@ -504,6 +556,88 @@ public class PostgresPhase1EvidenceTests
         return new Timing(Math.Round(Percentile(ordered, 0.50), 2), Math.Round(Percentile(ordered, 0.95), 2), ordered.Length);
     }
 
+    private static List<double> Round(IReadOnlyList<double> values) =>
+        values.Select(v => Math.Round(v, 2)).ToList();
+
+    private static double ExecutionTime(string? plan)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(plan ?? "", @"Execution Time:\s+([0-9.]+) ms");
+        return match.Success
+            ? double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)
+            : 0;
+    }
+
+    private static string InformeTexto(
+        string runId, int students, int legacyRows, int newRows, Timing legacy, Timing current,
+        List<double> legacySamples, List<double> newSamples,
+        double legacyPlan, double newPlan, RosterMeasure roster, double rosterPlan, PolicyResult policy,
+        BoundaryResult boundary, int mismatches)
+    {
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+        string N(double value) => value.ToString("N2", culture);
+        return $"""
+            # Medición reconciliada
+
+            Corrida: {runId}. Copia: schoolmanagement_rehab_copy. Lote: {students} estudiantes.
+            Percentil lineal sobre las muestras ordenadas: índice p*(n-1) y, si cae entre dos valores, interpolación. La mediana es p=0.50.
+            Conteo y lote nuevo de roster: 12 ejecuciones, se descarta la primera, n=11. El p95 queda en el índice 9.5, promedio de la décima y la undécima muestra.
+            Roster anterior: un calentamiento y 8 mediciones, n=8. El p95 queda en el índice 6.65.
+
+            El tiempo de método es el cronómetro de la operación. El tiempo de plan es una ejecución aparte de EXPLAIN (ANALYZE, BUFFERS) y no entra en la mediana ni en el p95. No se midió el tiempo HTTP de una solicitud completa.
+
+            ## Conteo
+
+            Filas devueltas: {legacyRows} antes, {newRows} ahora. Consultas: 1 y 1.
+            Método anterior, mediana {N(legacy.MedianMs)} ms, p95 {N(legacy.P95Ms)} ms. Muestras: {string.Join(", ", legacySamples)}.
+            Método nuevo, mediana {N(current.MedianMs)} ms, p95 {N(current.P95Ms)} ms. Muestras: {string.Join(", ", newSamples)}.
+            Plan PostgreSQL: {N(legacyPlan)} ms antes, {N(newPlan)} ms ahora.
+            Conteos distintos: {mismatches}.
+
+            ## Roster de ocho estudiantes
+
+            Ocho llamadas anteriores, una consulta de {legacyRows} filas cada una. Muestras: {string.Join(", ", Round(roster.OldSamplesMs))}. Acumulado {N(roster.OldAccumulatedMs)} ms. p95 por llamada {N(roster.OldAppMs.P95Ms)} ms.
+            Lote nuevo: una consulta de {roster.ProjectedRows} filas. Muestras: {string.Join(", ", Round(roster.NewSamplesMs))}. Mediana {N(roster.NewAppMs.MedianMs)} ms, p95 {N(roster.NewAppMs.P95Ms)} ms. Plan {N(rosterPlan)} ms.
+            Materias distintas entre el calculador y la proyección: {roster.SubjectMismatches}.
+
+            ## Vista previa con política activa
+
+            Consultas: {policy.PreviewCommands}. Cargas de notas del roster: {policy.PreviewRosterScoreLoads}. Consultas de promedio: {policy.PreviewAverageLoads}.
+            Tiempo del método de vista previa: {N(policy.PreviewAppMs)} ms.
+            Estudiantes sin expediente: {policy.WithoutCase}. Políticas activas que quedaron: {policy.ActivePoliciesLeft}.
+
+            ## Aislamiento
+
+            Sin filtro: {boundary.LegacyUnfiltered}. Con filtro de colegio y año: {boundary.LegacyFiltered}. Método nuevo: {boundary.Current}. Estudiante sin notas: {boundary.StudentWithoutScores}.
+            """;
+    }
+
+    private static string MatrizTexto(
+        int students, int legacyRows, int newRows, Timing legacy, Timing current,
+        double legacyPlan, double newPlan, RosterMeasure roster, double rosterPlan, PolicyResult policy,
+        BoundaryResult boundary, int mismatches)
+    {
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+        string N(double value) => value.ToString("N2", culture);
+        var rows = string.Join("\n", policy.Rows.Select(row => $"| {row.Replace("|", " | ")} |"));
+        return $"""
+            # Matriz de la corrida {students} estudiantes
+
+            | Flujo | Consultas antes | Consultas ahora | Filas antes | Filas ahora | Método p95 antes | Método p95 ahora | Plan PostgreSQL |
+            |---|---:|---:|---:|---:|---:|---:|---:|
+            | Conteo | 1 | 1 | {legacyRows} | {newRows} | {N(legacy.P95Ms)} ms | {N(current.P95Ms)} ms | {N(legacyPlan)} ms antes; {N(newPlan)} ms ahora |
+            | Roster, ocho llamadas frente al lote | 8 | 1 | {legacyRows} x 8 | {roster.ProjectedRows} | {N(roster.OldAppMs.P95Ms)} ms por llamada | {N(roster.NewAppMs.P95Ms)} ms el lote | {N(rosterPlan)} ms |
+            | Acumulado de esas ocho llamadas | 8 | 1 | — | — | {N(roster.OldAccumulatedMs)} ms | mediana del lote {N(roster.NewAppMs.MedianMs)} ms | — |
+            | Vista previa con política | repetida por estudiante | {policy.PreviewCommands} | — | cargas de roster {policy.PreviewRosterScoreLoads} | — | {N(policy.PreviewAppMs)} ms | — |
+
+            Conteos distintos en el lote: {mismatches}.
+            Aislamiento: sin filtro {boundary.LegacyUnfiltered}, filtrado {boundary.LegacyFiltered}, nuevo {boundary.Current}, sin notas {boundary.StudentWithoutScores}.
+
+            | Resultado de la vista previa |
+            |---|
+            {rows}
+            """;
+    }
+
     private static string Shorten(string? sql)
     {
         if (string.IsNullOrEmpty(sql))
@@ -527,9 +661,16 @@ public class PostgresPhase1EvidenceTests
     }
 
     private sealed record Timing(double MedianMs, double P95Ms, int Runs);
-    private sealed record BoundaryResult(int LegacyUnfiltered, int LegacyFiltered, int Current, bool ExactOnFilteredSet);
-    private sealed record RosterMeasure(int Students, int LegacyScoreRows, int ProjectedRows, int SubjectMismatches, int OldCommandsForEight, int NewCommands, Timing OldAppMs, double NewAppMs, string Plan, string PlanNote);
-    private sealed record PolicyResult(int Students, int WithoutCase, int DecisionsThatApply, int DecideCommands, double DecideSqlMs, double DecideAppMs, int PreviewCommands, double PreviewSqlMs, double PreviewAppMs, Dictionary<string, int> Outcomes, List<string> Rows, int ActivePoliciesLeft, int DestYearsLeft);
+    private sealed record BoundaryResult(int LegacyUnfiltered, int LegacyFiltered, int Current, bool ExactOnFilteredSet, int StudentWithoutScores);
+    private sealed record RosterMeasure(
+        int Students, int LegacyScoreRows, int ProjectedRows, int SubjectMismatches,
+        int OldCommandsForEight, int NewCommands,
+        List<double> OldSamplesMs, List<double> NewSamplesMs,
+        Timing OldAppMs, Timing NewAppMs, double OldAccumulatedMs, string Plan, string PlanNote);
+    private sealed record PolicyResult(
+        int Students, int WithoutCase, int DecisionsThatApply, int DecideCommands, double DecideSqlMs, double DecideAppMs,
+        int PreviewCommands, int PreviewRosterScoreLoads, int PreviewAverageLoads, double PreviewSqlMs, double PreviewAppMs,
+        Dictionary<string, int> Outcomes, List<string> Rows, int ActivePoliciesLeft, int DestYearsLeft);
     private sealed record ClosureResult(bool Unchanged, string Database, string? Rh, string? Futa);
 
     private sealed class CommandProbe : DbCommandInterceptor

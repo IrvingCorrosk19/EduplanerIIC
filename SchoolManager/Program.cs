@@ -399,13 +399,19 @@ builder.Services.AddScoped<ITimeZoneService, TimeZoneService>();
 var app = builder.Build();
 
 app.UseForwardedHeaders();
-app.MapGet("/health", () => Results.Ok(new
+app.MapGet("/health", () =>
 {
-    status = "ok",
-    app = "kronoschool",
-    env = "qa",
-    version = "qa-cierre-ef-20261215e"
-}));
+    var commitPath = Path.Combine(app.Environment.WebRootPath ?? "", "ks-qa-commit.txt");
+    var commit = File.Exists(commitPath) ? File.ReadAllText(commitPath).Trim() : "";
+    return Results.Ok(new
+    {
+        status = "ok",
+        app = "kronoschool",
+        env = "qa",
+        version = "qa-opt-linq-fase1-20261215",
+        commit
+    });
+});
 
 // Asegurar que existan las tablas del módulo de carnets (por si la migración no se aplicó)
 using (var scope = app.Services.CreateScope())
