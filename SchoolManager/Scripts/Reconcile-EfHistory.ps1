@@ -4,7 +4,8 @@
 # Apply retira esa fila. Con duplicados sin resolver no declara la base reconciliada.
 param(
     [Parameter(Mandatory = $true)][string]$Database,
-    [ValidateSet('Diagnose', 'Apply')][string]$Mode = 'Diagnose'
+    [ValidateSet('Diagnose', 'Apply')][string]$Mode = 'Diagnose',
+    [switch]$QaDocker
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,14 +14,28 @@ $appSettings = Join-Path $root 'appsettings.Development.json'
 $cfg = Get-Content $appSettings -Raw | ConvertFrom-Json
 $cs = $cfg.ConnectionStrings.DefaultConnection
 if ($cs -notmatch 'Host=localhost') { throw 'La reconciliacion solo acepta Host=localhost.' }
+if ($QaDocker -and $Database -ne 'kronoschool_qa') { throw 'QaDocker solo opera sobre kronoschool_qa.' }
 $env:PGPASSWORD = ([regex]::Match($cs, 'Password=([^;]+)')).Groups[1].Value
 $user = ([regex]::Match($cs, 'Username=([^;]+)')).Groups[1].Value
 $psql = 'C:\Program Files\PostgreSQL\18\bin\psql.exe'
 
 function Invoke-Psql([string]$sql) {
     $tmp = Join-Path $env:TEMP ("ks-reconcile-" + [guid]::NewGuid().ToString('N') + '.sql')
-    [System.IO.File]::WriteAllText($tmp, $sql)
+    $payload = $sql
+    if ($QaDocker) {
+        $payload = "DO `$guard`$ BEGIN IF current_database() <> 'kronoschool_qa' THEN RAISE EXCEPTION 'base inesperada'; END IF; END `$guard`$;`n" + $sql
+    }
+    [System.IO.File]::WriteAllText($tmp, $payload)
     try {
+        if ($QaDocker) {
+            $remote = '/tmp/' + [IO.Path]::GetFileName($tmp)
+            & scp -q $tmp "homestead-vps:${remote}"
+            if ($LASTEXITCODE -ne 0) { throw 'scp hacia QA fallo' }
+            $remoteCmd = "sed -i 's/\r$//' $remote && docker cp $remote kronoschool-qa-db:$remote && docker exec kronoschool-qa-db psql -U kronoschool_qa -d kronoschool_qa -v ON_ERROR_STOP=1 -t -A -F '|' -f $remote; rc=`$?; docker exec kronoschool-qa-db rm -f $remote >/dev/null 2>&1; rm -f $remote; exit `$rc"
+            $out = & ssh homestead-vps $remoteCmd
+            if ($LASTEXITCODE -ne 0) { throw "psql fallo contra kronoschool_qa" }
+            return @($out | Where-Object { $_ -ne $null -and $_.Trim() -ne '' -and $_.Trim() -ne 'DO' })
+        }
         $out = & $psql -h localhost -p 5432 -U $user -d $Database -v ON_ERROR_STOP=1 -t -A -F '|' -f $tmp
         if ($LASTEXITCODE -ne 0) { throw "psql fallo contra $Database" }
         return @($out | Where-Object { $_ -ne $null -and $_.Trim() -ne '' })

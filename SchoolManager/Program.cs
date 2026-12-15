@@ -404,7 +404,7 @@ app.MapGet("/health", () => Results.Ok(new
     status = "ok",
     app = "kronoschool",
     env = "qa",
-    version = "qa-rehabilitacion-20261215d"
+    version = "qa-cierre-ef-20261215e"
 }));
 
 // Asegurar que existan las tablas del módulo de carnets (por si la migración no se aplicó)
