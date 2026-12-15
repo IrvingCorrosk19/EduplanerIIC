@@ -268,6 +268,9 @@ builder.Services.AddScoped<IPrematriculationService, PrematriculationService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 builder.Services.AddScoped<IPaymentConceptService, PaymentConceptService>();
 builder.Services.AddScoped<IAcademicYearService, AcademicYearService>();
+builder.Services.AddScoped<RehabilitationService>();
+builder.Services.AddScoped<IRehabilitationService>(sp => sp.GetRequiredService<RehabilitationService>());
+builder.Services.AddScoped<IRehabilitationGate>(sp => sp.GetRequiredService<RehabilitationService>());
 builder.Services.AddScoped<IEnrollmentPlacementService, EnrollmentPlacementService>();
 builder.Services.AddScoped<IGuardianLinkService, GuardianLinkService>();
 builder.Services.AddScoped<IScheduleService, ScheduleService>();
@@ -401,7 +404,7 @@ app.MapGet("/health", () => Results.Ok(new
     status = "ok",
     app = "kronoschool",
     env = "qa",
-    version = "qa-vigencia-local-20261214"
+    version = "qa-rehabilitacion-20261215b"
 }));
 
 // Asegurar que existan las tablas del módulo de carnets (por si la migración no se aplicó)

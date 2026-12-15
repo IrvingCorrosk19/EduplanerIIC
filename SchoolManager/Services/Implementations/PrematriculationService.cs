@@ -15,6 +15,7 @@ public class PrematriculationService : IPrematriculationService
     private readonly IMessagingService? _messagingService;
     private readonly IAcademicYearService _academicYearService;
     private readonly IEnrollmentPlacementService _enrollmentPlacementService;
+    private readonly IRehabilitationGate? _rehabilitation;
     private const decimal NOTA_MINIMA_APROBACION = 3.0m;
 
     public PrematriculationService(
@@ -23,11 +24,13 @@ public class PrematriculationService : IPrematriculationService
         IAcademicYearService academicYearService,
         IEnrollmentPlacementService enrollmentPlacementService,
         IEmailService? emailService = null,
-        IMessagingService? messagingService = null)
+        IMessagingService? messagingService = null,
+        IRehabilitationGate? rehabilitation = null)
     {
         _context = context;
         _logger = logger;
         _academicYearService = academicYearService;
+        _rehabilitation = rehabilitation;
         _enrollmentPlacementService = enrollmentPlacementService;
         _emailService = emailService;
         _messagingService = messagingService;
@@ -319,7 +322,12 @@ public class PrematriculationService : IPrematriculationService
         if (!isNewStudent)
         {
             failedSubjects = await GetFailedSubjectsCountAsync(dto.StudentId);
-            academicConditionValid = failedSubjects <= 3;
+            var rehab = _rehabilitation == null || period.AcademicYearId is not Guid rehabYear
+                ? null
+                : await _rehabilitation.DecideAsync(schoolId, rehabYear, dto.StudentId);
+            if (rehab is { Applies: true, Block: true })
+                throw new Exception(rehab.Message ?? "La rehabilitación académica no permite esta prematrícula.");
+            academicConditionValid = rehab is { Applies: true, Promotes: true } || failedSubjects <= 3;
             if (!academicConditionValid)
                 throw new Exception($"El estudiante no puede participar en la prematrícula por exceder el límite de materias reprobadas ({failedSubjects} materias reprobadas, máximo permitido: 3)");
         }

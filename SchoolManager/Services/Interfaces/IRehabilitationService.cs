@@ -1,0 +1,76 @@
+using SchoolManager.Models;
+using SchoolManager.Services.Helpers;
+
+namespace SchoolManager.Services.Interfaces;
+
+public interface IRehabilitationService
+{
+    Task<RehabilitationPolicy?> ActivePolicyAsync(Guid schoolId, Guid academicYearId);
+    Task<RehabilitationEditor> EditorAsync(Guid schoolId, Guid academicYearId);
+    Task<RehabilitationPolicy> SaveDraftAsync(Guid schoolId, Guid actorId, RehabDraft draft);
+    Task ActivateAsync(Guid schoolId, Guid actorId, Guid policyId);
+    Task<IReadOnlyList<RehabStudentRow>> PreviewAsync(Guid schoolId, Guid academicYearId);
+    Task<Guid> OpenAsync(Guid schoolId, Guid actorId, Guid academicYearId, Guid studentId);
+    Task<RehabCaseView?> CaseAsync(Guid schoolId, Guid caseId);
+    Task RecordAttemptAsync(Guid schoolId, Guid actorId, Guid subjectLineId, decimal score, int expectedVersion);
+    Task CorrectAttemptAsync(Guid schoolId, Guid actorId, Guid attemptId, decimal score, string reason, int expectedVersion);
+    Task CloseAsync(Guid schoolId, Guid actorId, Guid caseId, int expectedVersion);
+}
+
+public interface IRehabilitationGate
+{
+    Task<RehabEnrollmentDecision> DecideAsync(Guid schoolId, Guid academicYearId, Guid studentId);
+}
+
+public sealed record RehabEnrollmentDecision(bool Applies, bool Promotes, bool Block, string? Message);
+
+public sealed class RehabDraft
+{
+    public Guid AcademicYearId { get; set; }
+    public string EligibleCounts { get; set; } = "1,2,3";
+    public string OutOfRangeOutcome { get; set; } = "Repitencia";
+    public bool AllGrades { get; set; }
+    public string? GradeNames { get; set; }
+    public bool AllShifts { get; set; }
+    public string? ShiftNames { get; set; }
+    public int AttemptsPerSubject { get; set; } = 1;
+    public string? AttemptWindowsJson { get; set; }
+    public string PartialMode { get; set; } = "Repitencia";
+    public int MaxPendingToPromote { get; set; }
+    public bool CarryPending { get; set; }
+    public decimal PassingGrade { get; set; } = 3.0m;
+    public string OfficialMode { get; set; } = "MostrarAmbas";
+    public decimal? PublishedCap { get; set; }
+}
+
+public sealed class RehabilitationEditor
+{
+    public Guid AcademicYearId { get; set; }
+    public string YearName { get; set; } = "";
+    public RehabilitationPolicy? Active { get; set; }
+    public RehabilitationPolicy? Draft { get; set; }
+    public IReadOnlyList<string> Grades { get; set; } = [];
+    public IReadOnlyList<string> Shifts { get; set; } = [];
+    public IReadOnlyList<RehabilitationAudit> Audits { get; set; } = [];
+}
+
+public sealed class RehabStudentRow
+{
+    public Guid StudentId { get; set; }
+    public string Name { get; set; } = "";
+    public string Grade { get; set; } = "";
+    public string Shift { get; set; } = "";
+    public string Outcome { get; set; } = "";
+    public int Failed { get; set; }
+    public string Reason { get; set; } = "";
+    public Guid? CaseId { get; set; }
+    public string? CaseStatus { get; set; }
+    public int? PolicyVersion { get; set; }
+}
+
+public sealed class RehabCaseView
+{
+    public RehabilitationCase Case { get; set; } = null!;
+    public string StudentName { get; set; } = "";
+    public bool CanEdit { get; set; }
+}

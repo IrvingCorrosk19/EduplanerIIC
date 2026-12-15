@@ -12,11 +12,13 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
 {
     private readonly SchoolDbContext _context;
     private readonly ITimeZoneService? _schoolClock;
+    private readonly IRehabilitationGate? _rehabilitation;
 
-    public EnrollmentPlacementService(SchoolDbContext context, ITimeZoneService? schoolClock = null)
+    public EnrollmentPlacementService(SchoolDbContext context, ITimeZoneService? schoolClock = null, IRehabilitationGate? rehabilitation = null)
     {
         _context = context;
         _schoolClock = schoolClock;
+        _rehabilitation = rehabilitation;
     }
 
     private DateOnly SchoolToday() =>
@@ -925,6 +927,17 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             groupById.TryGetValue(origin.GroupId, out var originGroup);
             failedMap.TryGetValue(studentId, out var failedSubjects);
             var promotes = EnrollmentAcademicRules.Promotes(failedSubjects);
+            if (_rehabilitation != null)
+            {
+                var decision = await _rehabilitation.DecideAsync(request.SchoolId, request.OriginYearId, studentId);
+                if (decision.Applies && decision.Block)
+                {
+                    rows.Add(Excluded(studentId, fullName, document, decision.Message ?? "Rehabilitación académica pendiente."));
+                    continue;
+                }
+                if (decision.Applies)
+                    promotes = decision.Promotes;
+            }
             string destGradeName;
             if (promotes)
             {

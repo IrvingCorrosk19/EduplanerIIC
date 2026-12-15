@@ -1,0 +1,88 @@
+@model SchoolManager.Services.Interfaces.RehabCaseView
+@{
+    ViewData["Title"] = "Expediente de rehabilitación";
+    Layout = "_AdminLayout";
+    var item = Model.Case;
+}
+<div class="ks-dir ks-crud">
+    <p><a href="@Url.Action("Index", new { yearId = item.AcademicYearId })">Volver</a></p>
+    <h1>@Model.StudentName</h1>
+    <p>Estado: <strong>@item.Status</strong>. Política versión @item.PolicyVersion. Expediente @item.StateVersion.</p>
+    <p>@item.Reason</p>
+    @if (item.Transferred)
+    {
+        <p class="alert alert-warning">@SchoolManager.Services.Helpers.RehabilitationRules.BulletinBlockedReason</p>
+    }
+    @foreach (var subject in item.Subjects)
+    {
+        <section class="border rounded p-3 mb-3">
+            <h2>@subject.SubjectName</h2>
+            <p>Nota original: @(subject.OriginalGrade?.ToString("0.0") ?? "sin nota"). Nota oficial: @(subject.OfficialGrade?.ToString("0.0") ?? "pendiente"). @(subject.Passed ? "Aprobada" : "Reprobada"). @(subject.Carried ? "Pasa al año siguiente." : "")</p>
+            <ul>
+            @foreach (var attempt in subject.Attempts.OrderBy(a => a.AttemptNumber))
+            {
+                <li>
+                    Intento @attempt.AttemptNumber: @(attempt.Score?.ToString("0.0") ?? "vacío")
+                    @foreach (var correction in attempt.Corrections.OrderBy(c => c.At))
+                    {
+                        <div class="small">Corrección @correction.At.ToString("dd/MM/yyyy HH:mm") UTC: @correction.PreviousScore → @correction.NewScore. @correction.Reason</div>
+                    }
+                    @if (Model.CanEdit && item.ClosedAt == null)
+                    {
+                        <form class="d-inline correct-form">
+                            <input type="hidden" name="attemptId" value="@attempt.Id" />
+                            <input name="score" class="form-control d-inline w-auto" placeholder="Nueva nota" />
+                            <input name="reason" class="form-control d-inline w-auto" placeholder="Motivo" />
+                            <button class="btn btn-sm btn-outline-secondary">Corregir</button>
+                        </form>
+                    }
+                </li>
+            }
+            </ul>
+            @if (Model.CanEdit && item.ClosedAt == null)
+            {
+                <form class="attempt-form">
+                    <input type="hidden" name="subjectLineId" value="@subject.Id" />
+                    <input name="score" class="form-control d-inline w-auto" placeholder="Nota del intento" />
+                    <button class="btn btn-sm btn-primary">Registrar intento</button>
+                </form>
+            }
+        </section>
+    }
+    @if (Model.CanEdit && item.ClosedAt == null)
+    {
+        <button type="button" class="btn btn-primary" id="btnClose">Cerrar expediente</button>
+    }
+</div>
+@section Scripts {
+<script>
+(function () {
+    const token = document.querySelector('input[name="__RequestVerificationToken"]');
+    const holder = document.createElement('form');
+    holder.innerHTML = '@Html.AntiForgeryToken()';
+    document.body.appendChild(holder);
+    const antiforgery = holder.querySelector('input').value;
+    const version = @item.StateVersion;
+    async function post(url, fields) {
+        const body = new URLSearchParams(fields);
+        body.set('expectedVersion', version);
+        body.set('__RequestVerificationToken', antiforgery);
+        const res = await fetch(url, { method: 'POST', body });
+        const json = await res.json();
+        if (!json.success) alert(json.message);
+        else location.reload();
+    }
+    document.querySelectorAll('.attempt-form').forEach(form => form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        post('@Url.Action("Attempt")', { subjectLineId: form.subjectLineId.value, score: form.score.value });
+    }));
+    document.querySelectorAll('.correct-form').forEach(form => form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        post('@Url.Action("Correct")', { attemptId: form.attemptId.value, score: form.score.value, reason: form.reason.value });
+    }));
+    document.getElementById('btnClose')?.addEventListener('click', function () {
+        post('@Url.Action("Close")', { caseId: '@item.Id' });
+    });
+})();
+</script>
+}

@@ -1,0 +1,177 @@
+@model SchoolManager.Controllers.RehabilitationPage
+@{
+    ViewData["Title"] = "Rehabilitación";
+    Layout = "_AdminLayout";
+    var editor = Model.Editor;
+}
+<div class="ks-dir ks-crud ks-list">
+    <h1>Rehabilitación académica</h1>
+    <p class="text-muted">La política nace en borrador y solo aplica a este colegio y a este año después de activarla. La recuperación trimestral del libro no cambia.</p>
+    <form method="get" class="mb-3">
+        <label for="yearId">Año lectivo</label>
+        <select id="yearId" name="yearId" class="form-select" onchange="this.form.submit()">
+            @foreach (var year in Model.Years)
+            {
+                <option value="@year.Id" selected="@(year.Id == Model.YearId)">@year.Name</option>
+            }
+        </select>
+    </form>
+    @if (editor != null)
+    {
+        <p>Activa: <strong>@(editor.Active == null ? "ninguna" : $"versión {editor.Active.Version}")</strong>. Borrador: <strong>@(editor.Draft == null ? "ninguno" : $"versión {editor.Draft.Version}")</strong>.</p>
+        @if (Model.CanConfigure)
+        {
+            var source = editor.Draft ?? editor.Active;
+            <form id="policyForm" class="border rounded p-3 mb-4">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="AcademicYearId" value="@Model.YearId" />
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label>Conteos admitidos</label>
+                        <input class="form-control" name="EligibleCounts" value="@(source?.EligibleCounts ?? "1,2,3")" />
+                    </div>
+                    <div class="col-md-4">
+                        <label>Fuera de rango</label>
+                        <select class="form-select" name="OutOfRangeOutcome">
+                            <option value="Repitencia" selected="@((source?.OutOfRangeOutcome ?? "Repitencia") == "Repitencia")">Repitencia</option>
+                            <option value="RevisionAcademica" selected="@(source?.OutOfRangeOutcome == "RevisionAcademica")">Revisión académica</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label>Nota mínima</label>
+                        <input class="form-control" name="PassingGrade" value="@(source?.PassingGrade.ToString("0.0") ?? "3.0")" />
+                    </div>
+                    <div class="col-md-4">
+                        <label>Oportunidades por materia</label>
+                        <input class="form-control" name="AttemptsPerSubject" type="number" min="1" max="4" value="@(source?.AttemptsPerSubject ?? 1)" />
+                    </div>
+                    <div class="col-md-8">
+                        <label>Ventanas (1|aaaa-mm-dd|aaaa-mm-dd;2|...)</label>
+                        <input class="form-control" name="AttemptWindowsJson" value="@source?.AttemptWindowsJson" />
+                    </div>
+                    <div class="col-md-4">
+                        <label>Aprobación parcial</label>
+                        <select class="form-select" name="PartialMode">
+                            <option value="PromocionConPendientes" selected="@((source?.PartialMode ?? "PromocionConPendientes") == "PromocionConPendientes")">Promoción con pendientes</option>
+                            <option value="OtraOportunidad" selected="@(source?.PartialMode == "OtraOportunidad")">Otra oportunidad</option>
+                            <option value="Repitencia" selected="@(source?.PartialMode == "Repitencia")">Repitencia</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label>Máximo de pendientes</label>
+                        <input class="form-control" name="MaxPendingToPromote" type="number" min="0" value="@(source?.MaxPendingToPromote ?? 0)" />
+                    </div>
+                    <div class="col-md-4">
+                        <label>Nota oficial</label>
+                        <select class="form-select" name="OfficialMode">
+                            <option value="MostrarAmbas" selected="@((source?.OfficialMode ?? "MostrarAmbas") == "MostrarAmbas")">Mostrar original y rehabilitación</option>
+                            <option value="RehabilitacionAprobada" selected="@(source?.OfficialMode == "RehabilitacionAprobada")">Usar la rehabilitación aprobada</option>
+                            <option value="TopePublicado" selected="@(source?.OfficialMode == "TopePublicado")">Aplicar tope a la nota publicada</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label>Tope publicado</label>
+                        <input class="form-control" name="PublishedCap" value="@source?.PublishedCap" />
+                    </div>
+                    <div class="col-md-4 form-check mt-4">
+                        <input class="form-check-input" type="checkbox" name="AllGrades" value="true" @((source?.AllGrades ?? true) ? "checked" : null) id="allGrades" />
+                        <label for="allGrades">Todos los grados</label>
+                    </div>
+                    <div class="col-md-8">
+                        <label>Grados, si no son todos</label>
+                        <input class="form-control" name="GradeNames" value="@source?.GradeNames" placeholder="@string.Join(", ", editor.Grades)" />
+                    </div>
+                    <div class="col-md-4 form-check">
+                        <input class="form-check-input" type="checkbox" name="AllShifts" value="true" @((source?.AllShifts ?? true) ? "checked" : null) id="allShifts" />
+                        <label for="allShifts">Todas las jornadas</label>
+                    </div>
+                    <div class="col-md-4">
+                        <input class="form-check-input" type="checkbox" name="CarryPending" value="true" @((source?.CarryPending ?? false) ? "checked" : null) id="carry" />
+                        <label for="carry">Las pendientes pasan al año siguiente</label>
+                    </div>
+                    <div class="col-md-8">
+                        <label>Jornadas, si no son todas</label>
+                        <input class="form-control" name="ShiftNames" value="@source?.ShiftNames" placeholder="@string.Join(", ", editor.Shifts)" />
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">Guardar borrador</button>
+                @if (editor.Draft != null)
+                {
+                    <button type="button" class="btn btn-outline-primary mt-3" id="btnActivate" data-id="@editor.Draft.Id">Activar versión @editor.Draft.Version</button>
+                }
+            </form>
+        }
+        <h2>Resultado verificable</h2>
+        <p class="text-muted">La nota anual es el promedio truncado de las notas trimestrales del libro. Una materia sin nota queda en revisión y no se aprueba.</p>
+        <table class="table" id="rehabStudents">
+            <thead><tr><th>Estudiante</th><th>Grado</th><th>Jornada</th><th>Reprobadas</th><th>Resultado</th><th>Versión</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Students)
+            {
+                <tr>
+                    <td>@row.Name</td>
+                    <td>@row.Grade</td>
+                    <td>@row.Shift</td>
+                    <td>@row.Failed</td>
+                    <td>@row.Outcome <div class="small text-muted">@row.Reason</div></td>
+                    <td>@row.PolicyVersion</td>
+                    <td>
+                        @if (row.CaseId != null)
+                        {
+                            <a href="@Url.Action("Case", new { id = row.CaseId })">Expediente</a>
+                        }
+                        else if (Model.CanEdit && editor.Active != null)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-primary btn-open" data-student="@row.StudentId">Abrir</button>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <h2>Auditoría</h2>
+        <ul>
+        @foreach (var audit in editor.Audits)
+        {
+            <li>@audit.At.ToString("dd/MM/yyyy HH:mm") UTC — @audit.Action — @audit.Detail</li>
+        }
+        </ul>
+    }
+</div>
+@section Scripts {
+<script>
+(function () {
+    const token = document.querySelector('#policyForm input[name="__RequestVerificationToken"]')?.value;
+    const form = document.getElementById('policyForm');
+    if (form) {
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const body = new URLSearchParams(new FormData(form));
+            const res = await fetch('@Url.Action("SaveDraft")', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+            const json = await res.json();
+            alert(json.message || 'Listo');
+            if (json.success) location.reload();
+        });
+    }
+    document.getElementById('btnActivate')?.addEventListener('click', async function () {
+        const body = new URLSearchParams();
+        body.set('id', this.dataset.id);
+        body.set('__RequestVerificationToken', token);
+        const res = await fetch('@Url.Action("Activate")', { method: 'POST', body });
+        const json = await res.json();
+        alert(json.message || 'Listo');
+        if (json.success) location.reload();
+    });
+    document.querySelectorAll('.btn-open').forEach(btn => btn.addEventListener('click', async function () {
+        const body = new URLSearchParams();
+        body.set('yearId', '@Model.YearId');
+        body.set('studentId', this.dataset.student);
+        body.set('__RequestVerificationToken', token || document.querySelector('input[name="__RequestVerificationToken"]')?.value || '');
+        const res = await fetch('@Url.Action("Open")', { method: 'POST', body });
+        const json = await res.json();
+        if (json.success) location.href = '@Url.Action("Case")/' + json.id;
+        else alert(json.message);
+    }));
+})();
+</script>
+}

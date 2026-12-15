@@ -1,0 +1,537 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using SchoolManager.Models;
+using SchoolManager.Services.Helpers;
+using SchoolManager.Services.Interfaces;
+
+namespace SchoolManager.Services.Implementations;
+
+public class RehabilitationService : IRehabilitationService, IRehabilitationGate
+{
+    private readonly SchoolDbContext _context;
+
+    public RehabilitationService(SchoolDbContext context) => _context = context;
+
+    public Task<RehabilitationPolicy?> ActivePolicyAsync(Guid schoolId, Guid academicYearId) =>
+        _context.RehabilitationPolicies.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.SchoolId == schoolId && p.AcademicYearId == academicYearId && p.Status == RehabilitationRulesStatus.Active);
+
+    public async Task<RehabilitationEditor> EditorAsync(Guid schoolId, Guid academicYearId)
+    {
+        var year = await OwnYear(schoolId, academicYearId);
+        var policies = await _context.RehabilitationPolicies.AsNoTracking()
+            .Where(p => p.SchoolId == schoolId && p.AcademicYearId == academicYearId)
+            .OrderByDescending(p => p.Version)
+            .ToListAsync();
+        var grades = await _context.GradeLevels.AsNoTracking()
+            .Where(g => g.SchoolId == schoolId)
+            .Select(g => g.Name)
+            .ToListAsync();
+        var shifts = await _context.Shifts.AsNoTracking()
+            .Where(s => s.SchoolId == schoolId)
+            .Select(s => s.Name)
+            .ToListAsync();
+        var audits = await _context.RehabilitationAudits.AsNoTracking()
+            .Where(a => a.SchoolId == schoolId)
+            .OrderByDescending(a => a.At)
+            .Take(30)
+            .ToListAsync();
+        return new RehabilitationEditor
+        {
+            AcademicYearId = year.Id,
+            YearName = year.Name,
+            Active = policies.FirstOrDefault(p => p.Status == RehabilitationRulesStatus.Active),
+            Draft = policies.FirstOrDefault(p => p.Status == RehabilitationRulesStatus.Draft),
+            Grades = grades.Distinct().OrderBy(n => n).ToList(),
+            Shifts = shifts.Distinct().OrderBy(n => n).ToList(),
+            Audits = audits
+        };
+    }
+
+    public async Task<RehabilitationPolicy> SaveDraftAsync(Guid schoolId, Guid actorId, RehabDraft draft)
+    {
+        ValidateDraft(draft);
+        await OwnYear(schoolId, draft.AcademicYearId);
+        var latest = await _context.RehabilitationPolicies
+            .Where(p => p.SchoolId == schoolId && p.AcademicYearId == draft.AcademicYearId)
+            .OrderByDescending(p => p.Version)
+            .FirstOrDefaultAsync();
+        var existingDraft = await _context.RehabilitationPolicies
+            .FirstOrDefaultAsync(p => p.SchoolId == schoolId && p.AcademicYearId == draft.AcademicYearId && p.Status == RehabilitationRulesStatus.Draft);
+        var entity = existingDraft ?? new RehabilitationPolicy
+        {
+            Id = Guid.NewGuid(),
+            SchoolId = schoolId,
+            AcademicYearId = draft.AcademicYearId,
+            Version = (latest?.Version ?? 0) + 1,
+            Status = RehabilitationRulesStatus.Draft,
+            CreatedAt = DateTime.UtcNow,
+            CreatedBy = actorId
+        };
+        Copy(draft, entity);
+        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedBy = actorId;
+        if (existingDraft == null)
+            _context.RehabilitationPolicies.Add(entity);
+        await Audit(schoolId, actorId, entity.Id, null, "Guardar borrador", $"Versión {entity.Version}. Conteos {entity.EligibleCounts}.");
+        await _context.SaveChangesAsync();
+        return entity;
+    }
+
+    public async Task ActivateAsync(Guid schoolId, Guid actorId, Guid policyId)
+    {
+        var policy = await _context.RehabilitationPolicies.FirstOrDefaultAsync(p => p.Id == policyId && p.SchoolId == schoolId)
+            ?? throw new InvalidOperationException("La política no pertenece a este colegio.");
+        if (policy.Status != RehabilitationRulesStatus.Draft)
+            throw new InvalidOperationException("Solo un borrador puede activarse.");
+        var current = await _context.RehabilitationPolicies
+            .Where(p => p.SchoolId == schoolId && p.AcademicYearId == policy.AcademicYearId && p.Status == RehabilitationRulesStatus.Active)
+            .ToListAsync();
+        await using var tx = await _context.Database.BeginTransactionAsync();
+        foreach (var old in current)
+        {
+            old.Status = RehabilitationRulesStatus.Retired;
+            old.UpdatedAt = DateTime.UtcNow;
+            old.UpdatedBy = actorId;
+        }
+        if (current.Count > 0)
+            await _context.SaveChangesAsync();
+        policy.Status = RehabilitationRulesStatus.Active;
+        policy.ActivatedAt = DateTime.UtcNow;
+        policy.ActivatedBy = actorId;
+        policy.UpdatedAt = DateTime.UtcNow;
+        policy.UpdatedBy = actorId;
+        await Audit(schoolId, actorId, policy.Id, null, "Activar política", $"Versión {policy.Version} activa. Los expedientes abiertos conservan su versión.");
+        await _context.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
+    public async Task<IReadOnlyList<RehabStudentRow>> PreviewAsync(Guid schoolId, Guid academicYearId)
+    {
+        await OwnYear(schoolId, academicYearId);
+        var active = await ActivePolicyAsync(schoolId, academicYearId);
+        var students = await LoadRoster(schoolId, academicYearId);
+        var cases = await _context.RehabilitationCases.AsNoTracking()
+            .Where(c => c.SchoolId == schoolId && c.AcademicYearId == academicYearId)
+            .ToListAsync();
+        var rows = new List<RehabStudentRow>();
+        foreach (var student in students)
+        {
+            var existing = cases.FirstOrDefault(c => c.StudentId == student.StudentId);
+            var opening = active == null
+                ? DescribeInactive(student)
+                : RehabilitationRules.Open(ToRule(active), student.Grade, student.Shift, student.Subjects, student.Transferred);
+            rows.Add(new RehabStudentRow
+            {
+                StudentId = student.StudentId,
+                Name = student.Name,
+                Grade = student.Grade,
+                Shift = student.Shift,
+                Outcome = existing?.Status ?? opening.Outcome,
+                Failed = existing?.FailedCount ?? opening.FailedCount,
+                Reason = existing?.Reason ?? opening.Reason,
+                CaseId = existing?.Id,
+                CaseStatus = existing?.Status,
+                PolicyVersion = existing?.PolicyVersion ?? active?.Version
+            });
+        }
+        return rows;
+    }
+
+    public async Task<Guid> OpenAsync(Guid schoolId, Guid actorId, Guid academicYearId, Guid studentId)
+    {
+        var active = await ActivePolicyAsync(schoolId, academicYearId)
+            ?? throw new InvalidOperationException("No hay una política activa para este año.");
+        var roster = (await LoadRoster(schoolId, academicYearId)).FirstOrDefault(s => s.StudentId == studentId)
+            ?? throw new InvalidOperationException("El estudiante no tiene matrícula en este colegio y año.");
+        var opening = RehabilitationRules.Open(ToRule(active), roster.Grade, roster.Shift, roster.Subjects, roster.Transferred);
+        if (opening.Outcome != RehabilitationRules.Pending && opening.Outcome != RehabilitationRules.Review && opening.Outcome != RehabilitationRules.Repeat)
+            throw new InvalidOperationException(opening.Reason);
+
+        var existing = await _context.RehabilitationCases
+            .FirstOrDefaultAsync(c => c.SchoolId == schoolId && c.AcademicYearId == academicYearId && c.StudentId == studentId);
+        if (existing != null)
+            return existing.Id;
+
+        var now = DateTime.UtcNow;
+        var rehabCase = new RehabilitationCase
+        {
+            Id = Guid.NewGuid(),
+            SchoolId = schoolId,
+            AcademicYearId = academicYearId,
+            StudentId = studentId,
+            PolicyId = active.Id,
+            PolicyVersion = active.Version,
+            Status = opening.Outcome,
+            FailedCount = opening.FailedCount,
+            StateVersion = 1,
+            Reason = opening.Reason,
+            Transferred = roster.Transferred,
+            CreatedAt = now,
+            CreatedBy = actorId
+        };
+        if (opening.Outcome != RehabilitationRules.Pending)
+        {
+            rehabCase.ClosedAt = now;
+            rehabCase.ClosedBy = actorId;
+        }
+        _context.RehabilitationCases.Add(rehabCase);
+        foreach (var subject in opening.FailedSubjects)
+        {
+            _context.RehabilitationSubjectLines.Add(new RehabilitationSubjectLine
+            {
+                Id = Guid.NewGuid(),
+                CaseId = rehabCase.Id,
+                SubjectName = subject.Name,
+                OriginalGrade = subject.Annual,
+                Passed = false,
+                Carried = false
+            });
+        }
+        await Audit(schoolId, actorId, active.Id, rehabCase.Id, "Abrir expediente", $"Versión {active.Version}. {opening.Outcome}. {opening.Reason}");
+        await _context.SaveChangesAsync();
+        return rehabCase.Id;
+    }
+
+    public async Task<RehabCaseView?> CaseAsync(Guid schoolId, Guid caseId)
+    {
+        var rehabCase = await _context.RehabilitationCases.AsNoTracking()
+            .Include(c => c.Subjects).ThenInclude(s => s.Attempts).ThenInclude(a => a.Corrections)
+            .Include(c => c.Student)
+            .FirstOrDefaultAsync(c => c.Id == caseId && c.SchoolId == schoolId);
+        if (rehabCase == null)
+            return null;
+        return new RehabCaseView
+        {
+            Case = rehabCase,
+            StudentName = rehabCase.Student == null ? "" : $"{rehabCase.Student.LastName}, {rehabCase.Student.Name}"
+        };
+    }
+
+    public async Task RecordAttemptAsync(Guid schoolId, Guid actorId, Guid subjectLineId, decimal score, int expectedVersion)
+    {
+        await Mutate(schoolId, actorId, subjectLineId, expectedVersion, async (rehabCase, line, policy) =>
+        {
+            var used = line.Attempts.Count;
+            if (used >= policy.AttemptsPerSubject)
+                throw new InvalidOperationException("No quedan oportunidades para esta materia.");
+            EnsureWindow(policy, used + 1);
+            var truncated = RehabilitationRules.TruncateOneDecimal(score);
+            _context.RehabilitationAttempts.Add(new RehabilitationAttempt
+            {
+                Id = Guid.NewGuid(),
+                SubjectLineId = line.Id,
+                AttemptNumber = used + 1,
+                Score = truncated,
+                RecordedAt = DateTime.UtcNow,
+                RecordedBy = actorId
+            });
+            await Audit(schoolId, actorId, policy.Id, rehabCase.Id, "Registrar intento", $"{line.SubjectName} intento {used + 1}: {truncated:0.0}");
+        });
+    }
+
+    public async Task CorrectAttemptAsync(Guid schoolId, Guid actorId, Guid attemptId, decimal score, string reason, int expectedVersion)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new InvalidOperationException("La corrección exige un motivo.");
+        var attempt = await _context.RehabilitationAttempts.Include(a => a.SubjectLine)
+            .FirstOrDefaultAsync(a => a.Id == attemptId)
+            ?? throw new InvalidOperationException("El intento no existe.");
+        await Mutate(schoolId, actorId, attempt.SubjectLineId, expectedVersion, async (rehabCase, line, policy) =>
+        {
+            var previous = attempt.Score;
+            var truncated = RehabilitationRules.TruncateOneDecimal(score);
+            attempt.Score = truncated;
+            _context.RehabilitationCorrections.Add(new RehabilitationCorrection
+            {
+                Id = Guid.NewGuid(),
+                AttemptId = attempt.Id,
+                PreviousScore = previous,
+                NewScore = truncated,
+                ActorId = actorId,
+                At = DateTime.UtcNow,
+                Reason = reason.Trim()
+            });
+            await Audit(schoolId, actorId, policy.Id, rehabCase.Id, "Corregir intento", $"{line.SubjectName}: {previous:0.0} → {truncated:0.0}. {reason.Trim()}");
+        });
+    }
+
+    public async Task CloseAsync(Guid schoolId, Guid actorId, Guid caseId, int expectedVersion)
+    {
+        var rehabCase = await LoadMutable(schoolId, caseId);
+        if (rehabCase.StateVersion != expectedVersion)
+            throw new InvalidOperationException("Otro usuario ya modificó este expediente. Recargue antes de cerrar.");
+        if (rehabCase.Status != RehabilitationRules.Pending && rehabCase.Status != RehabilitationRules.AnotherAttempt)
+            throw new InvalidOperationException("El expediente ya tiene un resultado.");
+        var policy = await _context.RehabilitationPolicies.FirstAsync(p => p.Id == rehabCase.PolicyId && p.SchoolId == schoolId);
+        var progress = rehabCase.Subjects.Select(s => new RehabSubjectProgress
+        {
+            Name = s.SubjectName,
+            Original = s.OriginalGrade,
+            Attempts = s.Attempts.OrderBy(a => a.AttemptNumber).Select(a => a.Score).ToList()
+        }).ToList();
+        var closed = RehabilitationRules.Close(ToRule(policy, true), progress, rehabCase.Transferred);
+        if (closed.Outcome == RehabilitationRules.AnotherAttempt)
+        {
+            rehabCase.Status = RehabilitationRules.AnotherAttempt;
+            rehabCase.Reason = closed.Reason;
+        }
+        else
+        {
+            rehabCase.Status = closed.Outcome;
+            rehabCase.Reason = closed.Reason;
+            rehabCase.ClosedAt = DateTime.UtcNow;
+            rehabCase.ClosedBy = actorId;
+        }
+        foreach (var line in rehabCase.Subjects)
+        {
+            var match = closed.Subjects.First(s => s.Name == line.SubjectName);
+            line.OfficialGrade = match.Official;
+            line.Passed = match.Passed;
+            line.Carried = match.Carried && closed.Outcome == RehabilitationRules.PromotedPending;
+        }
+        rehabCase.StateVersion++;
+        await Audit(schoolId, actorId, policy.Id, rehabCase.Id, "Cerrar expediente", closed.Outcome + ". " + closed.Reason);
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("Otro usuario cerró este expediente al mismo tiempo.");
+        }
+    }
+
+    public async Task<RehabEnrollmentDecision> DecideAsync(Guid schoolId, Guid academicYearId, Guid studentId)
+    {
+        var active = await ActivePolicyAsync(schoolId, academicYearId);
+        var existing = await _context.RehabilitationCases.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.SchoolId == schoolId && c.AcademicYearId == academicYearId && c.StudentId == studentId);
+        if (existing != null)
+            return FromStatus(existing.Status, existing.Reason);
+        if (active == null)
+            return new RehabEnrollmentDecision(false, false, false, null);
+
+        var roster = (await LoadRoster(schoolId, academicYearId)).FirstOrDefault(s => s.StudentId == studentId);
+        if (roster == null)
+            return new RehabEnrollmentDecision(false, false, false, null);
+        var opening = RehabilitationRules.Open(ToRule(active), roster.Grade, roster.Shift, roster.Subjects, roster.Transferred);
+        if (opening.Outcome == RehabilitationRules.Regular || opening.Outcome == RehabilitationRules.OutOfScope)
+            return new RehabEnrollmentDecision(false, false, false, null);
+        if (opening.Outcome == RehabilitationRules.Pending)
+            return new RehabEnrollmentDecision(true, false, true, "Hay una política de rehabilitación activa. Tres materias reprobadas no promocionan hasta cerrar el expediente.");
+        return FromStatus(opening.Outcome, opening.Reason);
+    }
+
+    private async Task Mutate(Guid schoolId, Guid actorId, Guid subjectLineId, int expectedVersion, Func<RehabilitationCase, RehabilitationSubjectLine, RehabilitationPolicy, Task> action)
+    {
+        var line = await _context.RehabilitationSubjectLines.Include(s => s.Attempts)
+            .FirstOrDefaultAsync(s => s.Id == subjectLineId)
+            ?? throw new InvalidOperationException("La materia no existe.");
+        var rehabCase = await LoadMutable(schoolId, line.CaseId);
+        if (rehabCase.StateVersion != expectedVersion)
+            throw new InvalidOperationException("Otro usuario ya modificó este expediente.");
+        if (rehabCase.ClosedAt != null)
+            throw new InvalidOperationException("El expediente está cerrado.");
+        var policy = await _context.RehabilitationPolicies.FirstAsync(p => p.Id == rehabCase.PolicyId && p.SchoolId == schoolId);
+        await action(rehabCase, line, policy);
+        rehabCase.StateVersion++;
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("Otro usuario guardó este expediente al mismo tiempo.");
+        }
+        catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("ux_rehab_attempt_number") == true)
+        {
+            throw new InvalidOperationException("Ese intento ya fue registrado.");
+        }
+    }
+
+    private async Task<RehabilitationCase> LoadMutable(Guid schoolId, Guid caseId) =>
+        await _context.RehabilitationCases
+            .Include(c => c.Subjects).ThenInclude(s => s.Attempts)
+            .FirstOrDefaultAsync(c => c.Id == caseId && c.SchoolId == schoolId)
+        ?? throw new InvalidOperationException("El expediente no pertenece a este colegio.");
+
+    private static RehabOpening DescribeInactive(RosterStudent student)
+    {
+        var failed = student.Subjects.Count(s => s.Annual is decimal annual && annual < 3.0m);
+        var incomplete = student.Subjects.Any(s => s.Annual is null);
+        var reason = incomplete
+            ? "No hay política activa. Hay materias sin nota; no se clasifican como aprobadas."
+            : "No hay política activa. Sigue el flujo regular.";
+        return new RehabOpening(RehabilitationRules.Regular, failed, reason, [], student.Transferred);
+    }
+
+    private static RehabEnrollmentDecision FromStatus(string status, string? reason) => status switch
+    {
+        RehabilitationRules.Promoted or RehabilitationRules.PromotedPending or RehabilitationRules.Regular
+            => new RehabEnrollmentDecision(true, true, false, reason),
+        RehabilitationRules.Pending or RehabilitationRules.AnotherAttempt or RehabilitationRules.Review
+            => new RehabEnrollmentDecision(true, false, true, reason),
+        RehabilitationRules.Repeat => new RehabEnrollmentDecision(true, false, true, reason ?? "Repitencia."),
+        _ => new RehabEnrollmentDecision(false, false, false, null)
+    };
+
+    private async Task<AcademicYear> OwnYear(Guid schoolId, Guid yearId) =>
+        await _context.AcademicYears.FirstOrDefaultAsync(y => y.Id == yearId && y.SchoolId == schoolId)
+        ?? throw new InvalidOperationException("El año lectivo no pertenece a este colegio.");
+
+    private async Task<List<RosterStudent>> LoadRoster(Guid schoolId, Guid academicYearId)
+    {
+        var assignments = await _context.StudentAssignments.AsNoTracking()
+            .Include(a => a.Grade)
+            .Include(a => a.Group).ThenInclude(g => g.ShiftNavigation)
+            .Where(a => a.AcademicYearId == academicYearId)
+            .ToListAsync();
+        var byStudent = assignments.GroupBy(a => a.StudentId).ToList();
+        var ids = byStudent.Select(g => g.Key).ToList();
+        var users = await _context.Users.AsNoTracking().Where(u => ids.Contains(u.Id) && u.SchoolId == schoolId).ToListAsync();
+        var scores = await _context.StudentActivityScores.AsNoTracking()
+            .Include(s => s.Activity).ThenInclude(a => a!.Subject)
+            .Where(s => ids.Contains(s.StudentId) && s.AcademicYearId == academicYearId && s.Activity != null)
+            .ToListAsync();
+        var rows = new List<RosterStudent>();
+        foreach (var group in byStudent)
+        {
+            var user = users.FirstOrDefault(u => u.Id == group.Key);
+            if (user == null)
+                continue;
+            var current = group.OrderByDescending(a => a.IsActive).ThenByDescending(a => a.CreatedAt).First();
+            var subjects = BuildSubjects(scores.Where(s => s.StudentId == group.Key));
+            rows.Add(new RosterStudent(
+                group.Key,
+                $"{user.LastName}, {user.Name}",
+                current.Grade?.Name ?? "",
+                current.Group?.ShiftNavigation?.Name ?? current.Group?.Shift ?? "",
+                group.Select(a => a.GroupId).Distinct().Count() > 1,
+                subjects));
+        }
+        return rows;
+    }
+
+    private static List<RehabSubjectInput> BuildSubjects(IEnumerable<StudentActivityScore> scores)
+    {
+        var list = scores.Where(s => s.Activity?.SubjectId != null).ToList();
+        var result = new List<RehabSubjectInput>();
+        foreach (var subject in list.GroupBy(s => s.Activity!.SubjectId!.Value))
+        {
+            var name = subject.First().Activity?.Name ?? "Materia";
+            var activityName = subject.Select(s => s.Activity?.Subject?.Name).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
+            if (!string.IsNullOrWhiteSpace(activityName))
+                name = activityName;
+            var byTrimester = subject.GroupBy(s => s.Activity!.Trimester ?? "");
+            var finals = new List<decimal>();
+            var incomplete = false;
+            foreach (var trimester in byTrimester)
+            {
+                var activities = trimester.Select(s => s.Activity!).DistinctBy(a => a.Id).ToList();
+                var dict = trimester.GroupBy(s => s.ActivityId).ToDictionary(g => g.Key, g => g.First().Score);
+                if (activities.Count > 0 && dict.Values.All(v => v is null))
+                {
+                    incomplete = true;
+                    break;
+                }
+                var final = GradebookFinalGradeCalculator.CalcularNotaFinal(activities, dict);
+                if (final is null)
+                    incomplete = true;
+                else
+                    finals.Add(final.Value);
+            }
+            result.Add(new RehabSubjectInput(name!, incomplete ? null : RehabilitationRules.AnnualFromTrimesters(finals)));
+        }
+        return result;
+    }
+
+    private static void ValidateDraft(RehabDraft draft)
+    {
+        if (RehabilitationRules.ParseCounts(draft.EligibleCounts).Count == 0)
+            throw new InvalidOperationException("Indique al menos un conteo admitido, por ejemplo 1, 2 o 3.");
+        if (draft.AttemptsPerSubject < 1 || draft.AttemptsPerSubject > 4)
+            throw new InvalidOperationException("Cada materia admite entre 1 y 4 oportunidades.");
+        if (draft.PassingGrade < 1 || draft.PassingGrade > 5)
+            throw new InvalidOperationException("La nota mínima debe estar entre 1.0 y 5.0.");
+        if (draft.PartialMode == RehabilitationRules.PartialPromote && draft.MaxPendingToPromote < 1)
+            throw new InvalidOperationException("Indique cuántas materias pendientes permiten la promoción.");
+        if (draft.OfficialMode == RehabilitationRules.OfficialCapped && draft.PublishedCap is null)
+            throw new InvalidOperationException("El tope de la nota publicada es obligatorio en esa opción.");
+        draft.EligibleCounts = RehabilitationRules.NormalizeCounts(RehabilitationRules.ParseCounts(draft.EligibleCounts));
+        draft.PassingGrade = RehabilitationRules.TruncateOneDecimal(draft.PassingGrade);
+        if (draft.PublishedCap is decimal cap)
+            draft.PublishedCap = RehabilitationRules.TruncateOneDecimal(cap);
+    }
+
+    private static void EnsureWindow(RehabilitationPolicy policy, int attemptNumber)
+    {
+        if (string.IsNullOrWhiteSpace(policy.AttemptWindowsJson))
+            return;
+        var today = SchoolClock.LocalToday(TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("America/Panama"));
+        foreach (var piece in policy.AttemptWindowsJson.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = piece.Split('|');
+            if (parts.Length != 3 || !int.TryParse(parts[0], out var number) || number != attemptNumber)
+                continue;
+            if (!DateOnly.TryParse(parts[1], out var from) || !DateOnly.TryParse(parts[2], out var to))
+                throw new InvalidOperationException("La ventana de la oportunidad no es válida.");
+            if (today < from || today > to)
+                throw new InvalidOperationException($"La oportunidad {attemptNumber} solo se registra del {from:dd/MM/yyyy} al {to:dd/MM/yyyy}.");
+        }
+    }
+
+    private static void Copy(RehabDraft draft, RehabilitationPolicy entity)
+    {
+        entity.EligibleCounts = draft.EligibleCounts;
+        entity.OutOfRangeOutcome = draft.OutOfRangeOutcome == "RevisionAcademica" ? "RevisionAcademica" : "Repitencia";
+        entity.AllGrades = draft.AllGrades;
+        entity.GradeNames = draft.AllGrades ? null : draft.GradeNames;
+        entity.AllShifts = draft.AllShifts;
+        entity.ShiftNames = draft.AllShifts ? null : draft.ShiftNames;
+        entity.AttemptsPerSubject = draft.AttemptsPerSubject;
+        entity.AttemptWindowsJson = string.IsNullOrWhiteSpace(draft.AttemptWindowsJson) ? null : draft.AttemptWindowsJson.Trim();
+        entity.PartialMode = draft.PartialMode;
+        entity.MaxPendingToPromote = draft.MaxPendingToPromote;
+        entity.CarryPending = draft.CarryPending;
+        entity.PassingGrade = draft.PassingGrade;
+        entity.OfficialMode = draft.OfficialMode;
+        entity.PublishedCap = draft.OfficialMode == RehabilitationRules.OfficialCapped ? draft.PublishedCap : null;
+    }
+
+    private static RehabPolicy ToRule(RehabilitationPolicy policy, bool forceActive = false) => new()
+    {
+        IsActive = forceActive || policy.Status == RehabilitationRulesStatus.Active,
+        EligibleCounts = policy.EligibleCounts,
+        OutOfRangeOutcome = policy.OutOfRangeOutcome,
+        AllGrades = policy.AllGrades,
+        GradeNames = policy.GradeNames,
+        AllShifts = policy.AllShifts,
+        ShiftNames = policy.ShiftNames,
+        AttemptsPerSubject = policy.AttemptsPerSubject,
+        PartialMode = policy.PartialMode,
+        MaxPendingToPromote = policy.MaxPendingToPromote,
+        CarryPending = policy.CarryPending,
+        PassingGrade = policy.PassingGrade,
+        OfficialMode = policy.OfficialMode,
+        PublishedCap = policy.PublishedCap
+    };
+
+    private async Task Audit(Guid schoolId, Guid actorId, Guid? policyId, Guid? caseId, string action, string detail)
+    {
+        _context.RehabilitationAudits.Add(new RehabilitationAudit
+        {
+            Id = Guid.NewGuid(),
+            SchoolId = schoolId,
+            PolicyId = policyId,
+            CaseId = caseId,
+            ActorId = actorId,
+            At = DateTime.UtcNow,
+            Action = action,
+            Detail = detail
+        });
+        await Task.CompletedTask;
+    }
+
+    private sealed record RosterStudent(Guid StudentId, string Name, string Grade, string Shift, bool Transferred, List<RehabSubjectInput> Subjects);
+}
