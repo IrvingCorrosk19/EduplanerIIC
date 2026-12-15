@@ -15,6 +15,7 @@ public interface IRehabilitationService
     Task RecordAttemptAsync(Guid schoolId, Guid actorId, Guid subjectLineId, decimal score, int expectedVersion);
     Task CorrectAttemptAsync(Guid schoolId, Guid actorId, Guid attemptId, decimal score, string reason, int expectedVersion);
     Task CloseAsync(Guid schoolId, Guid actorId, Guid caseId, int expectedVersion);
+    Task<IReadOnlyList<RehabGradeReportRow>> GradeReportAsync(Guid schoolId, Guid academicYearId);
 }
 
 public interface IRehabilitationGate
@@ -22,7 +23,7 @@ public interface IRehabilitationGate
     Task<RehabEnrollmentDecision> DecideAsync(Guid schoolId, Guid academicYearId, Guid studentId);
 }
 
-public sealed record RehabEnrollmentDecision(bool Applies, bool Promotes, bool Block, string? Message);
+public sealed record RehabEnrollmentDecision(bool Applies, bool Promotes, bool Block, string? Message, string? CarriedSubjects = null);
 
 public sealed class RehabDraft
 {
@@ -41,6 +42,20 @@ public sealed class RehabDraft
     public decimal PassingGrade { get; set; } = 3.0m;
     public string OfficialMode { get; set; } = "MostrarAmbas";
     public decimal? PublishedCap { get; set; }
+    public string AnnualBasis { get; set; } = RehabilitationRules.AnnualPending;
+    public string? MissingRecordOutcome { get; set; }
+}
+
+public sealed class RehabGradeReportRow
+{
+    public string Student { get; set; } = "";
+    public string Subject { get; set; } = "";
+    public string? Original { get; set; }
+    public string Attempts { get; set; } = "";
+    public string? Official { get; set; }
+    public string Mode { get; set; } = "";
+    public string Status { get; set; } = "";
+    public bool Transferred { get; set; }
 }
 
 public sealed class RehabilitationEditor

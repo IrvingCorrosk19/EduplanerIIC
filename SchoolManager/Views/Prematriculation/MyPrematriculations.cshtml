@@ -10,6 +10,14 @@
 <div class="ks-dir ks-crud">
     <form id="cancelTokenForm" class="d-none">@Html.AntiForgeryToken()</form>
     <div class="table-container">
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div class="alert alert-success" role="alert">@TempData["SuccessMessage"]</div>
+        }
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="alert alert-danger" role="alert">@TempData["ErrorMessage"]</div>
+        }
         <div class="search-bar ks-toolbar">
             <div class="flex-grow-1">Solicitudes de prematrícula</div>
             @if (hasLinked)

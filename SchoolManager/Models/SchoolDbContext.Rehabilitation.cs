@@ -36,6 +36,8 @@ public partial class SchoolDbContext
             entity.Property(e => e.PassingGrade).HasColumnType("numeric(4,1)").HasColumnName("passing_grade");
             entity.Property(e => e.OfficialMode).HasMaxLength(40).HasColumnName("official_mode");
             entity.Property(e => e.PublishedCap).HasColumnType("numeric(4,1)").HasColumnName("published_cap");
+            entity.Property(e => e.AnnualBasis).HasMaxLength(40).HasColumnName("annual_basis");
+            entity.Property(e => e.MissingRecordOutcome).HasMaxLength(40).HasColumnName("missing_record_outcome");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.CreatedBy).HasColumnName("created_by");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");

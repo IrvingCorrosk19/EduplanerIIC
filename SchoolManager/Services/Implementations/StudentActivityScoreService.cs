@@ -63,7 +63,7 @@ namespace SchoolManager.Services
                         Id = Guid.NewGuid(),
                         StudentId = dto.StudentId,
                         ActivityId = dto.ActivityId,
-                        Score = dto.Score,
+                        Score = TruncateStoredScore(dto.Score),
                         AcademicYearId = activeAcademicYear?.Id // Asignar año académico si existe
                     };
                     
@@ -75,7 +75,7 @@ namespace SchoolManager.Services
                 }
                 else
                 {
-                    entity.Score = dto.Score;
+                    entity.Score = TruncateStoredScore(dto.Score);
                     // Configurar campos de auditoría para actualización
                     await AuditHelper.SetAuditFieldsForUpdateAsync(entity, _currentUserService);
                 }
@@ -288,7 +288,7 @@ namespace SchoolManager.Services
                             Id = Guid.NewGuid(),
                             StudentId = dto.StudentId,
                             ActivityId = activity.Id,
-                            Score = dto.Score,
+                            Score = TruncateStoredScore(dto.Score),
                             AcademicYearId = activeAcademicYear?.Id,
                             CreatedAt = DateTime.UtcNow
                         };
@@ -297,7 +297,7 @@ namespace SchoolManager.Services
                     }
                     else
                     {
-                        row.Score = dto.Score;
+                        row.Score = TruncateStoredScore(dto.Score);
                     }
                 }
 
@@ -559,6 +559,14 @@ namespace SchoolManager.Services
 
             return promedios;
         }
+
+        /// <summary>
+        /// La columna del libro es numeric(2,1) y redondea 2.99 a 3.0. Las notas nuevas se truncan
+        /// antes de guardar para que ese redondeo no cambie la elegibilidad. Las filas ya guardadas
+        /// no se reconstruyen.
+        /// </summary>
+        private static decimal? TruncateStoredScore(decimal? score) =>
+            score is null ? null : RehabilitationRules.TruncateOneDecimal(score.Value);
     }
 }
 

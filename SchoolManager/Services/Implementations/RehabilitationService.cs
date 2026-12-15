@@ -270,7 +270,15 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
             Original = s.OriginalGrade,
             Attempts = s.Attempts.OrderBy(a => a.AttemptNumber).Select(a => a.Score).ToList()
         }).ToList();
-        var closed = RehabilitationRules.Close(ToRule(policy, true), progress, rehabCase.Transferred);
+        var closed = RehabilitationRules.Close(ToRule(policy, true), progress, rehabCase.Transferred, PanamaToday());
+        if (!closed.Completed)
+        {
+            rehabCase.Reason = closed.Reason;
+            rehabCase.StateVersion++;
+            await Audit(schoolId, actorId, policy.Id, rehabCase.Id, "Cierre detenido", closed.Reason);
+            await SaveCase(rehabCase);
+            return;
+        }
         if (closed.Outcome == RehabilitationRules.AnotherAttempt)
         {
             rehabCase.Status = RehabilitationRules.AnotherAttempt;
@@ -292,14 +300,29 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
         }
         rehabCase.StateVersion++;
         await Audit(schoolId, actorId, policy.Id, rehabCase.Id, "Cerrar expediente", closed.Outcome + ". " + closed.Reason);
-        try
+        await SaveCase(rehabCase);
+    }
+
+    public async Task<IReadOnlyList<RehabGradeReportRow>> GradeReportAsync(Guid schoolId, Guid academicYearId)
+    {
+        await OwnYear(schoolId, academicYearId);
+        var cases = await _context.RehabilitationCases.AsNoTracking()
+            .Include(c => c.Student)
+            .Include(c => c.Policy)
+            .Include(c => c.Subjects).ThenInclude(s => s.Attempts)
+            .Where(c => c.SchoolId == schoolId && c.AcademicYearId == academicYearId)
+            .ToListAsync();
+        return cases.SelectMany(c => c.Subjects.Select(s => new RehabGradeReportRow
         {
-            await _context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            throw new InvalidOperationException("Otro usuario cerró este expediente al mismo tiempo.");
-        }
+            Student = c.Student == null ? "" : $"{c.Student.LastName}, {c.Student.Name}",
+            Subject = s.SubjectName,
+            Original = s.OriginalGrade?.ToString("0.0"),
+            Attempts = string.Join(", ", s.Attempts.OrderBy(a => a.AttemptNumber).Select(a => $"{a.AttemptNumber}:{a.Score:0.0}")),
+            Official = s.OfficialGrade?.ToString("0.0"),
+            Mode = c.Policy?.OfficialMode ?? "",
+            Status = c.Status,
+            Transferred = c.Transferred
+        })).ToList();
     }
 
     public async Task<RehabEnrollmentDecision> DecideAsync(Guid schoolId, Guid academicYearId, Guid studentId)
@@ -308,7 +331,7 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
         var existing = await _context.RehabilitationCases.AsNoTracking()
             .FirstOrDefaultAsync(c => c.SchoolId == schoolId && c.AcademicYearId == academicYearId && c.StudentId == studentId);
         if (existing != null)
-            return FromStatus(existing.Status, existing.Reason);
+            return await FromCaseAsync(existing);
         if (active == null)
             return new RehabEnrollmentDecision(false, false, false, null);
 
@@ -358,12 +381,27 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
 
     private static RehabOpening DescribeInactive(RosterStudent student)
     {
-        var failed = student.Subjects.Count(s => s.Annual is decimal annual && annual < 3.0m);
         var incomplete = student.Subjects.Any(s => s.Annual is null);
         var reason = incomplete
             ? "No hay política activa. Hay materias sin nota; no se clasifican como aprobadas."
             : "No hay política activa. Sigue el flujo regular.";
-        return new RehabOpening(RehabilitationRules.Regular, failed, reason, [], student.Transferred);
+        return new RehabOpening(RehabilitationRules.Regular, 0, reason, [], student.Transferred);
+    }
+
+    private async Task<RehabEnrollmentDecision> FromCaseAsync(RehabilitationCase existing)
+    {
+        var decision = FromStatus(existing.Status, existing.Reason);
+        if (existing.Status != RehabilitationRules.PromotedPending)
+            return decision;
+        var names = await _context.RehabilitationSubjectLines.AsNoTracking()
+            .Where(s => s.CaseId == existing.Id && s.Carried)
+            .Select(s => s.SubjectName)
+            .ToListAsync();
+        var carried = string.Join(", ", names);
+        var message = string.IsNullOrWhiteSpace(carried)
+            ? existing.Reason
+            : $"{existing.Reason} Pasan al siguiente año: {carried}.";
+        return decision with { Message = message, CarriedSubjects = carried };
     }
 
     private static RehabEnrollmentDecision FromStatus(string status, string? reason) => status switch
@@ -372,9 +410,33 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
             => new RehabEnrollmentDecision(true, true, false, reason),
         RehabilitationRules.Pending or RehabilitationRules.AnotherAttempt or RehabilitationRules.Review
             => new RehabEnrollmentDecision(true, false, true, reason),
-        RehabilitationRules.Repeat => new RehabEnrollmentDecision(true, false, true, reason ?? "Repitencia."),
+        RehabilitationRules.Repeat => new RehabEnrollmentDecision(true, false, false, reason ?? "Repitencia. No promociona al grado siguiente."),
         _ => new RehabEnrollmentDecision(false, false, false, null)
     };
+
+    private async Task SaveCase(RehabilitationCase rehabCase)
+    {
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("Otro usuario cerró este expediente al mismo tiempo.");
+        }
+    }
+
+    private static DateOnly PanamaToday()
+    {
+        try
+        {
+            return SchoolClock.LocalToday(TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("America/Panama"));
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5));
+        }
+    }
 
     private async Task<AcademicYear> OwnYear(Guid schoolId, Guid yearId) =>
         await _context.AcademicYears.FirstOrDefaultAsync(y => y.Id == yearId && y.SchoolId == schoolId)
@@ -468,7 +530,7 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
     {
         if (string.IsNullOrWhiteSpace(policy.AttemptWindowsJson))
             return;
-        var today = SchoolClock.LocalToday(TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("America/Panama"));
+        var today = PanamaToday();
         foreach (var piece in policy.AttemptWindowsJson.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = piece.Split('|');
@@ -497,6 +559,12 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
         entity.PassingGrade = draft.PassingGrade;
         entity.OfficialMode = draft.OfficialMode;
         entity.PublishedCap = draft.OfficialMode == RehabilitationRules.OfficialCapped ? draft.PublishedCap : null;
+        entity.AnnualBasis = draft.AnnualBasis == RehabilitationRules.AnnualSynthetic
+            ? RehabilitationRules.AnnualSynthetic
+            : RehabilitationRules.AnnualPending;
+        entity.MissingRecordOutcome = draft.MissingRecordOutcome is RehabilitationRules.OutRepeat or RehabilitationRules.OutReview
+            ? draft.MissingRecordOutcome
+            : null;
     }
 
     private static RehabPolicy ToRule(RehabilitationPolicy policy, bool forceActive = false) => new()
@@ -514,7 +582,10 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
         CarryPending = policy.CarryPending,
         PassingGrade = policy.PassingGrade,
         OfficialMode = policy.OfficialMode,
-        PublishedCap = policy.PublishedCap
+        PublishedCap = policy.PublishedCap,
+        AttemptWindows = policy.AttemptWindowsJson,
+        MissingRecordOutcome = policy.MissingRecordOutcome,
+        AnnualBasis = policy.AnnualBasis
     };
 
     private async Task Audit(Guid schoolId, Guid actorId, Guid? policyId, Guid? caseId, string action, string detail)

@@ -327,7 +327,24 @@ public class PrematriculationService : IPrematriculationService
                 : await _rehabilitation.DecideAsync(schoolId, rehabYear, dto.StudentId);
             if (rehab is { Applies: true, Block: true })
                 throw new Exception(rehab.Message ?? "La rehabilitación académica no permite esta prematrícula.");
-            academicConditionValid = rehab is { Applies: true, Promotes: true } || failedSubjects <= 3;
+            if (rehab is { Applies: true, Promotes: false })
+            {
+                var currentGrade = await _context.StudentAssignments.AsNoTracking()
+                    .Include(a => a.Grade)
+                    .Where(a => a.StudentId == dto.StudentId && a.IsActive && a.AcademicYearId == period.AcademicYearId)
+                    .Select(a => a.Grade!.Name)
+                    .FirstOrDefaultAsync();
+                if (!string.IsNullOrWhiteSpace(currentGrade) &&
+                    !string.Equals(currentGrade.Trim(), grade.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+                    throw new Exception("Repitencia. No promociona al grado siguiente.");
+                academicConditionValid = true;
+            }
+            else if (rehab is { Applies: true, Promotes: true })
+            {
+                academicConditionValid = true;
+            }
+            else
+                academicConditionValid = failedSubjects <= 3;
             if (!academicConditionValid)
                 throw new Exception($"El estudiante no puede participar en la prematrícula por exceder el límite de materias reprobadas ({failedSubjects} materias reprobadas, máximo permitido: 3)");
         }

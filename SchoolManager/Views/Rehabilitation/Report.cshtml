@@ -1,0 +1,29 @@
+@model IReadOnlyList<SchoolManager.Services.Interfaces.RehabGradeReportRow>
+@{
+    ViewData["Title"] = "Reporte de rehabilitación";
+    Layout = "_AdminLayout";
+}
+<div class="ks-dir ks-crud">
+    <p><a href="@Url.Action("Index", new { yearId = ViewBag.YearId })">Volver</a></p>
+    <h1>Nota original, intento y nota oficial</h1>
+    <p class="text-muted">Cada fila conserva la nota del libro, los intentos registrados y la nota oficial que resulta del modo de la política con la que se abrió el expediente. Un traslado no publica nota oficial.</p>
+    <table class="table">
+        <thead>
+            <tr><th>Estudiante</th><th>Materia</th><th>Original</th><th>Intentos</th><th>Oficial</th><th>Modo</th><th>Estado</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var row in Model)
+        {
+            <tr>
+                <td>@row.Student</td>
+                <td>@row.Subject</td>
+                <td>@(row.Original ?? "sin nota")</td>
+                <td>@(string.IsNullOrWhiteSpace(row.Attempts) ? "sin intento" : row.Attempts)</td>
+                <td>@(row.Transferred ? "pendiente" : row.Official ?? "pendiente")</td>
+                <td>@row.Mode</td>
+                <td>@row.Status</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

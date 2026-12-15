@@ -14,7 +14,10 @@ public class RehabilitationRulesTests
         bool allGrades = true,
         string? grades = null,
         string outOfRange = RehabilitationRules.OutRepeat,
-        decimal passing = 3.0m) => new()
+        decimal passing = 3.0m,
+        string? windows = null,
+        string? missing = null,
+        string annual = RehabilitationRules.AnnualSynthetic) => new()
     {
         IsActive = true,
         EligibleCounts = counts,
@@ -27,7 +30,10 @@ public class RehabilitationRulesTests
         GradeNames = grades,
         CarryPending = true,
         OutOfRangeOutcome = outOfRange,
-        PassingGrade = passing
+        PassingGrade = passing,
+        AttemptWindows = windows,
+        MissingRecordOutcome = missing,
+        AnnualBasis = annual
     };
 
     private static List<RehabSubjectInput> Failed(int count) =>
@@ -95,13 +101,70 @@ public class RehabilitationRulesTests
     }
 
     [Fact]
-    public void MissingAttempt_DoesNotApproveTheSubject()
+    public void MissingAttempt_WhileTheOpportunityIsOpen_StaysPending()
     {
-        var subjects = new List<RehabSubjectProgress> { new() { Name = "A", Original = 2.0m, Attempts = [] } };
-        var closed = RehabilitationRules.Close(Policy(partial: RehabilitationRules.PartialRepeat, attempts: 1), subjects, false);
+        var subjects = new List<RehabSubjectProgress>
+        {
+            new() { Name = "Lengua", Original = 2.0m, Attempts = [] },
+            new() { Name = "Matematica", Original = 2.5m, Attempts = [] }
+        };
+        var policy = Policy(attempts: 2, windows: "1|2026-12-01|2026-12-31;2|2026-12-01|2026-12-31");
+        var closed = RehabilitationRules.Close(policy, subjects, false, new DateOnly(2026, 12, 15));
+        Assert.False(closed.Completed);
+        Assert.Equal(RehabilitationRules.Pending, closed.Outcome);
+        Assert.Contains("Lengua (intento 1)", closed.Reason);
+        Assert.Contains("Matematica (intento 1)", closed.Reason);
+    }
+
+    [Fact]
+    public void OneOfThreeMissing_StaysPending()
+    {
+        var subjects = new List<RehabSubjectProgress>
+        {
+            Progress("Lengua", 2.0m, 4.0m),
+            Progress("Matematica", 2.0m, 4.0m),
+            new() { Name = "Ciencias", Original = 2.0m, Attempts = [] }
+        };
+        var policy = Policy(attempts: 2, windows: "1|2026-12-01|2026-12-31");
+        var closed = RehabilitationRules.Close(policy, subjects, false, new DateOnly(2026, 12, 15));
+        Assert.False(closed.Completed);
+        Assert.Contains("Ciencias (intento 1)", closed.Reason);
+    }
+
+    [Fact]
+    public void ExpiredOpportunity_UsesTheConfiguredAbsenceOutcome()
+    {
+        var subjects = new List<RehabSubjectProgress> { new() { Name = "Lengua", Original = 2.0m, Attempts = [] } };
+        var closed = RehabilitationRules.Close(
+            Policy(attempts: 1, windows: "1|2026-01-01|2026-01-15", missing: RehabilitationRules.OutRepeat),
+            subjects,
+            false,
+            new DateOnly(2026, 12, 15));
+        Assert.True(closed.Completed);
         Assert.Equal(RehabilitationRules.Repeat, closed.Outcome);
         Assert.False(closed.Subjects[0].Passed);
-        Assert.Equal(2.0m, closed.Subjects[0].Official);
+
+        var review = RehabilitationRules.Close(
+            Policy(attempts: 1, windows: "1|2026-01-01|2026-01-15"),
+            subjects,
+            false,
+            new DateOnly(2026, 12, 15));
+        Assert.Equal(RehabilitationRules.Review, review.Outcome);
+        Assert.Contains("No hay una salida configurada", review.Reason);
+    }
+
+    [Fact]
+    public void UnapprovedAnnualRule_StaysInReview()
+    {
+        var opening = RehabilitationRules.Open(
+            Policy(annual: RehabilitationRules.AnnualPending),
+            "8°",
+            "Matutina",
+            [new("Lengua", 2.0m)],
+            false);
+        Assert.Equal(RehabilitationRules.Review, opening.Outcome);
+        Assert.Empty(opening.FailedSubjects);
+        Assert.Contains("no tiene una regla académica aprobada", opening.Reason);
     }
 
     [Fact]

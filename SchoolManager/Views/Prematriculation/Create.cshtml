@@ -12,6 +12,10 @@
 
 <div class="ks-dir ks-crud">
     <div class="table-container p-4">
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="alert alert-danger" role="alert">@TempData["ErrorMessage"]</div>
+        }
         @if (!string.IsNullOrEmpty(empty) || students == null || !students.Any())
         {
             <p class="text-muted mb-3">@(empty ?? "No tiene estudiantes asociados. Secretaría debe registrar el vínculo acudiente–estudiante.")</p>

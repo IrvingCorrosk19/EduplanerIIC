@@ -21,6 +21,8 @@ public class RehabilitationPolicy
     public decimal PassingGrade { get; set; } = 3.0m;
     public string OfficialMode { get; set; } = "MostrarAmbas";
     public decimal? PublishedCap { get; set; }
+    public string AnnualBasis { get; set; } = "Pendiente";
+    public string? MissingRecordOutcome { get; set; }
     public DateTime CreatedAt { get; set; }
     public Guid? CreatedBy { get; set; }
     public DateTime? UpdatedAt { get; set; }

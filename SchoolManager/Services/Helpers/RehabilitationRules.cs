@@ -3,7 +3,9 @@ namespace SchoolManager.Services.Helpers;
 /// <summary>
 /// Rehabilitación académica, separada de la recuperación trimestral del libro.
 /// Orden de cálculo: truncar cada nota a un decimal, promedio de trimestre del libro,
-/// nota anual = promedio truncado de los trimestres con nota, intento truncado,
+/// La nota anual solo se calcula si la política declara la base sintética de prueba.
+/// Sin esa declaración, o sin una regla académica aprobada, el caso queda en revisión.
+/// Luego: intento truncado,
 /// intento que cuenta, nota oficial y recién entonces el resultado del expediente.
 /// Una materia sin nota no se aprueba.
 /// </summary>
@@ -32,6 +34,11 @@ public static class RehabilitationRules
     public const string OfficialShowBoth = "MostrarAmbas";
     public const string OfficialRehab = "RehabilitacionAprobada";
     public const string OfficialCapped = "TopePublicado";
+
+    public const string AnnualPending = "Pendiente";
+    public const string AnnualSynthetic = "SinteticaPromedioTrimestral";
+    public const string AnnualPendingReason =
+        "La nota anual no tiene una regla académica aprobada. El cálculo queda pendiente y la decisión oficial queda en revisión académica.";
 
     public const string BulletinBlockedReason =
         "Revisión académica: el boletín oficial sigue bloqueado porque el promedio de origen y destino no tiene una regla aprobada.";
@@ -78,6 +85,16 @@ public static class RehabilitationRules
                 transferred);
         }
 
+        if (policy.AnnualBasis != AnnualSynthetic)
+        {
+            return new RehabOpening(
+                Review,
+                0,
+                AnnualPendingReason,
+                [],
+                transferred);
+        }
+
         if (subjects.Any(s => s.Annual is null))
         {
             return new RehabOpening(
@@ -108,10 +125,53 @@ public static class RehabilitationRules
     public static RehabClose Close(
         RehabPolicy policy,
         IReadOnlyList<RehabSubjectProgress> subjects,
-        bool transferred)
+        bool transferred,
+        DateOnly? today = null)
     {
+        var day = today ?? new DateOnly(2026, 12, 15);
         if (subjects.Count == 0)
             return new RehabClose(Review, "No hay materias en el expediente.", []);
+
+        var missing = subjects
+            .Select(subject =>
+            {
+                var counted = CountedAttempt(subject.Attempts, policy.PassingGrade);
+                var passed = counted is not null && counted >= policy.PassingGrade;
+                var next = subject.AttemptsUsed + 1;
+                return (subject, passed, next);
+            })
+            .Where(x => x.subject.AttemptsUsed == 0 && x.next <= policy.AttemptsPerSubject)
+            .ToList();
+        if (missing.Count > 0)
+        {
+            var names = string.Join(", ", missing.Select(x => $"{x.subject.Name} (intento {x.next})"));
+            var nextNeeded = missing.Min(x => x.next);
+            if (!LastOpportunityExpired(policy, nextNeeded, day))
+            {
+                return new RehabClose(
+                    Pending,
+                    $"Falta registrar: {names}. La oportunidad sigue abierta y la falta de nota no se toma como reprobación ni como intento agotado.",
+                    [],
+                    false);
+            }
+
+            var expiredReason = policy.MissingRecordOutcome == OutRepeat
+                ? $"La última oportunidad venció sin registro de {names}. La política asigna repitencia."
+                : policy.MissingRecordOutcome == OutReview
+                    ? $"La última oportunidad venció sin registro de {names}. La política asigna revisión académica."
+                    : $"La última oportunidad venció sin registro de {names}. No hay una salida configurada para la falta de registro.";
+            var expiredOutcome = policy.MissingRecordOutcome == OutRepeat ? Repeat : Review;
+            var expiredLines = subjects.Select(subject =>
+            {
+                var counted = CountedAttempt(subject.Attempts, policy.PassingGrade);
+                var passed = expiredOutcome != Review && counted is not null && counted >= policy.PassingGrade;
+                decimal? official = transferred || expiredOutcome == Review ? null : Official(policy, subject.Original, counted, passed);
+                return new RehabClosedSubject(subject.Name, subject.Original, counted, official, passed, false, subject.AttemptsUsed);
+            }).ToList();
+            if (transferred)
+                expiredReason = BulletinBlockedReason + " " + expiredReason;
+            return new RehabClose(expiredOutcome, expiredReason, expiredLines);
+        }
 
         var countedLines = subjects.Select(subject =>
         {
@@ -134,6 +194,36 @@ public static class RehabilitationRules
         if (transferred)
             reason = BulletinBlockedReason + " " + reason;
         return new RehabClose(outcome, reason, lines);
+    }
+
+    public static bool LastOpportunityExpired(RehabPolicy policy, int nextAttempt, DateOnly today)
+    {
+        if (nextAttempt > policy.AttemptsPerSubject)
+            return true;
+        var windows = ParseWindows(policy.AttemptWindows);
+        if (windows.Count == 0)
+            return false;
+        var relevant = windows.Where(w => w.Number >= nextAttempt && w.Number <= policy.AttemptsPerSubject).ToList();
+        if (relevant.Count == 0)
+            return false;
+        return relevant.All(w => today > w.To);
+    }
+
+    public static IReadOnlyList<AttemptWindow> ParseWindows(string? raw)
+    {
+        var list = new List<AttemptWindow>();
+        if (string.IsNullOrWhiteSpace(raw))
+            return list;
+        foreach (var piece in raw.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = piece.Split('|');
+            if (parts.Length == 3
+                && int.TryParse(parts[0], out var number)
+                && DateOnly.TryParse(parts[1], out var from)
+                && DateOnly.TryParse(parts[2], out var to))
+                list.Add(new AttemptWindow(number, from, to));
+        }
+        return list;
     }
 
     public static decimal? CountedAttempt(IReadOnlyList<decimal?> attempts, decimal passing)
@@ -228,7 +318,12 @@ public sealed class RehabPolicy
     public decimal PassingGrade { get; init; } = 3.0m;
     public string OfficialMode { get; init; } = RehabilitationRules.OfficialShowBoth;
     public decimal? PublishedCap { get; init; }
+    public string? AttemptWindows { get; init; }
+    public string? MissingRecordOutcome { get; init; }
+    public string AnnualBasis { get; init; } = RehabilitationRules.AnnualPending;
 }
+
+public readonly record struct AttemptWindow(int Number, DateOnly From, DateOnly To);
 
 public sealed record RehabSubjectInput(string Name, decimal? Annual);
 
@@ -256,4 +351,4 @@ public sealed record RehabClosedSubject(
     bool Carried,
     int AttemptsUsed);
 
-public sealed record RehabClose(string Outcome, string Reason, IReadOnlyList<RehabClosedSubject> Subjects);
+public sealed record RehabClose(string Outcome, string Reason, IReadOnlyList<RehabClosedSubject> Subjects, bool Completed = true);

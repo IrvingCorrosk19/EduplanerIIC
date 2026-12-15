@@ -63,6 +63,13 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             if (grade == null || group == null)
                 return await FailAndRollback(tx, ownsTx, "Grado o grupo no válido.");
 
+            if (request.Operation == EnrollmentOperation.Renewal && _rehabilitation != null)
+            {
+                var rehabError = await RenewalRehabErrorAsync(request.SchoolId, request.StudentId, request.AcademicYearId, grade.Name);
+                if (rehabError != null)
+                    return await FailAndRollback(tx, ownsTx, rehabError);
+            }
+
             Shift? shift = null;
             var shiftId = request.ShiftId ?? group.ShiftId;
             if (shiftId.HasValue)
@@ -173,6 +180,22 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                     AssignmentId = assignment.Id,
                     EventType = "ChangePlacement",
                     Reason = $"{originLabel} → {destLabel}. {request.Reason.Trim()}",
+                    EffectiveOn = effective,
+                    OperatorUserId = request.OperatorUserId,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+            else if (request.Operation == EnrollmentOperation.Renewal)
+            {
+                _context.EnrollmentEvents.Add(new EnrollmentEvent
+                {
+                    Id = Guid.NewGuid(),
+                    SchoolId = request.SchoolId,
+                    StudentId = request.StudentId,
+                    AcademicYearId = request.AcademicYearId,
+                    AssignmentId = assignment.Id,
+                    EventType = "Renewal",
+                    Reason = $"{grade.Name} {group.Name}. {(request.Reason ?? "").Trim()}",
                     EffectiveOn = effective,
                     OperatorUserId = request.OperatorUserId,
                     CreatedAt = DateTime.UtcNow
@@ -927,17 +950,19 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
             groupById.TryGetValue(origin.GroupId, out var originGroup);
             failedMap.TryGetValue(studentId, out var failedSubjects);
             var promotes = EnrollmentAcademicRules.Promotes(failedSubjects);
+            RehabEnrollmentDecision? rehabDecision = null;
             if (_rehabilitation != null)
             {
-                var decision = await _rehabilitation.DecideAsync(request.SchoolId, request.OriginYearId, studentId);
-                if (decision.Applies && decision.Block)
+                rehabDecision = await _rehabilitation.DecideAsync(request.SchoolId, request.OriginYearId, studentId);
+                if (rehabDecision.Applies && rehabDecision.Block)
                 {
-                    rows.Add(Excluded(studentId, fullName, document, decision.Message ?? "Rehabilitación académica pendiente."));
+                    rows.Add(Excluded(studentId, fullName, document, rehabDecision.Message ?? "Rehabilitación académica pendiente."));
                     continue;
                 }
-                if (decision.Applies)
-                    promotes = decision.Promotes;
+                if (rehabDecision.Applies)
+                    promotes = rehabDecision.Promotes;
             }
+            var decisionApplies = rehabDecision is { Applies: true };
             string destGradeName;
             if (promotes)
             {
@@ -1054,7 +1079,11 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                 OriginGradeName = originGrade?.Name ?? "",
                 OriginGroupName = originGroup?.Name ?? "",
                 FailedSubjects = failedSubjects,
-                Outcome = EnrollmentAcademicRules.OutcomeLabel(failedSubjects),
+                Outcome = decisionApplies
+                    ? (promotes
+                        ? (string.IsNullOrWhiteSpace(rehabDecision?.CarriedSubjects) ? "Promoción" : "Promoción con pendientes")
+                        : "Repitencia")
+                    : EnrollmentAcademicRules.OutcomeLabel(failedSubjects),
                 DestGradeId = destGrade.Id,
                 DestGradeName = destGrade.Name,
                 DestGroupId = destGroup.Id,
@@ -1062,9 +1091,11 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                 DestShiftId = destGroup.ShiftId,
                 DestShiftName = destGroup.ShiftNavigation?.Name ?? destGroup.Shift ?? "",
                 Eligible = true,
-                Reason = promotes
-                    ? $"Promociona ({failedSubjects} materias reprobadas)."
-                    : $"Repite ({failedSubjects} materias reprobadas, máximo {EnrollmentAcademicRules.MaxFailedSubjectsToPromote})."
+                Reason = decisionApplies
+                    ? RehabEnrollmentReason(rehabDecision)
+                    : promotes
+                        ? $"Promociona ({failedSubjects} materias reprobadas)."
+                        : $"Repite ({failedSubjects} materias reprobadas, máximo {EnrollmentAcademicRules.MaxFailedSubjectsToPromote})."
             });
         }
 
@@ -1087,6 +1118,46 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
                 .Count(avg => avg < EnrollmentAcademicRules.MinPassingGrade);
         }
         return result;
+    }
+
+    private async Task<string?> RenewalRehabErrorAsync(Guid schoolId, Guid studentId, Guid destinationYearId, string destinationGrade)
+    {
+        var origins = await _context.StudentAssignments.AsNoTracking()
+            .Include(a => a.Grade)
+            .Include(a => a.AcademicYear)
+            .Where(a => a.StudentId == studentId && a.IsActive && a.AcademicYearId != destinationYearId && a.AcademicYear != null && a.AcademicYear.SchoolId == schoolId)
+            .ToListAsync();
+        foreach (var origin in origins)
+        {
+            var decision = await _rehabilitation!.DecideAsync(schoolId, origin.AcademicYearId!.Value, studentId);
+            if (!decision.Applies)
+                continue;
+            if (decision.Block)
+                return decision.Message ?? "La rehabilitación académica no permite renovar.";
+            if (!decision.Promotes && !string.Equals(destinationGrade.Trim(), origin.Grade?.Name?.Trim(), StringComparison.OrdinalIgnoreCase))
+                return "Repitencia. No promociona al grado siguiente.";
+            if (decision.Promotes)
+            {
+                var next = EnrollmentAcademicRules.NextGradeName(origin.Grade?.Name);
+                if (!string.IsNullOrEmpty(next) && !string.Equals(destinationGrade.Trim(), next.Trim(), StringComparison.OrdinalIgnoreCase))
+                    return $"La promoción corresponde al grado {next}.";
+            }
+            return null;
+        }
+        return null;
+    }
+
+    private static string RehabEnrollmentReason(RehabEnrollmentDecision? decision)
+    {
+        if (decision == null)
+            return "";
+        if (!string.IsNullOrWhiteSpace(decision.Message))
+            return decision.Message;
+        return decision.Promotes switch
+        {
+            true => "Promoción.",
+            false => "Repitencia. No promociona al grado siguiente."
+        };
     }
 
     private static EnrollmentBulkRowDto Excluded(Guid studentId, string name, string document, string reason) =>

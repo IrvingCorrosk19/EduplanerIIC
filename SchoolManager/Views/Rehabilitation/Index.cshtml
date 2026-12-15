@@ -38,6 +38,21 @@
                         </select>
                     </div>
                     <div class="col-md-4">
+                        <label>Base de la nota anual</label>
+                        <select class="form-select" name="AnnualBasis">
+                            <option value="Pendiente" selected="@((source?.AnnualBasis ?? "Pendiente") == "Pendiente")">Pendiente de regla académica</option>
+                            <option value="SinteticaPromedioTrimestral" selected="@(source?.AnnualBasis == "SinteticaPromedioTrimestral")">Sintética: promedio truncado de trimestres</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label>Si vence la oportunidad sin registro</label>
+                        <select class="form-select" name="MissingRecordOutcome">
+                            <option value="" selected="@(string.IsNullOrEmpty(source?.MissingRecordOutcome))">Sin definir: revisión académica</option>
+                            <option value="Repitencia" selected="@(source?.MissingRecordOutcome == "Repitencia")">Repitencia</option>
+                            <option value="RevisionAcademica" selected="@(source?.MissingRecordOutcome == "RevisionAcademica")">Revisión académica</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
                         <label>Nota mínima</label>
                         <input class="form-control" name="PassingGrade" value="@(source?.PassingGrade.ToString("0.0") ?? "3.0")" />
                     </div>
@@ -102,7 +117,8 @@
             </form>
         }
         <h2>Resultado verificable</h2>
-        <p class="text-muted">La nota anual es el promedio truncado de las notas trimestrales del libro. Una materia sin nota queda en revisión y no se aprueba.</p>
+        <p class="text-muted">Sin una regla académica aprobada, la nota anual y la decisión oficial quedan en revisión. La base sintética, identificada en la política, promedia y trunca las notas trimestrales solo para esta prueba. Una materia sin nota no se aprueba. Una oportunidad abierta sin intento mantiene el expediente pendiente.</p>
+        <p><a href="@Url.Action("Report", new { yearId = Model.YearId })">Reporte de nota original, intento y nota oficial</a></p>
         <table class="table" id="rehabStudents">
             <thead><tr><th>Estudiante</th><th>Grado</th><th>Jornada</th><th>Reprobadas</th><th>Resultado</th><th>Versión</th><th></th></tr></thead>
             <tbody>

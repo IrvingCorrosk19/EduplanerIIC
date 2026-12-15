@@ -32,6 +32,10 @@ namespace SchoolManager.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
 
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -57,10 +61,6 @@ namespace SchoolManager.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_active");
-
-                    b.Property<DateTime?>("ClosedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("closed_at");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1063,6 +1063,79 @@ namespace SchoolManager.Migrations
                     b.ToTable("email_queues", (string)null);
                 });
 
+            modelBuilder.Entity("SchoolManager.Models.EnrollmentEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("uuid_generate_v4()");
+
+                    b.Property<Guid?>("AcademicYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("academic_year_id");
+
+                    b.Property<Guid?>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<DateTime?>("EffectiveOn")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_on");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("event_type");
+
+                    b.Property<Guid?>("OperatorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operator_user_id");
+
+                    b.Property<string>("Payload")
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("school_id");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcademicYearId");
+
+                    b.HasIndex("AssignmentId");
+
+                    b.HasIndex("OperatorUserId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex(new[] { "BatchId" }, "ix_enrollment_events_batch");
+
+                    b.HasIndex(new[] { "SchoolId", "StudentId" }, "ix_enrollment_events_student");
+
+                    b.ToTable("enrollment_events", (string)null);
+                });
+
             modelBuilder.Entity("SchoolManager.Models.GradeLevel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1188,6 +1261,79 @@ namespace SchoolManager.Migrations
                     b.HasIndex(new[] { "SchoolId" }, "IX_groups_school_id");
 
                     b.ToTable("groups", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.GuardianStudentLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("uuid_generate_v4()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeactivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deactivated_at");
+
+                    b.Property<Guid?>("DeactivatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deactivated_by");
+
+                    b.Property<Guid>("GuardianUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guardian_user_id");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("school_id");
+
+                    b.Property<Guid>("StudentUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_user_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeactivatedBy");
+
+                    b.HasIndex("StudentUserId");
+
+                    b.HasIndex(new[] { "GuardianUserId" }, "ix_guardian_student_links_guardian");
+
+                    b.HasIndex(new[] { "SchoolId", "GuardianUserId", "StudentUserId" }, "ux_guardian_student_links_active")
+                        .IsUnique()
+                        .HasFilter("is_active = true");
+
+                    b.ToTable("guardian_student_links", (string)null);
                 });
 
             modelBuilder.Entity("SchoolManager.Models.IdCardTemplateField", b =>
@@ -1719,6 +1865,14 @@ namespace SchoolManager.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("academic_condition_valid");
 
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
                     b.Property<Guid?>("CancelledBy")
                         .HasColumnType("uuid")
                         .HasColumnName("cancelled_by");
@@ -1786,6 +1940,10 @@ namespace SchoolManager.Migrations
                         .HasDefaultValue("Pendiente")
                         .HasColumnName("status");
 
+                    b.Property<Guid?>("StudentAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_assignment_id");
+
                     b.Property<Guid>("StudentId")
                         .HasColumnType("uuid")
                         .HasColumnName("student_id");
@@ -1796,6 +1954,8 @@ namespace SchoolManager.Migrations
 
                     b.HasKey("Id")
                         .HasName("prematriculations_pkey");
+
+                    b.HasIndex("ApprovedBy");
 
                     b.HasIndex("CancelledBy");
 
@@ -1809,6 +1969,8 @@ namespace SchoolManager.Migrations
 
                     b.HasIndex("RejectedBy");
 
+                    b.HasIndex("StudentAssignmentId");
+
                     b.HasIndex(new[] { "PrematriculationCode" }, "IX_prematriculations_code")
                         .IsUnique();
 
@@ -1817,6 +1979,10 @@ namespace SchoolManager.Migrations
                     b.HasIndex(new[] { "SchoolId" }, "IX_prematriculations_school_id");
 
                     b.HasIndex(new[] { "StudentId" }, "IX_prematriculations_student_id");
+
+                    b.HasIndex(new[] { "StudentId", "PrematriculationPeriodId" }, "ux_prematriculations_student_period_open")
+                        .IsUnique()
+                        .HasFilter("status <> 'Cancelado' AND status <> 'Rechazado'");
 
                     b.ToTable("prematriculations", (string)null);
                 });
@@ -1882,6 +2048,10 @@ namespace SchoolManager.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id")
                         .HasDefaultValueSql("uuid_generate_v4()");
+
+                    b.Property<Guid?>("AcademicYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("academic_year_id");
 
                     b.Property<bool>("AutoAssignByShift")
                         .ValueGeneratedOnAdd()
@@ -1953,7 +2123,396 @@ namespace SchoolManager.Migrations
 
                     b.HasIndex(new[] { "SchoolId" }, "IX_prematriculation_periods_school_id");
 
+                    b.HasIndex(new[] { "AcademicYearId" }, "ix_prematriculation_periods_academic_year_id");
+
                     b.ToTable("prematriculation_periods", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_number");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("RecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<decimal?>("Score")
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("score");
+
+                    b.Property<Guid>("SubjectLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_line_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubjectLineId", "AttemptNumber")
+                        .IsUnique();
+
+                    b.ToTable("rehabilitation_attempts", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTime>("At")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("case_id");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("detail");
+
+                    b.Property<Guid?>("PolicyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("policy_id");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("school_id");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("rehabilitation_audits", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("academic_year_id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_count");
+
+                    b.Property<Guid>("PolicyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("policy_id");
+
+                    b.Property<int>("PolicyVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("policy_version");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("school_id");
+
+                    b.Property<int>("StateVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("state_version");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<bool>("Transferred")
+                        .HasColumnType("boolean")
+                        .HasColumnName("transferred");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PolicyId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("SchoolId", "AcademicYearId", "StudentId")
+                        .IsUnique();
+
+                    b.ToTable("rehabilitation_cases", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTime>("At")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempt_id");
+
+                    b.Property<decimal?>("NewScore")
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("new_score");
+
+                    b.Property<decimal?>("PreviousScore")
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("previous_score");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttemptId");
+
+                    b.ToTable("rehabilitation_corrections", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("academic_year_id");
+
+                    b.Property<DateTime?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
+
+                    b.Property<Guid?>("ActivatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activated_by");
+
+                    b.Property<bool>("AllGrades")
+                        .HasColumnType("boolean")
+                        .HasColumnName("all_grades");
+
+                    b.Property<bool>("AllShifts")
+                        .HasColumnType("boolean")
+                        .HasColumnName("all_shifts");
+
+                    b.Property<string>("AnnualBasis")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("annual_basis");
+
+                    b.Property<string>("AttemptWindowsJson")
+                        .HasColumnType("text")
+                        .HasColumnName("attempt_windows_json");
+
+                    b.Property<int>("AttemptsPerSubject")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts_per_subject");
+
+                    b.Property<bool>("CarryPending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("carry_pending");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("EligibleCounts")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("eligible_counts");
+
+                    b.Property<string>("GradeNames")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("grade_names");
+
+                    b.Property<int>("MaxPendingToPromote")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_pending_to_promote");
+
+                    b.Property<string>("MissingRecordOutcome")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("missing_record_outcome");
+
+                    b.Property<string>("OfficialMode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("official_mode");
+
+                    b.Property<string>("OutOfRangeOutcome")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("out_of_range_outcome");
+
+                    b.Property<string>("PartialMode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("partial_mode");
+
+                    b.Property<decimal>("PassingGrade")
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("passing_grade");
+
+                    b.Property<decimal?>("PublishedCap")
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("published_cap");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("school_id");
+
+                    b.Property<string>("ShiftNames")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("shift_names");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcademicYearId");
+
+                    b.HasIndex("SchoolId", "AcademicYearId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("rehabilitation_policies", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationSubjectLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Carried")
+                        .HasColumnType("boolean")
+                        .HasColumnName("carried");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("case_id");
+
+                    b.Property<decimal?>("OfficialGrade")
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("official_grade");
+
+                    b.Property<decimal?>("OriginalGrade")
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("original_grade");
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("passed");
+
+                    b.Property<Guid?>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.Property<string>("SubjectName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("subject_name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaseId");
+
+                    b.ToTable("rehabilitation_subjects", (string)null);
                 });
 
             modelBuilder.Entity("SchoolManager.Models.ScanLog", b =>
@@ -4038,6 +4597,46 @@ namespace SchoolManager.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("SchoolManager.Models.EnrollmentEvent", b =>
+                {
+                    b.HasOne("SchoolManager.Models.AcademicYear", "AcademicYear")
+                        .WithMany()
+                        .HasForeignKey("AcademicYearId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SchoolManager.Models.StudentAssignment", "Assignment")
+                        .WithMany()
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SchoolManager.Models.User", "OperatorUser")
+                        .WithMany()
+                        .HasForeignKey("OperatorUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SchoolManager.Models.School", "School")
+                        .WithMany()
+                        .HasForeignKey("SchoolId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManager.Models.User", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AcademicYear");
+
+                    b.Navigation("Assignment");
+
+                    b.Navigation("OperatorUser");
+
+                    b.Navigation("School");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("SchoolManager.Models.GradeLevel", b =>
                 {
                     b.HasOne("SchoolManager.Models.User", "CreatedByUser")
@@ -4088,6 +4687,47 @@ namespace SchoolManager.Migrations
                     b.Navigation("ShiftNavigation");
 
                     b.Navigation("UpdatedByUser");
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.GuardianStudentLink", b =>
+                {
+                    b.HasOne("SchoolManager.Models.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SchoolManager.Models.User", "DeactivatedByUser")
+                        .WithMany()
+                        .HasForeignKey("DeactivatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SchoolManager.Models.User", "GuardianUser")
+                        .WithMany()
+                        .HasForeignKey("GuardianUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManager.Models.School", "School")
+                        .WithMany()
+                        .HasForeignKey("SchoolId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManager.Models.User", "StudentUser")
+                        .WithMany()
+                        .HasForeignKey("StudentUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("DeactivatedByUser");
+
+                    b.Navigation("GuardianUser");
+
+                    b.Navigation("School");
+
+                    b.Navigation("StudentUser");
                 });
 
             modelBuilder.Entity("SchoolManager.Models.IdCardTemplateField", b =>
@@ -4288,6 +4928,11 @@ namespace SchoolManager.Migrations
 
             modelBuilder.Entity("SchoolManager.Models.Prematriculation", b =>
                 {
+                    b.HasOne("SchoolManager.Models.User", "ApprovedByUser")
+                        .WithMany()
+                        .HasForeignKey("ApprovedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("SchoolManager.Models.User", "CancelledByUser")
                         .WithMany()
                         .HasForeignKey("CancelledBy")
@@ -4335,12 +4980,19 @@ namespace SchoolManager.Migrations
                         .IsRequired()
                         .HasConstraintName("prematriculations_school_id_fkey");
 
+                    b.HasOne("SchoolManager.Models.StudentAssignment", "StudentAssignment")
+                        .WithMany()
+                        .HasForeignKey("StudentAssignmentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("SchoolManager.Models.User", "Student")
                         .WithMany()
                         .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("prematriculations_student_id_fkey");
+
+                    b.Navigation("ApprovedByUser");
 
                     b.Navigation("CancelledByUser");
 
@@ -4359,6 +5011,8 @@ namespace SchoolManager.Migrations
                     b.Navigation("School");
 
                     b.Navigation("Student");
+
+                    b.Navigation("StudentAssignment");
                 });
 
             modelBuilder.Entity("SchoolManager.Models.PrematriculationHistory", b =>
@@ -4383,6 +5037,12 @@ namespace SchoolManager.Migrations
 
             modelBuilder.Entity("SchoolManager.Models.PrematriculationPeriod", b =>
                 {
+                    b.HasOne("SchoolManager.Models.AcademicYear", "AcademicYear")
+                        .WithMany()
+                        .HasForeignKey("AcademicYearId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("prematriculation_periods_academic_year_id_fkey");
+
                     b.HasOne("SchoolManager.Models.User", "CreatedByUser")
                         .WithMany()
                         .HasForeignKey("CreatedBy")
@@ -4400,11 +5060,84 @@ namespace SchoolManager.Migrations
                         .HasForeignKey("UpdatedBy")
                         .HasConstraintName("prematriculation_periods_updated_by_fkey");
 
+                    b.Navigation("AcademicYear");
+
                     b.Navigation("CreatedByUser");
 
                     b.Navigation("School");
 
                     b.Navigation("UpdatedByUser");
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationAttempt", b =>
+                {
+                    b.HasOne("SchoolManager.Models.RehabilitationSubjectLine", "SubjectLine")
+                        .WithMany("Attempts")
+                        .HasForeignKey("SubjectLineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SubjectLine");
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationCase", b =>
+                {
+                    b.HasOne("SchoolManager.Models.RehabilitationPolicy", "Policy")
+                        .WithMany()
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManager.Models.User", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Policy");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationCorrection", b =>
+                {
+                    b.HasOne("SchoolManager.Models.RehabilitationAttempt", "Attempt")
+                        .WithMany("Corrections")
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Attempt");
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationPolicy", b =>
+                {
+                    b.HasOne("SchoolManager.Models.AcademicYear", "AcademicYear")
+                        .WithMany()
+                        .HasForeignKey("AcademicYearId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManager.Models.School", "School")
+                        .WithMany()
+                        .HasForeignKey("SchoolId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AcademicYear");
+
+                    b.Navigation("School");
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationSubjectLine", b =>
+                {
+                    b.HasOne("SchoolManager.Models.RehabilitationCase", "Case")
+                        .WithMany("Subjects")
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Case");
                 });
 
             modelBuilder.Entity("SchoolManager.Models.ScanLog", b =>
@@ -5129,6 +5862,21 @@ namespace SchoolManager.Migrations
             modelBuilder.Entity("SchoolManager.Models.PrematriculationPeriod", b =>
                 {
                     b.Navigation("Prematriculations");
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationAttempt", b =>
+                {
+                    b.Navigation("Corrections");
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationCase", b =>
+                {
+                    b.Navigation("Subjects");
+                });
+
+            modelBuilder.Entity("SchoolManager.Models.RehabilitationSubjectLine", b =>
+                {
+                    b.Navigation("Attempts");
                 });
 
             modelBuilder.Entity("SchoolManager.Models.School", b =>

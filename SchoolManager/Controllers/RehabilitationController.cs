@@ -40,6 +40,17 @@ public class RehabilitationController : Controller
         return View(page);
     }
 
+    [HttpGet]
+    public async Task<IActionResult> Report(Guid yearId)
+    {
+        var school = await _currentUser.GetCurrentUserSchoolAsync();
+        if (school == null)
+            return NotFound();
+        ViewData["Title"] = "Reporte de rehabilitación";
+        ViewBag.YearId = yearId;
+        return View(await _service.GradeReportAsync(school.Id, yearId));
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveDraft(RehabDraft draft)
