@@ -19,14 +19,16 @@ namespace SchoolManager.Services.Implementations
         private readonly ICurrentUserService _currentUserService;
         private readonly IAcademicYearService _academicYearService;
         private readonly ILogger<StudentReportService> _logger;
+        private readonly ITimeZoneService? _schoolClock;
 
-        public StudentReportService(SchoolDbContext context, IDisciplineReportService disciplineReportService, ICurrentUserService currentUserService, IAcademicYearService academicYearService, ILogger<StudentReportService> logger)
+        public StudentReportService(SchoolDbContext context, IDisciplineReportService disciplineReportService, ICurrentUserService currentUserService, IAcademicYearService academicYearService, ILogger<StudentReportService> logger, ITimeZoneService? schoolClock = null)
         {
             _context = context;
             _disciplineReportService = disciplineReportService;
             _currentUserService = currentUserService;
             _academicYearService = academicYearService;
             _logger = logger;
+            _schoolClock = schoolClock;
         }
 
         // Método auxiliar para verificar si una columna existe (compatibilidad hacia atrás)
@@ -573,7 +575,8 @@ namespace SchoolManager.Services.Implementations
                 .Where(sa => sa.StudentId == studentId)
                 .Select(sa => new { sa.GroupId, sa.GradeId, sa.EndDate })
                 .ToListAsync();
-            var picked = EnrollmentWindow.Pick(rows, sa => sa.EndDate, DateOnly.FromDateTime(DateTime.UtcNow));
+            var today = _schoolClock?.Today() ?? SchoolClock.LocalToday(TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("America/Panama"));
+            var picked = EnrollmentWindow.Pick(rows, sa => sa.EndDate, today);
             if (picked == null)
                 return null;
             var gradeName = await _context.GradeLevels.AsNoTracking()

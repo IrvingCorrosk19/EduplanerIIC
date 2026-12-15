@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using SchoolManager.Services.Helpers;
 using SchoolManager.Services.Interfaces;
 
 namespace SchoolManager.Services.Implementations;
@@ -13,10 +14,12 @@ public class TimeZoneService : ITimeZoneService
 {
     private readonly TimeZoneInfo _displayTimeZone;
     private readonly ILogger<TimeZoneService> _logger;
+    private readonly TimeProvider _clock;
 
-    public TimeZoneService(IConfiguration configuration, ILogger<TimeZoneService> logger)
+    public TimeZoneService(IConfiguration configuration, ILogger<TimeZoneService> logger, TimeProvider? clock = null)
     {
         _logger = logger;
+        _clock = clock ?? TimeProvider.System;
         var timeZoneId = configuration["DateTime:DisplayTimeZoneId"] ?? "America/Panama";
         try
         {
@@ -54,24 +57,27 @@ public class TimeZoneService : ITimeZoneService
     /// <inheritdoc />
     public string GetNowForDisplayInput()
     {
-        var nowUtc = DateTime.UtcNow;
-        var local = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, _displayTimeZone);
-        return local.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+        return LocalNow().ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
     }
 
     /// <inheritdoc />
     public string GetTodayLongString()
     {
-        var nowUtc = DateTime.UtcNow;
-        var local = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, _displayTimeZone);
-        return local.ToString("dddd, dd 'de' MMMM 'de' yyyy", CultureInfo.CurrentCulture);
+        return LocalNow().ToString("dddd, dd 'de' MMMM 'de' yyyy", CultureInfo.CurrentCulture);
     }
 
     /// <inheritdoc />
     public string GetTodayForDateInput()
     {
-        var nowUtc = DateTime.UtcNow;
-        var local = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, _displayTimeZone);
-        return local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return Today().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    /// <inheritdoc />
+    public DateOnly Today() => SchoolClock.LocalToday(_clock, _displayTimeZone);
+
+    private DateTime LocalNow()
+    {
+        var utc = DateTime.SpecifyKind(_clock.GetUtcNow().UtcDateTime, DateTimeKind.Utc);
+        return TimeZoneInfo.ConvertTimeFromUtc(utc, _displayTimeZone);
     }
 }

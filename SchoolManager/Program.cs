@@ -21,6 +21,7 @@ using OfficeOpenXml;
 using SchoolManager.Repositories.Implementations;
 using SchoolManager.Repositories.Interfaces;
 using SchoolManager.Services.Background;
+using SchoolManager.Services.Helpers;
 using SchoolManager.Infrastructure;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -202,6 +203,11 @@ builder.Services.AddAntiforgery(options =>
 var npgsqlConnectionString = PostgresConnectionResolver.Resolve(builder.Configuration)
     ?? throw new InvalidOperationException(
         "Falta cadena de base de datos. Configure ConnectionStrings:DefaultConnection, la variable de entorno ConnectionStrings__DefaultConnection o DATABASE_URL (Render PostgreSQL).");
+if (string.Equals(builder.Environment.EnvironmentName, SchoolClock.IsolatedEnvironment, StringComparison.Ordinal)
+    && npgsqlConnectionString.Contains("render.com", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("La instancia IsolatedClock no usa la base de Render.");
+}
 builder.Services.AddDbContext<SchoolDbContext>(options =>
 {
     options.UseNpgsql(npgsqlConnectionString, npgsql => npgsql.CommandTimeout(600));
@@ -364,6 +370,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.SlidingExpiration = true;
         options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.Cookie.SameSite = SameSiteMode.Lax;
+        if (string.Equals(builder.Environment.EnvironmentName, SchoolClock.IsolatedEnvironment, StringComparison.Ordinal))
+            options.Cookie.Name = ".KronoSchool.IsolatedClock";
     });
 
 // Agregar configuración de autorización
@@ -382,6 +390,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IMenuService, MenuService>();
 builder.Services.AddScoped<IRoleDashboardService, RoleDashboardService>();
+builder.Services.AddSingleton(SchoolClock.Resolve(builder.Environment.EnvironmentName, builder.Configuration));
 builder.Services.AddScoped<ITimeZoneService, TimeZoneService>();
 
 var app = builder.Build();
@@ -392,7 +401,7 @@ app.MapGet("/health", () => Results.Ok(new
     status = "ok",
     app = "kronoschool",
     env = "qa",
-    version = "qa-regresion-traslados-20261214b"
+    version = "qa-vigencia-local-20261214"
 }));
 
 // Asegurar que existan las tablas del módulo de carnets (por si la migración no se aplicó)

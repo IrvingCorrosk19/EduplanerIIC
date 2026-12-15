@@ -43,4 +43,9 @@ public interface ITimeZoneService
     /// Obtiene la fecha actual en zona de presentación en formato yyyy-MM-dd (para value de input type="date").
     /// </summary>
     string GetTodayForDateInput();
+
+    /// <summary>
+    /// Día escolar vigente. Es la fecha local del colegio, no la fecha UTC.
+    /// </summary>
+    DateOnly Today();
 }

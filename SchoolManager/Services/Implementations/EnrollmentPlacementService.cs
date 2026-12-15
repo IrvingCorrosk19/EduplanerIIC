@@ -11,11 +11,16 @@ namespace SchoolManager.Services.Implementations;
 public class EnrollmentPlacementService : IEnrollmentPlacementService
 {
     private readonly SchoolDbContext _context;
+    private readonly ITimeZoneService? _schoolClock;
 
-    public EnrollmentPlacementService(SchoolDbContext context)
+    public EnrollmentPlacementService(SchoolDbContext context, ITimeZoneService? schoolClock = null)
     {
         _context = context;
+        _schoolClock = schoolClock;
     }
+
+    private DateOnly SchoolToday() =>
+        _schoolClock?.Today() ?? SchoolClock.LocalToday(TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("America/Panama"));
 
     public async Task<EnrollmentPlacementResult> PlaceAsync(EnrollmentPlacementRequest request)
     {
@@ -248,7 +253,7 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
         var years = await _context.AcademicYears.AsNoTracking()
             .Where(y => yearIds.Contains(y.Id)).ToDictionaryAsync(y => y.Id);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = SchoolToday();
         var inForceIds = new HashSet<Guid>();
         var byStudent = assignments
             .GroupBy(a => a.StudentId)
@@ -344,7 +349,7 @@ public class EnrollmentPlacementService : IEnrollmentPlacementService
         var years = await _context.AcademicYears.AsNoTracking()
             .Where(y => yearIds.Contains(y.Id)).ToDictionaryAsync(y => y.Id);
 
-        var historyToday = DateOnly.FromDateTime(DateTime.UtcNow);
+        var historyToday = SchoolToday();
         var historyOrder = assignments.OrderBy(sa => sa.EndDate ?? DateTime.MaxValue).ThenBy(sa => sa.CreatedAt).ToList();
         var history = historyOrder.Select((sa, index) =>
         {

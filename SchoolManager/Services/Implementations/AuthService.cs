@@ -14,12 +14,14 @@ namespace SchoolManager.Services.Implementations
         private readonly IUserService _userService;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly SchoolDbContext _context;
+        private readonly TimeProvider _clock;
 
-        public AuthService(IUserService userService, IHttpContextAccessor httpContextAccessor, SchoolDbContext context)
+        public AuthService(IUserService userService, IHttpContextAccessor httpContextAccessor, SchoolDbContext context, TimeProvider? clock = null)
         {
             _userService = userService;
             _httpContextAccessor = httpContextAccessor;
             _context = context;
+            _clock = clock ?? TimeProvider.System;
         }
 
         public async Task<(bool success, string message, User? user)> LoginAsync(string email, string password)
@@ -89,7 +91,7 @@ namespace SchoolManager.Services.Implementations
             var authProperties = new AuthenticationProperties
             {
                 IsPersistent = true,
-                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(24)
+                ExpiresUtc = _clock.GetUtcNow().AddHours(24)
             };
 
             await _httpContextAccessor.HttpContext.SignInAsync(

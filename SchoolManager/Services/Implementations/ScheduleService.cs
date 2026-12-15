@@ -9,11 +9,13 @@ public class ScheduleService : IScheduleService
 {
     private readonly SchoolDbContext _context;
     private readonly ICurrentUserService _currentUserService;
+    private readonly ITimeZoneService? _schoolClock;
 
-    public ScheduleService(SchoolDbContext context, ICurrentUserService currentUserService)
+    public ScheduleService(SchoolDbContext context, ICurrentUserService currentUserService, ITimeZoneService? schoolClock = null)
     {
         _context = context;
         _currentUserService = currentUserService;
+        _schoolClock = schoolClock;
     }
 
     public async Task<ScheduleEntry> CreateEntryAsync(
@@ -221,7 +223,7 @@ public class ScheduleService : IScheduleService
                 (sa.AcademicYearId == academicYearId || sa.AcademicYearId == null))
             .ToListAsync(CancellationToken.None)
             .ConfigureAwait(false);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = _schoolClock?.Today() ?? SchoolClock.LocalToday(TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("America/Panama"));
         var assignment = EnrollmentWindow.Pick(candidates, sa => sa.EndDate, today);
 
         if (assignment == null || assignment.Group == null)
