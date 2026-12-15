@@ -135,7 +135,7 @@ public class UserController : Controller
     }
 
 
-    public async Task<IActionResult> Index(string role = "")
+    public async Task<IActionResult> Index(string? search, string? role, string? grade, string? group, int page = 1)
     {
         ViewBag.Roles = Enum.GetValues(typeof(UserRole))
       .Cast<UserRole>()
@@ -144,17 +144,16 @@ public class UserController : Controller
       .ToList();
 
         ViewBag.Grades = (await _gradeLevelService.GetAllAsync()).OrderBy(g => g.Name).ToList();
-        ViewBag.Groups = (await _groupService.GetAllAsync()).OrderBy(g => g.Name).ToList();
 
-        var users = await _userService.GetAllForIndexAsync();
-        
-        // Filtrar por rol si se especifica
-        if (!string.IsNullOrEmpty(role))
+        var result = await _userService.GetIndexPageAsync(new SchoolManager.ViewModels.UserIndexFilter
         {
-            users = users.Where(u => u.Role?.ToLower() == role.ToLower()).ToList();
-        }
-        
-        return View(users);
+            Search = search,
+            Role = role,
+            Grade = grade,
+            Group = group,
+            Page = page
+        });
+        return View(result);
     }
 
     public async Task<IActionResult> Details(Guid id)

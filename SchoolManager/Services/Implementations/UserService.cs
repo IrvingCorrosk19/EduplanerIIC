@@ -263,6 +263,225 @@ public class UserService : IUserService
                 .ToListAsync();
         }
 
+    public async Task<SchoolManager.ViewModels.UserIndexPage> GetIndexPageAsync(SchoolManager.ViewModels.UserIndexFilter filter)
+    {
+        filter ??= new SchoolManager.ViewModels.UserIndexFilter();
+        var currentUser = await _currentUserService.GetCurrentUserAsync();
+        if (currentUser?.SchoolId == null)
+        {
+            return new SchoolManager.ViewModels.UserIndexPage { Filter = filter };
+        }
+
+        var schoolId = currentUser.SchoolId.Value;
+        var query = _context.Users.AsNoTracking().Where(u => u.SchoolId == schoolId);
+
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var term = "%" + filter.Search.Trim() + "%";
+            query = query.Where(u =>
+                EF.Functions.ILike(u.Name ?? "", term)
+                || EF.Functions.ILike(u.LastName ?? "", term)
+                || EF.Functions.ILike(((u.Name ?? "") + " " + (u.LastName ?? "")), term)
+                || EF.Functions.ILike(u.Email ?? "", term)
+                || EF.Functions.ILike(u.DocumentId ?? "", term));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Role))
+        {
+            var roles = RolesForIndexFilter(filter.Role);
+            query = query.Where(u => u.Role != null && roles.Contains(u.Role.ToLower()));
+        }
+
+        if (string.Equals(filter.Grade, "Sin asignar", StringComparison.Ordinal))
+        {
+            query = query.Where(u =>
+                (u.Role.ToLower() == "student" || u.Role.ToLower() == "estudiante")
+                && (u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => sa.Grade.Name).FirstOrDefault() == null
+                    || u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => sa.Grade.Name).FirstOrDefault() == ""));
+        }
+        else if (!string.IsNullOrWhiteSpace(filter.Grade))
+        {
+            var grade = filter.Grade.Trim();
+            query = query.Where(u =>
+                u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => sa.Grade.Name).FirstOrDefault() == grade);
+        }
+
+        if (string.Equals(filter.Group, "Sin asignar", StringComparison.Ordinal))
+        {
+            query = query.Where(u =>
+                (u.Role.ToLower() == "student" || u.Role.ToLower() == "estudiante")
+                && !u.StudentAssignments.Any(sa => sa.IsActive));
+        }
+        else if (TryParseGroupKey(filter.Group, out var gradeId, out var groupId, out var shiftId))
+        {
+            query = query.Where(u =>
+                u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => sa.GradeId).FirstOrDefault() == gradeId
+                && u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => sa.GroupId).FirstOrDefault() == groupId
+                && (u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => sa.ShiftId).FirstOrDefault() ?? Guid.Empty) == shiftId);
+        }
+
+        var ordered = query.OrderBy(u => u.Name).ThenBy(u => u.LastName).ThenBy(u => u.Id);
+        var total = await ordered.CountAsync();
+        var size = SchoolManager.ViewModels.UserIndexFilter.PageSize;
+        var pages = total == 0 ? 0 : (int)Math.Ceiling(total / (double)size);
+        var page = pages == 0 ? 1 : Math.Clamp(filter.Page <= 0 ? 1 : filter.Page, 1, pages);
+
+        var raw = await ordered
+            .Skip((page - 1) * size)
+            .Take(size)
+            .Select(u => new
+            {
+                u.Id,
+                u.Name,
+                u.LastName,
+                u.Email,
+                u.PhotoUrl,
+                u.DateOfBirth,
+                u.DocumentId,
+                u.CellphonePrimary,
+                u.CellphoneSecondary,
+                u.Role,
+                u.Status,
+                u.Disciplina,
+                u.Orientacion,
+                u.Inclusivo,
+                u.Inclusion,
+                IsStudent = u.Role.ToLower() == "student" || u.Role.ToLower() == "estudiante",
+                GradeId = u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => (Guid?)sa.GradeId).FirstOrDefault(),
+                GradeName = u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => sa.Grade.Name).FirstOrDefault(),
+                GroupId = u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => (Guid?)sa.GroupId).FirstOrDefault(),
+                GroupName = u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => sa.Group.Name).FirstOrDefault(),
+                ShiftId = u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => sa.ShiftId).FirstOrDefault(),
+                ShiftName = u.StudentAssignments.Where(sa => sa.IsActive).OrderBy(sa => sa.Id).Select(sa => sa.Shift != null ? sa.Shift.Name : null).FirstOrDefault()
+            })
+            .ToListAsync();
+
+        var rows = raw.Select(u =>
+        {
+            var student = u.IsStudent;
+            var hasGroup = student && u.GroupId.HasValue && u.GroupId.Value != Guid.Empty;
+            return new SchoolManager.ViewModels.UserIndexRow
+            {
+                Id = u.Id,
+                Name = u.Name,
+                LastName = u.LastName,
+                Email = u.Email,
+                PhotoUrl = u.PhotoUrl,
+                DateOfBirth = u.DateOfBirth,
+                DocumentId = u.DocumentId,
+                CellphonePrimary = u.CellphonePrimary,
+                CellphoneSecondary = u.CellphoneSecondary,
+                Role = u.Role,
+                Status = u.Status,
+                Disciplina = u.Disciplina,
+                Orientacion = u.Orientacion,
+                Inclusivo = u.Inclusivo,
+                Inclusion = u.Inclusion,
+                GradeName = !student ? "N/A" : (string.IsNullOrWhiteSpace(u.GradeName) ? "Sin asignar" : u.GradeName),
+                GroupKey = !student ? "N/A" : (hasGroup ? SchoolManager.Services.Helpers.AcademicGroupLabelHelper.FilterKey(u.GradeId, u.GroupId, u.ShiftId) : "Sin asignar"),
+                GroupLabel = !student ? "N/A" : (hasGroup ? SchoolManager.Services.Helpers.AcademicGroupLabelHelper.Format(u.GradeName, u.GroupName, u.ShiftName) : "Sin asignar")
+            };
+        }).ToList();
+
+        return new SchoolManager.ViewModels.UserIndexPage
+        {
+            Rows = rows,
+            GroupOptions = await IndexGroupOptionsAsync(schoolId),
+            Filter = filter,
+            TotalCount = total,
+            Page = page,
+            PageSize = size,
+            TotalPages = pages
+        };
+    }
+
+    private async Task<List<SchoolManager.ViewModels.UserIndexGroupOption>> IndexGroupOptionsAsync(Guid schoolId)
+    {
+        var assignments = await _context.StudentAssignments.AsNoTracking()
+            .Where(sa => sa.IsActive && sa.Student.SchoolId == schoolId)
+            .Select(sa => new
+            {
+                sa.GradeId,
+                GradeName = sa.Grade.Name,
+                sa.GroupId,
+                GroupName = sa.Group.Name,
+                sa.ShiftId,
+                ShiftName = sa.Shift != null ? sa.Shift.Name : null
+            })
+            .Distinct()
+            .ToListAsync();
+
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var assignment in assignments)
+        {
+            var key = SchoolManager.Services.Helpers.AcademicGroupLabelHelper.FilterKey(assignment.GradeId, assignment.GroupId, assignment.ShiftId);
+            if (key == "Sin asignar" || map.ContainsKey(key))
+                continue;
+            map[key] = SchoolManager.Services.Helpers.AcademicGroupLabelHelper.Format(assignment.GradeName, assignment.GroupName, assignment.ShiftName);
+        }
+
+        var grades = await _context.GradeLevels.AsNoTracking()
+            .Where(grade => grade.SchoolId == schoolId)
+            .Select(grade => new { grade.Id, grade.Name })
+            .ToListAsync();
+        var catalog = await _context.Groups.AsNoTracking()
+            .Where(group => group.SchoolId == schoolId)
+            .Select(group => new
+            {
+                group.Id,
+                group.Name,
+                group.Grade,
+                group.ShiftId,
+                group.Shift,
+                ShiftName = group.ShiftNavigation != null ? group.ShiftNavigation.Name : null
+            })
+            .ToListAsync();
+        foreach (var group in catalog)
+        {
+            if (map.Keys.Any(key => key.Contains(group.Id.ToString("N"), StringComparison.Ordinal)))
+                continue;
+            var grade = grades.FirstOrDefault(item =>
+                !string.IsNullOrWhiteSpace(group.Grade)
+                && string.Equals(item.Name, group.Grade, StringComparison.OrdinalIgnoreCase));
+            var key = SchoolManager.Services.Helpers.AcademicGroupLabelHelper.FilterKey(grade?.Id, group.Id, group.ShiftId);
+            if (key == "Sin asignar" || map.ContainsKey(key))
+                continue;
+            map[key] = SchoolManager.Services.Helpers.AcademicGroupLabelHelper.Format(grade?.Name ?? group.Grade, group.Name, group.ShiftName ?? group.Shift);
+        }
+
+        return map
+            .Select(kv => new SchoolManager.ViewModels.UserIndexGroupOption { Key = kv.Key, Label = kv.Value })
+            .OrderBy(option => option.Label, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    private static string[] RolesForIndexFilter(string role) => role switch
+    {
+        "Director" => ["director"],
+        "Teacher" => ["teacher"],
+        "Contable" => ["contable"],
+        "Secretaria" => ["secretaria"],
+        "Estudiante" => ["student", "estudiante"],
+        "ClubParentsAdmin" => ["clubparentsadmin"],
+        "QlServices" => ["qlservices"],
+        "Inspector" => ["inspector"],
+        _ => [role.Trim().ToLowerInvariant()]
+    };
+
+    private static bool TryParseGroupKey(string? key, out Guid gradeId, out Guid groupId, out Guid shiftId)
+    {
+        gradeId = Guid.Empty;
+        groupId = Guid.Empty;
+        shiftId = Guid.Empty;
+        if (string.IsNullOrWhiteSpace(key))
+            return false;
+        var parts = key.Split('|');
+        return parts.Length == 3
+            && Guid.TryParse(parts[0], out gradeId)
+            && Guid.TryParse(parts[1], out groupId)
+            && Guid.TryParse(parts[2], out shiftId);
+    }
+
     public async Task<List<User>> GetAllWithAssignmentsByRoleAsync(string role)
     {
             var currentUser = await _currentUserService.GetCurrentUserAsync();
@@ -288,6 +507,36 @@ public class UserService : IUserService
                 .ThenInclude(ta => ta.SubjectAssignment)
                     .ThenInclude(sa => sa.Specialty)
             .ToListAsync();
+    }
+
+    public async Task<User?> GetTeacherForGradebookAsync(Guid teacherId)
+    {
+        var currentUser = await _currentUserService.GetCurrentUserAsync();
+        if (currentUser?.SchoolId == null)
+            return null;
+
+        var schoolId = currentUser.SchoolId.Value;
+        return await _context.Users.AsNoTracking()
+            .Where(u => u.Id == teacherId
+                && u.SchoolId == schoolId
+                && u.Role != null
+                && u.Role == "teacher")
+            .Include(u => u.TeacherAssignments.Where(ta =>
+                ta.SubjectAssignment.SchoolId == schoolId
+                || ta.SubjectAssignment.Group.SchoolId == schoolId))
+                .ThenInclude(ta => ta.SubjectAssignment)
+                    .ThenInclude(sa => sa.Subject)
+            .Include(u => u.TeacherAssignments.Where(ta =>
+                ta.SubjectAssignment.SchoolId == schoolId
+                || ta.SubjectAssignment.Group.SchoolId == schoolId))
+                .ThenInclude(ta => ta.SubjectAssignment)
+                    .ThenInclude(sa => sa.Group)
+            .Include(u => u.TeacherAssignments.Where(ta =>
+                ta.SubjectAssignment.SchoolId == schoolId
+                || ta.SubjectAssignment.Group.SchoolId == schoolId))
+                .ThenInclude(ta => ta.SubjectAssignment)
+                    .ThenInclude(sa => sa.GradeLevel)
+            .FirstOrDefaultAsync();
     }
 
         public async Task<List<User>> GetAllWithAssignmentsByRoleSA(string role)

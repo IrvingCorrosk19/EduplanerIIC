@@ -1,4 +1,4 @@
-﻿@model IEnumerable<SchoolManager.Models.User>
+﻿@model SchoolManager.ViewModels.UserIndexPage
 @using SchoolManager.Services.Helpers
 @{
     ViewData["Title"] = "Usuarios";
@@ -200,50 +200,85 @@
     </aside>
 
     <div class="table-container">
-            <div class="search-bar ks-toolbar d-flex gap-3 align-items-center flex-wrap">
-                <!-- Filtro de Roles -->
+            <form method="get" id="userIndexForm" class="search-bar ks-toolbar d-flex gap-3 align-items-center flex-wrap">
+                <input type="hidden" name="page" id="userPage" value="1" />
                 <div class="role-filter">
-                    <select id="roleFilter" class="form-select" style="min-width: 180px;">
+                    <select id="roleFilter" name="role" class="form-select" style="min-width: 180px;">
                         <option value="">Todos los roles</option>
-                        <option value="Director">Director</option>
-                        <option value="Teacher">Docente</option>
-                        <option value="Contable">Contable</option>
-                        <option value="Secretaria">Secretaria</option>
-                        <option value="Estudiante">Estudiante</option>
-                        <option value="ClubParentsAdmin">Administrador Club de Padres</option>
-                        <option value="QlServices">QL Services</option>
-                        <option value="Inspector">Inspector</option>
+                        @foreach (var roleOption in new[] { "Director", "Teacher", "Contable", "Secretaria", "Estudiante", "ClubParentsAdmin", "QlServices", "Inspector" })
+                        {
+                            var roleLabel = roleOption switch
+                            {
+                                "Teacher" => "Docente",
+                                "ClubParentsAdmin" => "Administrador Club de Padres",
+                                "QlServices" => "QL Services",
+                                _ => roleOption
+                            };
+                            if (string.Equals(Model.Filter.Role, roleOption, StringComparison.Ordinal))
+                            {
+                                <option value="@roleOption" selected="selected">@roleLabel</option>
+                            }
+                            else
+                            {
+                                <option value="@roleOption">@roleLabel</option>
+                            }
+                        }
                     </select>
                 </div>
                 <div class="role-filter">
-                    <select id="gradeFilter" class="form-select" style="min-width: 150px;" title="Filtrar por grado">
+                    <select id="gradeFilter" name="grade" class="form-select" style="min-width: 150px;" title="Filtrar por grado">
                         <option value="">Todos los grados</option>
                         @foreach (var grade in (IEnumerable<SchoolManager.Models.GradeLevel>)(ViewBag.Grades ?? Array.Empty<SchoolManager.Models.GradeLevel>()))
                         {
-                            <option value="@grade.Name">@grade.Name</option>
+                            if (string.Equals(Model.Filter.Grade, grade.Name, StringComparison.Ordinal))
+                            {
+                                <option value="@grade.Name" selected="selected">@grade.Name</option>
+                            }
+                            else
+                            {
+                                <option value="@grade.Name">@grade.Name</option>
+                            }
                         }
-                        <option value="Sin asignar">Sin asignar</option>
+                        @if (string.Equals(Model.Filter.Grade, "Sin asignar", StringComparison.Ordinal))
+                        {
+                            <option value="Sin asignar" selected="selected">Sin asignar</option>
+                        }
+                        else
+                        {
+                            <option value="Sin asignar">Sin asignar</option>
+                        }
                     </select>
                 </div>
                 <div class="role-filter">
-                    <select id="groupFilter" class="form-select" style="min-width: 190px;" title="Filtrar por grupo">
+                    <select id="groupFilter" name="group" class="form-select" style="min-width: 190px;" title="Filtrar por grupo">
                         <option value="">Todos los grupos</option>
-                        @foreach (var option in BuildGroupFilterOptions(
-                            Model,
-                            ViewBag.Groups as IEnumerable<SchoolManager.Models.Group>,
-                            ViewBag.Grades as IEnumerable<SchoolManager.Models.GradeLevel>))
+                        @foreach (var option in Model.GroupOptions)
                         {
-                            <option value="@option.Key">@option.Label</option>
+                            if (string.Equals(Model.Filter.Group, option.Key, StringComparison.Ordinal))
+                            {
+                                <option value="@option.Key" selected="selected">@option.Label</option>
+                            }
+                            else
+                            {
+                                <option value="@option.Key">@option.Label</option>
+                            }
                         }
-                        <option value="Sin asignar">Sin asignar</option>
+                        @if (string.Equals(Model.Filter.Group, "Sin asignar", StringComparison.Ordinal))
+                        {
+                            <option value="Sin asignar" selected="selected">Sin asignar</option>
+                        }
+                        else
+                        {
+                            <option value="Sin asignar">Sin asignar</option>
+                        }
                     </select>
                 </div>
-                <!-- Campo de búsqueda -->
                 <div class="flex-grow-1 ks-users-search">
-                    <input type="text" id="searchInput" placeholder="Buscar nombre, correo o documento" class="form-control" aria-label="Buscar usuario por nombre, correo o documento" autocomplete="off">
+                    <input type="text" id="searchInput" name="search" value="@Model.Filter.Search" placeholder="Buscar nombre, correo o documento" class="form-control" aria-label="Buscar usuario por nombre, correo o documento" autocomplete="off">
                 </div>
+                <button type="submit" class="btn btn-outline-secondary">Buscar</button>
                 <button type="button" class="btn btn-primary" id="btnNewUser" aria-haspopup="dialog" aria-controls="ksUserDrawer"><i class="fas fa-plus me-1"></i> Nuevo usuario</button>
-            </div>
+            </form>
             <div class="table-responsive ks-users-table-wrap">
             <table class="table" id="users-table">
                     <thead>
@@ -266,9 +301,9 @@
                         </tr>
                     </thead>
                 <tbody>
-                        @foreach (var user in Model)
+                        @foreach (var user in Model.Rows)
                         {
-                            <tr>
+                            <tr data-user="1">
                             <td class="ks-col-person">
                                 <div class="ks-person">
                                     @if (!string.IsNullOrEmpty(user.PhotoUrl))
@@ -307,8 +342,8 @@
                                     @GetRoleDisplayName(user.Role)
                                 </span>
                             </td>
-                            <td class="ks-col-secondary">@GetStudentGrade(user)</td>
-                            <td class="ks-col-secondary" data-group="@GetStudentGroupKey(user)" data-search="@GetStudentGroupLabel(user)">@GetStudentGroupLabel(user)</td>
+                            <td class="ks-col-secondary">@user.GradeName</td>
+                            <td class="ks-col-secondary" data-group="@user.GroupKey" data-search="@user.GroupLabel">@user.GroupLabel</td>
                             <td class="ks-col-meta">
                                     @if (user.Status?.ToLowerInvariant() == "active")
                                     {
@@ -393,6 +428,34 @@
                         }
                     </tbody>
                 </table>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+            <span class="ks-hint mb-0">
+                @if (Model.TotalCount == 0)
+                {
+                    <text>Sin resultados.</text>
+                }
+                else
+                {
+                    var from = (Model.Page - 1) * Model.PageSize + 1;
+                    var to = Math.Min(Model.Page * Model.PageSize, Model.TotalCount);
+                    <text>@from–@to de @Model.TotalCount</text>
+                }
+            </span>
+            @if (Model.TotalPages > 1)
+            {
+                <nav aria-label="Páginas de usuarios">
+                    <ul class="pagination mb-0">
+                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link" href="@UserIndexUrl(Model.Page - 1)">‹</a>
+                        </li>
+                        <li class="page-item disabled"><span class="page-link">@Model.Page / @Model.TotalPages</span></li>
+                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" href="@UserIndexUrl(Model.Page + 1)">›</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
         </div>
     </div>
 </div>
@@ -726,6 +789,10 @@
                 // Inicializar DataTables con configuración más conservadora
                 try {
                     var usersTable = $table.DataTable({
+                        "paging": false,
+                        "searching": false,
+                        "ordering": false,
+                        "info": false,
                         "pageLength": 25,
                         "dom": "<'row'<'col-sm-12'tr>><'row'<'col-sm-12'p>>",
                         "language": {
@@ -816,7 +883,8 @@
                     console.log('Filas encontradas:', $rows.length);
                     
                     // Verificar que la tabla esté completamente renderizada
-                    if ($table.length > 0 && $tbody.length > 0 && $rows.length > 0) {
+                    bindServerFilters();
+                    if ($table.length > 0 && $tbody.length > 0 && $rows.filter('[data-user]').length > 0) {
                         // Verificar que las filas tengan contenido
                         var firstRow = $rows.first();
                         var cells = firstRow.find('td');
@@ -825,40 +893,7 @@
                             console.log('✅ Tabla completamente cargada, inicializando DataTables...');
                             usersTable = initializeDataTables();
                             
-                            if (usersTable) {
-                                // Conectar el input de búsqueda personalizado con DataTables
-                                $('#searchInput').on('keyup', function () {
-                                    usersTable.search(this.value).draw();
-                                });
-                                
-                                // Índice de la columna Rol (buscar por cabecera por si el orden cambia)
-                                var roleColumnIndex = getColumnIndexByHeader('Rol', 6, usersTable);
-                                // Conectar el filtro de roles con DataTables
-                                $('#roleFilter').on('change', function () {
-                                    const selectedRole = $(this).val();
-                                    if (selectedRole === '') {
-                                        usersTable.column(roleColumnIndex).search('').draw();
-                                    } else if (selectedRole === 'Director') {
-                                        usersTable.column(roleColumnIndex).search('\\s*Director\\s*', true, false).draw();
-                                    } else if (selectedRole === 'Teacher') {
-                                        usersTable.column(roleColumnIndex).search('\\s*Docente\\s*', true, false).draw();
-                                    } else if (selectedRole === 'Estudiante') {
-                                        usersTable.column(roleColumnIndex).search('(Estudiante|Student)', true, false).draw();
-                                    } else if (selectedRole === 'Secretaria') {
-                                        usersTable.column(roleColumnIndex).search('\\s*Secretaria\\s*', true, false).draw();
-                                    } else if (selectedRole === 'ClubParentsAdmin') {
-                                        usersTable.column(roleColumnIndex).search('(Administrador Club de Padres|ClubParentsAdmin)', true, false).draw();
-                                    } else if (selectedRole === 'QlServices') {
-                                        usersTable.column(roleColumnIndex).search('(QL Services|QlServices)', true, false).draw();
-                                    } else if (selectedRole === 'Inspector') {
-                                        usersTable.column(roleColumnIndex).search('\\s*Inspector\\s*', true, false).draw();
-                                    } else {
-                                        usersTable.column(roleColumnIndex).search('\\s*' + selectedRole.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', true, false).draw();
-                                    }
-                                });
-
-                                bindGradeGroupFilters(usersTable);
-                            } else {
+                            if (!usersTable) {
                                 console.warn('⚠️ DataTables no se pudo inicializar, usando búsqueda simple');
                                 setupSimpleSearch();
                             }
@@ -880,7 +915,24 @@
             }
             
             // Función de búsqueda simple como fallback
+            function bindServerFilters() {
+                if (window.ksUserIndexBound) return;
+                window.ksUserIndexBound = true;
+                $('#roleFilter, #gradeFilter, #groupFilter').on('change', function () {
+                    $('#userPage').val('1');
+                    $('#userIndexForm').trigger('submit');
+                });
+                $('#searchInput').on('keydown', function (e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        $('#userPage').val('1');
+                        $('#userIndexForm').trigger('submit');
+                    }
+                });
+            }
+
             function setupSimpleSearch() {
+                bindServerFilters();
                 $('#searchInput').on('keyup', function () {
                     filterTable();
                 });
@@ -894,6 +946,9 @@
                 });
                 
                 function filterTable() {
+                    $('#userPage').val('1');
+                    $('#userIndexForm').trigger('submit');
+                    return;
                     var searchText = $('#searchInput').val().toLowerCase();
                     var selectedRole = $('#roleFilter').val();
                     var selectedGrade = $('#gradeFilter').val();
@@ -1617,6 +1672,23 @@
             "inspector" => "role-inspector",
             _ => ""
         };
+    }
+
+    private string UserIndexUrl(int page)
+    {
+        var target = page < 1 ? 1 : page;
+        var query = new Dictionary<string, string?>
+        {
+            ["search"] = Model.Filter.Search,
+            ["role"] = Model.Filter.Role,
+            ["grade"] = Model.Filter.Grade,
+            ["group"] = Model.Filter.Group,
+            ["page"] = target.ToString()
+        };
+        var parts = query
+            .Where(item => !string.IsNullOrWhiteSpace(item.Value))
+            .Select(item => $"{item.Key}={Uri.EscapeDataString(item.Value!)}");
+        return Url.Action("Index", "User") + "?" + string.Join("&", parts);
     }
 
     private string GetRoleDisplayName(string role)

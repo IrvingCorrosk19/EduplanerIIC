@@ -408,7 +408,7 @@ app.MapGet("/health", () =>
         status = "ok",
         app = "kronoschool",
         env = "qa",
-        version = "qa-opt-linq-fase1-20261215",
+        version = "qa-opt-linq-fase2-20261215",
         commit
     });
 });

@@ -298,9 +298,7 @@ namespace SchoolManager.Controllers
         {
             var teacherId = GetTeacherId();
 
-            // 🔹 Obtener todos los docentes con asignaciones y filtrar solo al actual
-            var teachers = await _userService.GetAllWithAssignmentsByRoleAsync("teacher");
-            var teacher = teachers.FirstOrDefault(t => t.Id == teacherId);
+            var teacher = await _userService.GetTeacherForGradebookAsync(teacherId);
 
             if (teacher == null)
                 return NotFound("No se encontró el docente actual.");
