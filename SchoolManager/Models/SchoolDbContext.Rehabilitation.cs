@@ -10,6 +10,7 @@ public partial class SchoolDbContext
     public virtual DbSet<RehabilitationAttempt> RehabilitationAttempts { get; set; }
     public virtual DbSet<RehabilitationCorrection> RehabilitationCorrections { get; set; }
     public virtual DbSet<RehabilitationAudit> RehabilitationAudits { get; set; }
+    public virtual DbSet<TrimesterOfficialValidation> TrimesterOfficialValidations { get; set; }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
@@ -114,6 +115,29 @@ public partial class SchoolDbContext
             entity.Property(e => e.At).HasColumnName("at");
             entity.Property(e => e.Reason).HasMaxLength(400).HasColumnName("reason");
             entity.HasOne(e => e.Attempt).WithMany(a => a.Corrections).HasForeignKey(e => e.AttemptId);
+        });
+
+        modelBuilder.Entity<TrimesterOfficialValidation>(entity =>
+        {
+            entity.ToTable("trimester_official_validations");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.SchoolId).HasColumnName("school_id");
+            entity.Property(e => e.AcademicYearId).HasColumnName("academic_year_id");
+            entity.Property(e => e.StudentId).HasColumnName("student_id");
+            entity.Property(e => e.SubjectName).HasMaxLength(120).HasColumnName("subject_name");
+            entity.Property(e => e.Trimester).HasMaxLength(40).HasColumnName("trimester");
+            entity.Property(e => e.OriginGroupId).HasColumnName("origin_group_id");
+            entity.Property(e => e.DestinationGroupId).HasColumnName("destination_group_id");
+            entity.Property(e => e.OriginGroupName).HasMaxLength(120).HasColumnName("origin_group_name");
+            entity.Property(e => e.DestinationGroupName).HasMaxLength(120).HasColumnName("destination_group_name");
+            entity.Property(e => e.OriginGrade).HasColumnType("numeric(4,1)").HasColumnName("origin_grade");
+            entity.Property(e => e.DestinationGrade).HasColumnType("numeric(4,1)").HasColumnName("destination_grade");
+            entity.Property(e => e.OfficialGrade).HasColumnType("numeric(4,1)").HasColumnName("official_grade");
+            entity.Property(e => e.ActorId).HasColumnName("actor_id");
+            entity.Property(e => e.ValidatedAt).HasColumnName("validated_at");
+            entity.Property(e => e.Reason).HasMaxLength(400).HasColumnName("reason");
+            entity.HasIndex(e => new { e.SchoolId, e.AcademicYearId, e.StudentId, e.SubjectName, e.Trimester }).IsUnique();
         });
 
         modelBuilder.Entity<RehabilitationAudit>(entity =>

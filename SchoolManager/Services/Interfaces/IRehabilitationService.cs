@@ -15,6 +15,7 @@ public interface IRehabilitationService
     Task RecordAttemptAsync(Guid schoolId, Guid actorId, Guid subjectLineId, decimal score, int expectedVersion);
     Task CorrectAttemptAsync(Guid schoolId, Guid actorId, Guid attemptId, decimal score, string reason, int expectedVersion);
     Task CloseAsync(Guid schoolId, Guid actorId, Guid caseId, int expectedVersion);
+    Task ValidateTrimesterAsync(Guid schoolId, Guid actorId, Guid caseId, string subjectName, string trimester, decimal officialGrade, string reason);
     Task<IReadOnlyList<RehabGradeReportRow>> GradeReportAsync(Guid schoolId, Guid academicYearId);
 }
 
@@ -95,4 +96,7 @@ public sealed class RehabCaseView
     public RehabilitationCase Case { get; set; } = null!;
     public string StudentName { get; set; } = "";
     public bool CanEdit { get; set; }
+    public bool CanValidate { get; set; }
+    public bool BulletinBlocked { get; set; }
+    public string? BulletinDetail { get; set; }
 }

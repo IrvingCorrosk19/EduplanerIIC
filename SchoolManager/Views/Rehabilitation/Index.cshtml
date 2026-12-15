@@ -35,6 +35,7 @@
                         <select class="form-select" name="OutOfRangeOutcome">
                             <option value="Repitencia" selected="@((source?.OutOfRangeOutcome ?? "Repitencia") == "Repitencia")">Repitencia</option>
                             <option value="RevisionAcademica" selected="@(source?.OutOfRangeOutcome == "RevisionAcademica")">Revisión académica</option>
+                            <option value="PromocionBloqueada" selected="@(source?.OutOfRangeOutcome == "PromocionBloqueada")">Promoción bloqueada</option>
                         </select>
                     </div>
                     <div class="col-md-4">
@@ -42,6 +43,7 @@
                         <select class="form-select" name="AnnualBasis">
                             <option value="Pendiente" selected="@((source?.AnnualBasis ?? "Pendiente") == "Pendiente")">Pendiente de regla académica</option>
                             <option value="SinteticaPromedioTrimestral" selected="@(source?.AnnualBasis == "SinteticaPromedioTrimestral")">Sintética: promedio truncado de trimestres</option>
+                            <option value="OficialTresTrimestres" selected="@(source?.AnnualBasis == "OficialTresTrimestres")">Oficial: tres trimestres, truncar el resultado</option>
                         </select>
                     </div>
                     <div class="col-md-4">
@@ -70,6 +72,7 @@
                             <option value="PromocionConPendientes" selected="@((source?.PartialMode ?? "PromocionConPendientes") == "PromocionConPendientes")">Promoción con pendientes</option>
                             <option value="OtraOportunidad" selected="@(source?.PartialMode == "OtraOportunidad")">Otra oportunidad</option>
                             <option value="Repitencia" selected="@(source?.PartialMode == "Repitencia")">Repitencia</option>
+                            <option value="PendienteCursar" selected="@(source?.PartialMode == "PendienteCursar")">Pendiente de cursar</option>
                         </select>
                     </div>
                     <div class="col-md-4">

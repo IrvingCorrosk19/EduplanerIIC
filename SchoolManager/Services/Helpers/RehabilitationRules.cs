@@ -22,14 +22,18 @@ public static class RehabilitationRules
     public const string AnotherAttempt = "Pendiente de otra oportunidad";
     public const string Repeat = "Repitencia";
     public const string Review = "Revisión académica";
+    public const string CoursePending = "Pendiente de cursar";
+    public const string PromotionBlocked = "Promoción bloqueada";
     public const string OutOfScope = "Fuera de alcance";
 
     public const string PartialPromote = "PromocionConPendientes";
     public const string PartialRetry = "OtraOportunidad";
     public const string PartialRepeat = "Repitencia";
+    public const string PartialCourse = "PendienteCursar";
 
     public const string OutRepeat = "Repitencia";
     public const string OutReview = "RevisionAcademica";
+    public const string OutBlocked = "PromocionBloqueada";
 
     public const string OfficialShowBoth = "MostrarAmbas";
     public const string OfficialRehab = "RehabilitacionAprobada";
@@ -37,11 +41,12 @@ public static class RehabilitationRules
 
     public const string AnnualPending = "Pendiente";
     public const string AnnualSynthetic = "SinteticaPromedioTrimestral";
+    public const string AnnualOfficial = "OficialTresTrimestres";
     public const string AnnualPendingReason =
         "La nota anual no tiene una regla académica aprobada. El cálculo queda pendiente y la decisión oficial queda en revisión académica.";
 
     public const string BulletinBlockedReason =
-        "Revisión académica: el boletín oficial sigue bloqueado porque el promedio de origen y destino no tiene una regla aprobada.";
+        "Revisión académica: el boletín oficial sigue bloqueado. Falta la nota trimestral oficial validada por Dirección. Se conservan las notas del grupo de origen y del grupo de destino. No se promedian.";
 
     public static decimal TruncateOneDecimal(decimal value) => Math.Floor(value * 10m) / 10m;
 
@@ -52,6 +57,39 @@ public static class RehabilitationRules
             return null;
         return TruncateOneDecimal(values.Average());
     }
+
+    /// <summary>
+    /// Promedio aritmético de las tres notas trimestrales oficiales. El truncamiento a un decimal se aplica al resultado.
+    /// </summary>
+    public static decimal? AnnualFromThreeOfficial(decimal? first, decimal? second, decimal? third, out string? missing)
+    {
+        var gaps = new List<string>();
+        if (first is null) gaps.Add("I");
+        if (second is null) gaps.Add("II");
+        if (third is null) gaps.Add("III");
+        if (gaps.Count > 0)
+        {
+            missing = string.Join(", ", gaps);
+            return null;
+        }
+        missing = null;
+        return TruncateOneDecimal(new[] { first!.Value, second!.Value, third!.Value }.Average());
+    }
+
+    public static RehabPolicy PremediaMedia2026() => new()
+    {
+        IsActive = true,
+        EligibleCounts = "1,2,3",
+        OutOfRangeOutcome = OutBlocked,
+        PartialMode = PartialCourse,
+        AttemptsPerSubject = 1,
+        PassingGrade = 3.0m,
+        AnnualBasis = AnnualOfficial,
+        AllGrades = false,
+        GradeNames = "7°,8°,9°,10°,11°,12°",
+        OfficialMode = OfficialShowBoth,
+        CarryPending = false
+    };
 
     public static bool InScope(RehabPolicy policy, string? gradeName, string? shiftName)
     {
@@ -85,13 +123,25 @@ public static class RehabilitationRules
                 transferred);
         }
 
-        if (policy.AnnualBasis != AnnualSynthetic)
+        if (policy.AnnualBasis != AnnualSynthetic && policy.AnnualBasis != AnnualOfficial)
         {
             return new RehabOpening(
                 Review,
                 0,
                 AnnualPendingReason,
                 [],
+                transferred);
+        }
+
+        var gaps = subjects.Where(s => !string.IsNullOrWhiteSpace(s.Gap)).ToList();
+        if (gaps.Count > 0)
+        {
+            var detail = string.Join(" ", gaps.Select(s => $"{s.Name}: falta {s.Gap}."));
+            return new RehabOpening(
+                Review,
+                0,
+                "Revisión académica. " + detail + " No se calcula la nota anual ni se decide la promoción.",
+                gaps,
                 transferred);
         }
 
@@ -105,13 +155,24 @@ public static class RehabilitationRules
                 transferred);
         }
 
-        var failed = subjects.Where(s => s.Annual < policy.PassingGrade).ToList();
+        var failed = DistinctObligations(subjects)
+            .Where(s => s.Prior || (s.Annual is decimal annual && annual < policy.PassingGrade))
+            .ToList();
         if (failed.Count == 0)
             return new RehabOpening(Regular, 0, "Cero materias reprobadas: sigue el flujo regular.", [], transferred);
 
         var eligible = ParseCounts(policy.EligibleCounts);
         if (!eligible.Contains(failed.Count))
         {
+            if (policy.OutOfRangeOutcome == OutBlocked)
+            {
+                return new RehabOpening(
+                    PromotionBlocked,
+                    failed.Count,
+                    "Promoción bloqueada. Hay cuatro o más obligaciones, contadas una sola vez con su grado y año de origen. La matrícula no se decide automáticamente.",
+                    failed,
+                    transferred);
+            }
             var outcome = policy.OutOfRangeOutcome == OutReview ? Review : Repeat;
             var reason = outcome == Review
                 ? "El conteo queda fuera del rango y la política pide revisión académica."
@@ -126,8 +187,10 @@ public static class RehabilitationRules
         RehabPolicy policy,
         IReadOnlyList<RehabSubjectProgress> subjects,
         bool transferred,
-        DateOnly? today = null)
+        DateOnly? today = null,
+        bool? bulletinBlocked = null)
     {
+        var blockBulletin = bulletinBlocked ?? transferred;
         var day = today ?? new DateOnly(2026, 12, 15);
         if (subjects.Count == 0)
             return new RehabClose(Review, "No hay materias en el expediente.", []);
@@ -165,10 +228,10 @@ public static class RehabilitationRules
             {
                 var counted = CountedAttempt(subject.Attempts, policy.PassingGrade);
                 var passed = expiredOutcome != Review && counted is not null && counted >= policy.PassingGrade;
-                decimal? official = transferred || expiredOutcome == Review ? null : Official(policy, subject.Original, counted, passed);
+                decimal? official = blockBulletin || expiredOutcome == Review ? null : Official(policy, subject.Original, counted, passed);
                 return new RehabClosedSubject(subject.Name, subject.Original, counted, official, passed, false, subject.AttemptsUsed);
             }).ToList();
-            if (transferred)
+            if (blockBulletin)
                 expiredReason = BulletinBlockedReason + " " + expiredReason;
             return new RehabClose(expiredOutcome, expiredReason, expiredLines);
         }
@@ -184,14 +247,14 @@ public static class RehabilitationRules
             : ResolvePartial(policy, countedLines.Select(l => new RehabClosedSubject(l.subject.Name, l.subject.Original, l.counted, null, l.passed, false, l.subject.AttemptsUsed)).ToList());
         var lines = countedLines.Select(l =>
         {
-            decimal? official = transferred ? null : Official(policy, l.subject.Original, l.counted, l.passed);
+            decimal? official = blockBulletin ? null : Official(policy, l.subject.Original, l.counted, l.passed);
             var carried = outcome == PromotedPending && !l.passed && policy.CarryPending;
             return new RehabClosedSubject(l.subject.Name, l.subject.Original, l.counted, official, l.passed, carried, l.subject.AttemptsUsed);
         }).ToList();
         var reason = lines.All(l => l.Passed)
             ? "Todas las materias del expediente alcanzaron el mínimo."
             : PartialReason(policy, lines);
-        if (transferred)
+        if (blockBulletin)
             reason = BulletinBlockedReason + " " + reason;
         return new RehabClose(outcome, reason, lines);
     }
@@ -278,6 +341,8 @@ public static class RehabilitationRules
             return AnotherAttempt;
         if (policy.PartialMode == PartialPromote && failed <= policy.MaxPendingToPromote)
             return PromotedPending;
+        if (policy.PartialMode == PartialCourse)
+            return CoursePending;
         return Repeat;
     }
 
@@ -288,7 +353,23 @@ public static class RehabilitationRules
             return "Quedan materias reprobadas y todavía hay un intento disponible.";
         if (policy.PartialMode == PartialPromote && failed <= policy.MaxPendingToPromote)
             return $"Promoción con {failed} materia(s) pendiente(s). El máximo configurado es {policy.MaxPendingToPromote}.";
+        if (policy.PartialMode == PartialCourse)
+            return "Pendiente de cursar por materia. Dirección gestiona el caso. No hay promoción ni repitencia automática.";
         return "Se agotó la política de aprobación parcial. El resultado explícito es repitencia.";
+    }
+
+    private static List<RehabSubjectInput> DistinctObligations(IReadOnlyList<RehabSubjectInput> subjects)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<RehabSubjectInput>();
+        foreach (var subject in subjects)
+        {
+            var key = $"{subject.Name}|{subject.Origin}";
+            if (!seen.Add(key))
+                continue;
+            list.Add(subject);
+        }
+        return list;
     }
 
     private static int CountFailed(IReadOnlyList<RehabSubjectInput> subjects, decimal passing) =>
@@ -325,7 +406,7 @@ public sealed class RehabPolicy
 
 public readonly record struct AttemptWindow(int Number, DateOnly From, DateOnly To);
 
-public sealed record RehabSubjectInput(string Name, decimal? Annual);
+public sealed record RehabSubjectInput(string Name, decimal? Annual, string? Gap = null, string? Origin = null, bool Prior = false);
 
 public sealed record RehabOpening(
     string Outcome,

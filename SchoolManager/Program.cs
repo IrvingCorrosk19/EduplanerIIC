@@ -409,7 +409,7 @@ app.MapGet("/health", () =>
         status = "ok",
         app = "kronoschool",
         env = "qa",
-        version = "qa-opt-linq-fase5-20261215",
+        version = "qa-cierre-academico-20261215",
         commit
     });
 });

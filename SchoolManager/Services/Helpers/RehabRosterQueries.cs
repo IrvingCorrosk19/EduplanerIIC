@@ -26,6 +26,8 @@ public static class RehabRosterQueries
                 s.Activity.Type,
                 s.Activity.Trimester,
                 s.Activity.SubjectId,
-                s.Activity.Subject != null ? s.Activity.Subject.Name : null));
+                s.Activity.Subject != null ? s.Activity.Subject.Name : null,
+                s.Activity.GroupId,
+                s.Activity.Group != null ? s.Activity.Group.Name : null));
     }
 }

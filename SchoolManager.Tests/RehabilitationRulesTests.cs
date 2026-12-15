@@ -243,6 +243,145 @@ public class RehabilitationRulesTests
         Assert.Null(RehabilitationRules.AnnualFromTrimesters([]));
     }
 
+    [Fact]
+    public void OfficialYear_UsesThreeTrimesters_AndNamesTheMissingOne()
+    {
+        var policy = RehabilitationRules.PremediaMedia2026();
+        var complete = RehabilitationRules.Open(policy, "9°", "Matutina", [new("Matemática", 3.0m)], false);
+        Assert.Equal(RehabilitationRules.Regular, complete.Outcome);
+
+        var low = RehabilitationRules.Open(policy, "9°", "Matutina", [new("Matemática", 2.9m)], false);
+        Assert.Equal(RehabilitationRules.Pending, low.Outcome);
+
+        var gap = RehabilitationRules.Open(policy, "9°", "Matutina", [new("Matemática", null, "II")], false);
+        Assert.Equal(RehabilitationRules.Review, gap.Outcome);
+        Assert.Contains("II", gap.Reason);
+
+        string? missing;
+        Assert.Equal(3.3m, RehabilitationRules.AnnualFromThreeOfficial(3.34m, 3.34m, 3.34m, out missing));
+        Assert.Equal(3.0m, RehabilitationRules.AnnualFromThreeOfficial(3.05m, 3.05m, 3.05m, out missing));
+        Assert.Null(missing);
+        Assert.Null(RehabilitationRules.AnnualFromThreeOfficial(3.9m, null, 4.1m, out missing));
+        Assert.Equal("II", missing);
+    }
+
+    [Fact]
+    public void FourObligations_BlockPromotion_AndEachDebtCountsOnce()
+    {
+        var policy = RehabilitationRules.PremediaMedia2026();
+        var subjects = new List<RehabSubjectInput>
+        {
+            new("Lengua", 2.0m),
+            new("Matemática", 2.0m),
+            new("Ciencias", 2.0m),
+            new("Sociales", 2.0m, null, "8° 2025", true),
+            new("Sociales", 2.0m, null, "8° 2025", true)
+        };
+        var opening = RehabilitationRules.Open(policy, "9°", "Matutina", subjects, false);
+        Assert.Equal(RehabilitationRules.PromotionBlocked, opening.Outcome);
+        Assert.Equal(4, opening.FailedCount);
+        Assert.Contains("no se decide automáticamente", opening.Reason);
+    }
+
+    [Fact]
+    public void PartialRecovery_StaysPendingToCourse_AndFullRecoveryPromotes()
+    {
+        var policy = RehabilitationRules.PremediaMedia2026();
+        var partial = RehabilitationRules.Close(policy, [Progress("Lengua", 2.0m, 4.0m), Progress("Matemática", 2.0m, 2.5m)], false);
+        Assert.Equal(RehabilitationRules.CoursePending, partial.Outcome);
+        Assert.Contains("Pendiente de cursar", partial.Reason);
+
+        var full = RehabilitationRules.Close(policy, [Progress("Lengua", 2.0m, 3.0m)], false);
+        Assert.Equal(RehabilitationRules.Promoted, full.Outcome);
+        Assert.Equal(2.0m, full.Subjects[0].Original);
+        Assert.Equal(3.0m, full.Subjects[0].CountedAttempt);
+    }
+
+    [Fact]
+    public void TwoPolicies_KeepIndependentVersions()
+    {
+        var media = RehabilitationRules.PremediaMedia2026();
+        var other = Policy(counts: "1", outOfRange: RehabilitationRules.OutRepeat, annual: RehabilitationRules.AnnualSynthetic);
+        Assert.Equal(RehabilitationRules.PromotionBlocked, RehabilitationRules.Open(media, "8°", "Matutina", Failed(4), false).Outcome);
+        Assert.Equal(RehabilitationRules.Repeat, RehabilitationRules.Open(other, "8°", "Matutina", Failed(4), false).Outcome);
+    }
+
+    [Fact]
+    public void TransferInsideTheTrimester_StaysBlocked_UntilDirectionValidatesOneGrade()
+    {
+        var blocked = TransferBulletinRules.Resolve("Matemática",
+            [new("II", "8-A", 3.2m), new("II", "8-B", 4.0m), new("I", "8-A", 4.0m), new("III", "8-B", 4.0m)],
+            []);
+        Assert.True(blocked.Blocked);
+        Assert.Contains("II", blocked.Reason);
+        Assert.Contains("8-A", blocked.Reason);
+        Assert.DoesNotContain(blocked.Officials, value => value == 3.6m);
+
+        var open = TransferBulletinRules.Resolve("Matemática",
+            [new("II", "8-A", 3.2m), new("II", "8-B", 4.0m)],
+            [new TransferBulletinRules.Validation("II", 3.5m)]);
+        Assert.False(open.Blocked);
+        Assert.Equal(3.5m, open.Officials.Single());
+
+        var between = TransferBulletinRules.Resolve("Matemática",
+            [new("I", "8-A", 4.0m), new("II", "8-A", 4.0m), new("III", "8-B", 3.5m)],
+            []);
+        Assert.False(between.Blocked);
+        Assert.Equal([4.0m, 4.0m, 3.5m], between.Officials);
+    }
+
+    [Fact]
+    public void OneToThreeFailures_StayRecoverable_OnThe2026Policy()
+    {
+        var policy = RehabilitationRules.PremediaMedia2026();
+        Assert.Equal(RehabilitationRules.Pending, RehabilitationRules.Open(policy, "9°", "Matutina", Failed(1), false).Outcome);
+        Assert.Equal(RehabilitationRules.Pending, RehabilitationRules.Open(policy, "10°", "Matutina", Failed(2), false).Outcome);
+        Assert.Equal(RehabilitationRules.Pending, RehabilitationRules.Open(policy, "12°", "Matutina", Failed(3), false).Outcome);
+    }
+
+    [Fact]
+    public void OfficialRoster_DoesNotAverageAnInTrimesterTransfer()
+    {
+        var math = Guid.NewGuid();
+        var origin = Guid.NewGuid();
+        var destination = Guid.NewGuid();
+        RehabRosterScore Row(string trimester, Guid group, string groupName, decimal score, string type = "examen final") =>
+            new(Guid.NewGuid(), Guid.NewGuid(), score, "Examen", type, trimester, math, "Matemática", group, groupName);
+
+        var between = RehabRosterMath.BuildOfficialSubjects(
+            [Row("I", origin, "8-A", 4.0m), Row("II", origin, "8-A", 4.0m), Row("III", destination, "8-B", 3.5m)],
+            ["I", "II", "III"],
+            new Dictionary<string, decimal>());
+        Assert.Equal(3.8m, between[0].Annual);
+        Assert.Null(between[0].Gap);
+
+        var insideRows = new[]
+        {
+            Row("I", origin, "8-A", 4.0m),
+            Row("II", origin, "8-A", 3.2m),
+            Row("II", destination, "8-B", 4.0m, "notas de apreciación"),
+            Row("III", destination, "8-B", 4.0m)
+        };
+        var blocked = RehabRosterMath.BuildOfficialSubjects(insideRows, ["I", "II", "III"], new Dictionary<string, decimal>());
+        Assert.Null(blocked[0].Annual);
+        Assert.Contains("II", blocked[0].Gap);
+        Assert.Contains("8-A", blocked[0].Gap);
+        Assert.Contains("ponderaciones distintas", blocked[0].Gap);
+
+        var validated = RehabRosterMath.BuildOfficialSubjects(
+            insideRows,
+            ["I", "II", "III"],
+            new Dictionary<string, decimal> { [RehabRosterMath.ValidationKey("Matemática", "II")] = 5.0m });
+        Assert.Equal(4.3m, validated[0].Annual);
+
+        var missing = RehabRosterMath.BuildOfficialSubjects(
+            [Row("I", origin, "8-A", 3.0m), Row("III", origin, "8-A", 3.0m)],
+            ["I", "II", "III"],
+            new Dictionary<string, decimal>());
+        Assert.Null(missing[0].Annual);
+        Assert.Contains("II", missing[0].Gap);
+    }
+
     private static RehabSubjectProgress Progress(string name, decimal original, params decimal[] attempts) => new()
     {
         Name = name,

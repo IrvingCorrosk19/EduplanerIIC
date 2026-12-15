@@ -9,9 +9,24 @@
     <h1>@Model.StudentName</h1>
     <p>Estado: <strong>@item.Status</strong>. Política versión @item.PolicyVersion. Expediente @item.StateVersion.</p>
     <p>@item.Reason</p>
-    @if (item.Transferred)
+    @if (Model.BulletinBlocked)
     {
-        <p class="alert alert-warning">@SchoolManager.Services.Helpers.RehabilitationRules.BulletinBlockedReason</p>
+        <p class="alert alert-warning">@(Model.BulletinDetail ?? SchoolManager.Services.Helpers.RehabilitationRules.BulletinBlockedReason)</p>
+        @if (Model.CanValidate && item.ClosedAt == null)
+        {
+            <form class="validate-form border rounded p-3 mb-3">
+                <p>Dirección registra una sola nota oficial del trimestre. Las notas de ambos grupos se conservan y no se promedian.</p>
+                <input name="subjectName" class="form-control d-inline w-auto" placeholder="Materia" />
+                <input name="trimester" class="form-control d-inline w-auto" placeholder="Trimestre" />
+                <input name="officialGrade" class="form-control d-inline w-auto" placeholder="Nota oficial" />
+                <input name="reason" class="form-control d-inline w-auto" placeholder="Motivo" />
+                <button class="btn btn-sm btn-outline-primary">Validar trimestre</button>
+            </form>
+        }
+    }
+    else if (!string.IsNullOrWhiteSpace(Model.BulletinDetail))
+    {
+        <p class="alert alert-info">@Model.BulletinDetail</p>
     }
     @foreach (var subject in item.Subjects)
     {
@@ -75,6 +90,16 @@
     document.querySelectorAll('.attempt-form').forEach(form => form.addEventListener('submit', function (e) {
         e.preventDefault();
         post('@Url.Action("Attempt")', { subjectLineId: form.subjectLineId.value, score: form.score.value });
+    }));
+    document.querySelectorAll('.validate-form').forEach(form => form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        post('@Url.Action("ValidateTrimester")', {
+            caseId: '@item.Id',
+            subjectName: form.subjectName.value,
+            trimester: form.trimester.value,
+            officialGrade: form.officialGrade.value,
+            reason: form.reason.value
+        });
     }));
     document.querySelectorAll('.correct-form').forEach(form => form.addEventListener('submit', function (e) {
         e.preventDefault();

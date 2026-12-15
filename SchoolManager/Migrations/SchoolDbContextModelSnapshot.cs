@@ -4017,6 +4017,93 @@ namespace SchoolManager.Migrations
                     b.ToTable("trimester", (string)null);
                 });
 
+            modelBuilder.Entity("SchoolManager.Models.TrimesterOfficialValidation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("academic_year_id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<decimal?>("DestinationGrade")
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("destination_grade");
+
+                    b.Property<Guid?>("DestinationGroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("destination_group_id");
+
+                    b.Property<string>("DestinationGroupName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("destination_group_name");
+
+                    b.Property<decimal>("OfficialGrade")
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("official_grade");
+
+                    b.Property<decimal?>("OriginGrade")
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("origin_grade");
+
+                    b.Property<Guid?>("OriginGroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origin_group_id");
+
+                    b.Property<string>("OriginGroupName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("origin_group_name");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("school_id");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<string>("SubjectName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("subject_name");
+
+                    b.Property<string>("Trimester")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("trimester");
+
+                    b.Property<DateTime>("ValidatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("validated_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SchoolId", "AcademicYearId", "StudentId", "SubjectName", "Trimester")
+                        .IsUnique();
+
+                    b.ToTable("trimester_official_validations", (string)null);
+                });
+
             modelBuilder.Entity("SchoolManager.Models.User", b =>
                 {
                     b.Property<Guid>("Id")

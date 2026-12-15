@@ -100,6 +100,26 @@ public class RehabilitationCorrection
     public RehabilitationAttempt? Attempt { get; set; }
 }
 
+public class TrimesterOfficialValidation
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid AcademicYearId { get; set; }
+    public Guid StudentId { get; set; }
+    public string SubjectName { get; set; } = "";
+    public string Trimester { get; set; } = "";
+    public Guid? OriginGroupId { get; set; }
+    public Guid? DestinationGroupId { get; set; }
+    public string OriginGroupName { get; set; } = "";
+    public string DestinationGroupName { get; set; } = "";
+    public decimal? OriginGrade { get; set; }
+    public decimal? DestinationGrade { get; set; }
+    public decimal OfficialGrade { get; set; }
+    public Guid ActorId { get; set; }
+    public DateTime ValidatedAt { get; set; }
+    public string Reason { get; set; } = "";
+}
+
 public class RehabilitationAudit
 {
     public Guid Id { get; set; }

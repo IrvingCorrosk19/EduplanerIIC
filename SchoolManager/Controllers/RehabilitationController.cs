@@ -124,6 +124,7 @@ public class RehabilitationController : Controller
         if (view == null)
             return NotFound();
         view.CanEdit = CanEdit();
+        view.CanValidate = CanValidate();
         ViewData["Title"] = "Expediente de rehabilitación";
         return View(view);
     }
@@ -150,6 +151,18 @@ public class RehabilitationController : Controller
         if (actor == null)
             return Json(new { success = false, message = "Sesión sin colegio." });
         return await Run(() => _service.CorrectAttemptAsync(actor.Value.SchoolId, actor.Value.UserId, attemptId, score, reason, expectedVersion));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ValidateTrimester(Guid caseId, string subjectName, string trimester, decimal officialGrade, string reason)
+    {
+        if (!CanValidate())
+            return Forbid();
+        var actor = await Actor();
+        if (actor == null)
+            return Json(new { success = false, message = "Sesión sin colegio." });
+        return await Run(() => _service.ValidateTrimesterAsync(actor.Value.SchoolId, actor.Value.UserId, caseId, subjectName, trimester, officialGrade, reason));
     }
 
     [HttpPost]
@@ -194,6 +207,9 @@ public class RehabilitationController : Controller
 
     private bool CanEdit() =>
         User.IsInRole("admin") || User.IsInRole("superadmin") || User.IsInRole("secretaria") || User.IsInRole("teacher");
+
+    private bool CanValidate() =>
+        User.IsInRole("admin") || User.IsInRole("superadmin") || User.IsInRole("director");
 }
 
 public class RehabilitationPage

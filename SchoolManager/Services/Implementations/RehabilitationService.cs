@@ -145,7 +145,10 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
         var roster = (await LoadRoster(schoolId, academicYearId, [studentId])).FirstOrDefault(s => s.StudentId == studentId)
             ?? throw new InvalidOperationException("El estudiante no tiene matrícula en este colegio y año.");
         var opening = RehabilitationRules.Open(ToRule(active), roster.Grade, roster.Shift, roster.Subjects, roster.Transferred);
-        if (opening.Outcome != RehabilitationRules.Pending && opening.Outcome != RehabilitationRules.Review && opening.Outcome != RehabilitationRules.Repeat)
+        if (opening.Outcome != RehabilitationRules.Pending
+            && opening.Outcome != RehabilitationRules.Review
+            && opening.Outcome != RehabilitationRules.Repeat
+            && opening.Outcome != RehabilitationRules.PromotionBlocked)
             throw new InvalidOperationException(opening.Reason);
 
         var existing = await _context.RehabilitationCases
@@ -182,7 +185,7 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
             {
                 Id = Guid.NewGuid(),
                 CaseId = rehabCase.Id,
-                SubjectName = subject.Name,
+                SubjectName = string.IsNullOrWhiteSpace(subject.Origin) ? subject.Name : $"{subject.Name} · {subject.Origin}",
                 OriginalGrade = subject.Annual,
                 Passed = false,
                 Carried = false
@@ -201,11 +204,74 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
             .FirstOrDefaultAsync(c => c.Id == caseId && c.SchoolId == schoolId);
         if (rehabCase == null)
             return null;
+        var bulletin = rehabCase.Transferred
+            ? await DescribeBulletinAsync(schoolId, rehabCase.AcademicYearId, rehabCase.StudentId)
+            : new BulletinReading(false, null);
         return new RehabCaseView
         {
             Case = rehabCase,
-            StudentName = rehabCase.Student == null ? "" : $"{rehabCase.Student.LastName}, {rehabCase.Student.Name}"
+            StudentName = rehabCase.Student == null ? "" : $"{rehabCase.Student.LastName}, {rehabCase.Student.Name}",
+            BulletinBlocked = bulletin.Blocked,
+            BulletinDetail = bulletin.Detail
         };
+    }
+
+    public async Task ValidateTrimesterAsync(
+        Guid schoolId, Guid actorId, Guid caseId, string subjectName, string trimester, decimal officialGrade, string reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new InvalidOperationException("La validación exige un motivo.");
+        var rehabCase = await _context.RehabilitationCases
+            .FirstOrDefaultAsync(c => c.Id == caseId && c.SchoolId == schoolId)
+            ?? throw new InvalidOperationException("El expediente no pertenece a este colegio.");
+        if (!rehabCase.Transferred)
+            throw new InvalidOperationException("El estudiante no tiene un traslado en este año.");
+        var rows = await ScoresOf(schoolId, rehabCase.AcademicYearId, rehabCase.StudentId);
+        var slots = rows.Where(s => string.Equals(s.SubjectName, subjectName, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(s.Trimester, trimester, StringComparison.OrdinalIgnoreCase))
+            .GroupBy(s => s.GroupId ?? Guid.Empty)
+            .Select(g => g.ToList())
+            .ToList();
+        if (slots.Count < 2)
+            throw new InvalidOperationException("Ese trimestre no tiene notas en dos grupos. No hay nada que validar.");
+        var assignmentOrder = await _context.StudentAssignments.AsNoTracking()
+            .Where(a => a.StudentId == rehabCase.StudentId && a.AcademicYearId == rehabCase.AcademicYearId)
+            .OrderBy(a => a.CreatedAt)
+            .Select(a => a.GroupId)
+            .ToListAsync();
+        var origin = slots.OrderBy(s => assignmentOrder.IndexOf(s[0].GroupId ?? Guid.Empty)).First();
+        var destination = slots.OrderByDescending(s => assignmentOrder.IndexOf(s[0].GroupId ?? Guid.Empty)).First();
+        var truncated = RehabilitationRules.TruncateOneDecimal(officialGrade);
+        var existing = await _context.TrimesterOfficialValidations.FirstOrDefaultAsync(v =>
+            v.SchoolId == schoolId
+            && v.AcademicYearId == rehabCase.AcademicYearId
+            && v.StudentId == rehabCase.StudentId
+            && v.SubjectName == subjectName
+            && v.Trimester == trimester);
+        var row = existing ?? new TrimesterOfficialValidation
+        {
+            Id = Guid.NewGuid(),
+            SchoolId = schoolId,
+            AcademicYearId = rehabCase.AcademicYearId,
+            StudentId = rehabCase.StudentId,
+            SubjectName = subjectName.Trim(),
+            Trimester = trimester.Trim()
+        };
+        row.OriginGroupId = origin[0].GroupId;
+        row.DestinationGroupId = destination[0].GroupId;
+        row.OriginGroupName = origin[0].GroupName ?? "";
+        row.DestinationGroupName = destination[0].GroupName ?? "";
+        row.OriginGrade = RehabRosterMath.BulletinSlots(origin).FirstOrDefault().Final;
+        row.DestinationGrade = RehabRosterMath.BulletinSlots(destination).FirstOrDefault().Final;
+        row.OfficialGrade = truncated;
+        row.ActorId = actorId;
+        row.ValidatedAt = DateTime.UtcNow;
+        row.Reason = reason.Trim();
+        if (existing == null)
+            _context.TrimesterOfficialValidations.Add(row);
+        await Audit(schoolId, actorId, rehabCase.PolicyId, rehabCase.Id, "Validar trimestre",
+            $"{row.SubjectName} {row.Trimester}: origen {row.OriginGroupName} {row.OriginGrade:0.0}, destino {row.DestinationGroupName} {row.DestinationGrade:0.0}, oficial {truncated:0.0}. {row.Reason}");
+        await _context.SaveChangesAsync();
     }
 
     public async Task RecordAttemptAsync(Guid schoolId, Guid actorId, Guid subjectLineId, decimal score, int expectedVersion)
@@ -270,7 +336,8 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
             Original = s.OriginalGrade,
             Attempts = s.Attempts.OrderBy(a => a.AttemptNumber).Select(a => a.Score).ToList()
         }).ToList();
-        var closed = RehabilitationRules.Close(ToRule(policy, true), progress, rehabCase.Transferred, PanamaToday());
+        var blockBulletin = rehabCase.Transferred && await BulletinStillBlockedAsync(schoolId, rehabCase);
+        var closed = RehabilitationRules.Close(ToRule(policy, true), progress, rehabCase.Transferred, PanamaToday(), blockBulletin);
         if (!closed.Completed)
         {
             rehabCase.Reason = closed.Reason;
@@ -453,6 +520,7 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
         RehabilitationRules.Promoted or RehabilitationRules.PromotedPending or RehabilitationRules.Regular
             => new RehabEnrollmentDecision(true, true, false, reason),
         RehabilitationRules.Pending or RehabilitationRules.AnotherAttempt or RehabilitationRules.Review
+            or RehabilitationRules.CoursePending or RehabilitationRules.PromotionBlocked
             => new RehabEnrollmentDecision(true, false, true, reason),
         RehabilitationRules.Repeat => new RehabEnrollmentDecision(true, false, false, reason ?? "Repitencia. No promociona al grado siguiente."),
         _ => new RehabEnrollmentDecision(false, false, false, null)
@@ -525,6 +593,19 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
             : await RehabRosterQueries.ProjectedScores(
                 _context.StudentActivityScores.AsNoTracking(), schoolId, academicYearId, ids).ToListAsync();
         var scoresByStudent = scores.GroupBy(s => s.StudentId).ToDictionary(g => g.Key, g => g.ToList());
+        var active = await ActivePolicyAsync(schoolId, academicYearId);
+        var official = active?.AnnualBasis == RehabilitationRules.AnnualOfficial;
+        var trimesters = official
+            ? await _context.Trimesters.AsNoTracking()
+                .Where(t => t.AcademicYearId == academicYearId && (t.SchoolId == schoolId || t.SchoolId == null) && t.IsActive)
+                .OrderBy(t => t.Order)
+                .Select(t => t.Name)
+                .ToListAsync()
+            : [];
+        var validations = official
+            ? await ValidationMapAsync(schoolId, academicYearId, ids)
+            : new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        var priors = official ? await PriorObligationsAsync(schoolId, academicYearId, ids) : new Dictionary<Guid, List<RehabSubjectInput>>();
         var usersById = users.ToDictionary(u => u.Id);
         var rows = new List<RosterStudent>();
         foreach (var group in byStudent)
@@ -533,16 +614,115 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
                 continue;
             var current = group.OrderByDescending(a => a.IsActive).ThenByDescending(a => a.CreatedAt).First();
             var studentScores = scoresByStudent.TryGetValue(group.Key, out var own) ? own : [];
+            var studentKey = group.Key.ToString();
+            var studentValidations = validations
+                .Where(pair => pair.Key.StartsWith(studentKey + "|", StringComparison.OrdinalIgnoreCase))
+                .ToDictionary(pair => pair.Key[(studentKey.Length + 1)..], pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+            var subjects = official
+                ? RehabRosterMath.BuildOfficialSubjects(studentScores, trimesters, studentValidations)
+                : RehabRosterMath.BuildFromProjection(studentScores);
+            if (priors.TryGetValue(group.Key, out var older))
+                subjects.AddRange(older);
             rows.Add(new RosterStudent(
                 group.Key,
                 $"{user.LastName}, {user.Name}",
                 current.GradeName ?? "",
                 current.ShiftName ?? "",
                 group.Select(a => a.GroupId).Distinct().Count() > 1,
-                RehabRosterMath.BuildFromProjection(studentScores)));
+                subjects));
         }
         return rows;
     }
+
+    private async Task<Dictionary<string, decimal>> ValidationMapAsync(Guid schoolId, Guid academicYearId, IReadOnlyCollection<Guid> studentIds)
+    {
+        var rows = await _context.TrimesterOfficialValidations.AsNoTracking()
+            .Where(v => v.SchoolId == schoolId && v.AcademicYearId == academicYearId && studentIds.Contains(v.StudentId))
+            .Select(v => new { v.StudentId, v.SubjectName, v.Trimester, v.OfficialGrade })
+            .ToListAsync();
+        return rows.ToDictionary(
+            v => v.StudentId + "|" + RehabRosterMath.ValidationKey(v.SubjectName, v.Trimester),
+            v => v.OfficialGrade,
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    private async Task<Dictionary<Guid, List<RehabSubjectInput>>> PriorObligationsAsync(
+        Guid schoolId, Guid academicYearId, IReadOnlyCollection<Guid> studentIds)
+    {
+        var lines = await (
+            from line in _context.RehabilitationSubjectLines.AsNoTracking()
+            join rehabCase in _context.RehabilitationCases.AsNoTracking() on line.CaseId equals rehabCase.Id
+            join year in _context.AcademicYears.AsNoTracking() on rehabCase.AcademicYearId equals year.Id
+            where studentIds.Contains(rehabCase.StudentId)
+                && rehabCase.SchoolId == schoolId
+                && rehabCase.AcademicYearId != academicYearId
+                && !line.Passed
+                && (line.Carried || rehabCase.Status == RehabilitationRules.CoursePending || rehabCase.Status == RehabilitationRules.PromotionBlocked)
+            select new { rehabCase.StudentId, rehabCase.AcademicYearId, line.SubjectName, YearName = year.Name }
+        ).ToListAsync();
+        if (lines.Count == 0)
+            return new Dictionary<Guid, List<RehabSubjectInput>>();
+        var yearIds = lines.Select(l => l.AcademicYearId).Distinct().ToList();
+        var grades = await _context.StudentAssignments.AsNoTracking()
+            .Where(a => studentIds.Contains(a.StudentId) && a.AcademicYearId != null && yearIds.Contains(a.AcademicYearId.Value))
+            .Select(a => new { a.StudentId, a.AcademicYearId, Grade = a.Grade != null ? a.Grade.Name : "" })
+            .ToListAsync();
+        var result = new Dictionary<Guid, List<RehabSubjectInput>>();
+        foreach (var line in lines)
+        {
+            var grade = grades.FirstOrDefault(g => g.StudentId == line.StudentId && g.AcademicYearId == line.AcademicYearId)?.Grade;
+            var origin = string.Join(" ", new[] { grade, line.YearName }.Where(p => !string.IsNullOrWhiteSpace(p)));
+            if (!result.TryGetValue(line.StudentId, out var list))
+            {
+                list = [];
+                result[line.StudentId] = list;
+            }
+            list.Add(new RehabSubjectInput(line.SubjectName, null, null, origin, true));
+        }
+        return result;
+    }
+
+    private async Task<List<RehabRosterScore>> ScoresOf(Guid schoolId, Guid academicYearId, Guid studentId) =>
+        await RehabRosterQueries.ProjectedScores(
+            _context.StudentActivityScores.AsNoTracking(), schoolId, academicYearId, [studentId]).ToListAsync();
+
+    private async Task<bool> BulletinStillBlockedAsync(Guid schoolId, RehabilitationCase rehabCase)
+    {
+        if (rehabCase.Policy?.AnnualBasis != RehabilitationRules.AnnualOfficial)
+        {
+            var policy = await _context.RehabilitationPolicies.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == rehabCase.PolicyId);
+            if (policy?.AnnualBasis != RehabilitationRules.AnnualOfficial)
+                return true;
+        }
+        var reading = await DescribeBulletinAsync(schoolId, rehabCase.AcademicYearId, rehabCase.StudentId);
+        return reading.Blocked;
+    }
+
+    private async Task<BulletinReading> DescribeBulletinAsync(Guid schoolId, Guid academicYearId, Guid studentId)
+    {
+        var rows = await ScoresOf(schoolId, academicYearId, studentId);
+        var slots = RehabRosterMath.BulletinSlots(rows);
+        if (slots.Count == 0)
+            return new BulletinReading(true, RehabilitationRules.BulletinBlockedReason + " No hay una nota trimestral oficial respaldada en el grupo de origen ni en el de destino.");
+        var validations = await _context.TrimesterOfficialValidations.AsNoTracking()
+            .Where(v => v.SchoolId == schoolId && v.AcademicYearId == academicYearId && v.StudentId == studentId)
+            .Select(v => new TransferBulletinRules.Validation(v.Trimester, v.OfficialGrade))
+            .ToListAsync();
+        var blocked = new List<string>();
+        foreach (var subject in rows.Where(s => s.SubjectId != null).GroupBy(s => s.SubjectId))
+        {
+            var name = subject.Select(s => s.SubjectName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? "Materia";
+            var reading = TransferBulletinRules.Resolve(name, RehabRosterMath.BulletinSlots(subject), validations);
+            if (reading.Blocked && reading.Reason != null)
+                blocked.Add(reading.Reason);
+        }
+        if (blocked.Count == 0)
+            return new BulletinReading(false, "Cada trimestre oficial usa un solo grupo, o Dirección ya validó la nota. No se promediaron parciales.");
+        return new BulletinReading(true, string.Join(" ", blocked.Distinct()));
+    }
+
+    private sealed record BulletinReading(bool Blocked, string? Detail);
 
     private static void ValidateDraft(RehabDraft draft)
     {
@@ -582,21 +762,25 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
     private static void Copy(RehabDraft draft, RehabilitationPolicy entity)
     {
         entity.EligibleCounts = draft.EligibleCounts;
-        entity.OutOfRangeOutcome = draft.OutOfRangeOutcome == "RevisionAcademica" ? "RevisionAcademica" : "Repitencia";
+        entity.OutOfRangeOutcome = draft.OutOfRangeOutcome is RehabilitationRules.OutReview or RehabilitationRules.OutBlocked
+            ? draft.OutOfRangeOutcome
+            : RehabilitationRules.OutRepeat;
         entity.AllGrades = draft.AllGrades;
         entity.GradeNames = draft.AllGrades ? null : draft.GradeNames;
         entity.AllShifts = draft.AllShifts;
         entity.ShiftNames = draft.AllShifts ? null : draft.ShiftNames;
         entity.AttemptsPerSubject = draft.AttemptsPerSubject;
         entity.AttemptWindowsJson = string.IsNullOrWhiteSpace(draft.AttemptWindowsJson) ? null : draft.AttemptWindowsJson.Trim();
-        entity.PartialMode = draft.PartialMode;
+        entity.PartialMode = draft.PartialMode is RehabilitationRules.PartialPromote or RehabilitationRules.PartialRetry or RehabilitationRules.PartialCourse
+            ? draft.PartialMode
+            : RehabilitationRules.PartialRepeat;
         entity.MaxPendingToPromote = draft.MaxPendingToPromote;
         entity.CarryPending = draft.CarryPending;
         entity.PassingGrade = draft.PassingGrade;
         entity.OfficialMode = draft.OfficialMode;
         entity.PublishedCap = draft.OfficialMode == RehabilitationRules.OfficialCapped ? draft.PublishedCap : null;
-        entity.AnnualBasis = draft.AnnualBasis == RehabilitationRules.AnnualSynthetic
-            ? RehabilitationRules.AnnualSynthetic
+        entity.AnnualBasis = draft.AnnualBasis is RehabilitationRules.AnnualSynthetic or RehabilitationRules.AnnualOfficial
+            ? draft.AnnualBasis
             : RehabilitationRules.AnnualPending;
         entity.MissingRecordOutcome = draft.MissingRecordOutcome is RehabilitationRules.OutRepeat or RehabilitationRules.OutReview
             ? draft.MissingRecordOutcome
