@@ -23,7 +23,6 @@ public class ReportesInstitucionalesService : IReportesInstitucionalesService
 
     private readonly SchoolDbContext _context;
     private readonly IAprobadosReprobadosService _aprobadosReprobadosService;
-    private readonly IStudentActivityScoreService _scoreService;
     private readonly IWebHostEnvironment _environment;
     private readonly Dictionary<(Guid GroupId, Guid GradeLevelId, Guid SubjectId), ReportesGrupoBulkData> _bulkCache = new();
 
@@ -42,7 +41,7 @@ public class ReportesInstitucionalesService : IReportesInstitucionalesService
     {
         _context = context;
         _aprobadosReprobadosService = aprobadosReprobadosService;
-        _scoreService = scoreService;
+        _ = scoreService;
         _environment = environment;
     }
 
@@ -497,8 +496,8 @@ public class ReportesInstitucionalesService : IReportesInstitucionalesService
         var bulk = await GetBulkAsync(schoolId, groupId, gradeLevelId, materiaId);
         var estudiantes = bulk.Estudiantes;
         var trimestresCalculo = new[] { "1T", "2T", "3T" };
-        var notasGradebook = await CargarNotasFinalesGradebookAsync(
-            groupId, gradeLevelId, materiaId, teacherScopeId);
+        var notasGradebook = await NotasFinalesDesdeBulkAsync(
+            bulk, schoolId, groupId, gradeLevelId, materiaId, teacherScopeId);
 
         var etiquetaGrupo = FormatearEtiquetaGrupoInforme(gradeLevel?.Name, grupo.Name, grupo.Grade);
         var anio = DateTime.UtcNow.Year;
@@ -579,8 +578,8 @@ public class ReportesInstitucionalesService : IReportesInstitucionalesService
         var bulk = await GetBulkAsync(schoolId, groupId, gradeLevelId, materiaId);
         var estudiantes = bulk.Estudiantes;
         var trimestresCalculo = new[] { "1T", "2T", "3T" };
-        var notasGradebook = await CargarNotasFinalesGradebookAsync(
-            groupId, gradeLevelId, materiaId, teacherScopeId);
+        var notasGradebook = await NotasFinalesDesdeBulkAsync(
+            bulk, schoolId, groupId, gradeLevelId, materiaId, teacherScopeId);
 
         var etiquetaGrupo = FormatearEtiquetaGrupoInforme(gradeLevel?.Name, grupo.Name, grupo.Grade);
         var anio = DateTime.UtcNow.Year;
@@ -749,7 +748,9 @@ public class ReportesInstitucionalesService : IReportesInstitucionalesService
         }
     }
 
-    private async Task<Dictionary<(Guid StudentId, string Trimestre), decimal?>> CargarNotasFinalesGradebookAsync(
+    private async Task<Dictionary<(Guid StudentId, string Trimestre), decimal?>> NotasFinalesDesdeBulkAsync(
+        ReportesGrupoBulkData bulk,
+        Guid schoolId,
         Guid groupId,
         Guid gradeLevelId,
         Guid materiaId,
@@ -760,20 +761,13 @@ public class ReportesInstitucionalesService : IReportesInstitucionalesService
         if (!teacherId.HasValue)
             return result;
 
-        var promedios = await _scoreService.GetPromediosFinalesAsync(new GetNotesDto
+        foreach (var est in bulk.Estudiantes)
         {
-            TeacherId = teacherId.Value,
-            SubjectId = materiaId,
-            GroupId = groupId,
-            GradeLevelId = gradeLevelId,
-            Trimester = ""
-        });
-
-        foreach (var p in promedios)
-        {
-            if (!Guid.TryParse(p.StudentId, out var studentId))
-                continue;
-            result[(studentId, p.Trimester)] = p.NotaFinal;
+            foreach (var trimestre in new[] { "1T", "2T", "3T" })
+            {
+                result[(est.StudentId, trimestre)] = ReportesInstitucionalesBulkLoader.NotaFinalIndexDesdeBulk(
+                    bulk, est.StudentId, trimestre, materiaId, schoolId, teacherId.Value);
+            }
         }
 
         return result;

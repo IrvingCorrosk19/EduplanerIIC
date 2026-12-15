@@ -258,6 +258,66 @@ public static class ReportesInstitucionalesBulkLoader
         return GradebookFinalGradeCalculator.CalcularNotaFinalFromVisibleActivities(headers, scoreDict);
     }
 
+    /// <summary>
+    /// Nota de un trimestre con las actividades y notas ya cargadas en el lote.
+    /// Usa el mismo criterio que GetPromediosFinalesAsync: columnas visibles del libro
+    /// y la primera nota del filtro por tipo y nombre. No consulta la base.
+    /// </summary>
+    public static decimal? NotaFinalIndexDesdeBulk(
+        ReportesGrupoBulkData bulk,
+        Guid studentId,
+        string trimestre,
+        Guid subjectId,
+        Guid schoolId,
+        Guid teacherId)
+    {
+        if (string.IsNullOrEmpty(trimestre)
+            || !bulk.TrimesterNameToId.TryGetValue(trimestre, out var trimesterId)
+            || trimesterId == Guid.Empty)
+            return null;
+
+        var visibles = bulk.Activities
+            .Where(a =>
+                a.TeacherId == teacherId
+                && a.SubjectId == subjectId
+                && GradebookActivityScope.MatchesTenantAndTrimester(
+                    a.SchoolId, a.TrimesterId, a.Trimester, schoolId, trimesterId, trimestre))
+            .OrderBy(a => a.CreatedAt)
+            .ThenBy(a => a.Id)
+            .Select(a => new ActivityHeaderDto
+            {
+                Id = a.Id,
+                Name = a.Name,
+                Type = a.Type
+            })
+            .ToList();
+
+        if (visibles.Count == 0)
+            return null;
+
+        var notas = bulk.Activities
+            .Where(a =>
+                a.TeacherId == teacherId
+                && a.SubjectId == subjectId
+                && string.Equals(a.Trimester, trimestre, StringComparison.Ordinal)
+                && bulk.Scores.ContainsKey((studentId, a.Id)))
+            .OrderBy(a => a.CreatedAt)
+            .ThenBy(a => a.Id)
+            .Select(a =>
+            {
+                bulk.Scores.TryGetValue((studentId, a.Id), out var score);
+                return new NotaDetalleDto
+                {
+                    Tipo = a.Type,
+                    Actividad = a.Name,
+                    Nota = score.HasValue ? score.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : ""
+                };
+            })
+            .ToList();
+
+        return TeacherGradebookIndexCalculator.CalcularNotaFinal(visibles, notas);
+    }
+
     public static (int Ausencias, int Tardanzas) ContarAsistencia(
         ReportesGrupoBulkData bulk,
         Guid studentId,
