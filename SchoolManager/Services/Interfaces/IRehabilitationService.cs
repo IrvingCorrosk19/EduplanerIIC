@@ -99,4 +99,40 @@ public sealed class RehabCaseView
     public bool CanValidate { get; set; }
     public bool BulletinBlocked { get; set; }
     public string? BulletinDetail { get; set; }
+    public IReadOnlyList<BulletinEvidenceRow> Evidence { get; set; } = [];
+    public IReadOnlyList<BulletinValidationRow> Validations { get; set; } = [];
+    public IReadOnlyList<BulletinPendingRow> Pending { get; set; } = [];
+}
+
+public sealed class BulletinEvidenceRow
+{
+    public string Subject { get; set; } = "";
+    public string Trimester { get; set; } = "";
+    public string Group { get; set; } = "";
+    public string Grade { get; set; } = "";
+    public string ActivityTypes { get; set; } = "";
+}
+
+public sealed class BulletinValidationRow
+{
+    public string Subject { get; set; } = "";
+    public string Trimester { get; set; } = "";
+    public string OriginGroup { get; set; } = "";
+    public string DestinationGroup { get; set; } = "";
+    public string OriginGrade { get; set; } = "";
+    public string DestinationGrade { get; set; } = "";
+    public string OfficialGrade { get; set; } = "";
+    public string Actor { get; set; } = "";
+    public string ValidatedAt { get; set; } = "";
+    public string Reason { get; set; } = "";
+}
+
+public sealed class BulletinPendingRow
+{
+    public string Subject { get; set; } = "";
+    public string Trimester { get; set; } = "";
+    public string OriginGroup { get; set; } = "";
+    public string DestinationGroup { get; set; } = "";
+    public string OriginGrade { get; set; } = "";
+    public string DestinationGrade { get; set; } = "";
 }

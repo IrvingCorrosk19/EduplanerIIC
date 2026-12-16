@@ -11,22 +11,55 @@
     <p>@item.Reason</p>
     @if (Model.BulletinBlocked)
     {
-        <p class="alert alert-warning">@(Model.BulletinDetail ?? SchoolManager.Services.Helpers.RehabilitationRules.BulletinBlockedReason)</p>
-        @if (Model.CanValidate && item.ClosedAt == null)
-        {
-            <form class="validate-form border rounded p-3 mb-3">
-                <p>Dirección registra una sola nota oficial del trimestre. Las notas de ambos grupos se conservan y no se promedian.</p>
-                <input name="subjectName" class="form-control d-inline w-auto" placeholder="Materia" />
-                <input name="trimester" class="form-control d-inline w-auto" placeholder="Trimestre" />
-                <input name="officialGrade" class="form-control d-inline w-auto" placeholder="Nota oficial" />
-                <input name="reason" class="form-control d-inline w-auto" placeholder="Motivo" />
-                <button class="btn btn-sm btn-outline-primary">Validar trimestre</button>
-            </form>
-        }
+        <p class="alert alert-warning" id="boletin-oficial">@(Model.BulletinDetail ?? SchoolManager.Services.Helpers.RehabilitationRules.BulletinBlockedReason)</p>
     }
     else if (!string.IsNullOrWhiteSpace(Model.BulletinDetail))
     {
-        <p class="alert alert-info">@Model.BulletinDetail</p>
+        <p class="alert alert-info" id="boletin-oficial">@Model.BulletinDetail</p>
+    }
+    @if (Model.Evidence.Count > 0)
+    {
+        <h2 class="h6">Evidencia por grupo</h2>
+        <table class="table table-sm" id="evidencia-grupos">
+            <thead><tr><th>Materia</th><th>Trimestre</th><th>Grupo</th><th>Nota del grupo</th><th>Tipos de actividad</th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Evidence)
+            {
+                <tr><td>@row.Subject</td><td>@row.Trimester</td><td>@row.Group</td><td>@row.Grade</td><td>@row.ActivityTypes</td></tr>
+            }
+            </tbody>
+        </table>
+    }
+    @if (Model.Validations.Count > 0)
+    {
+        <h2 class="h6">Nota trimestral validada por Dirección</h2>
+        <table class="table table-sm" id="validacion-direccion">
+            <thead><tr><th>Materia</th><th>Trimestre</th><th>Origen</th><th>Destino</th><th>Nota oficial</th><th>Actor</th><th>Fecha</th><th>Motivo</th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Validations)
+            {
+                <tr>
+                    <td>@row.Subject</td><td>@row.Trimester</td>
+                    <td>@row.OriginGroup @row.OriginGrade</td><td>@row.DestinationGroup @row.DestinationGrade</td>
+                    <td>@row.OfficialGrade</td><td>@row.Actor</td><td>@row.ValidatedAt</td><td>@row.Reason</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+    @if (Model.CanValidate)
+    {
+        foreach (var pending in Model.Pending)
+        {
+            <form class="validate-form border rounded p-3 mb-3">
+                <p>Dirección registra una sola nota oficial de @pending.Subject @pending.Trimester. @pending.OriginGroup: @pending.OriginGrade. @pending.DestinationGroup: @pending.DestinationGrade. Se consultan los dos grupos. Las notas se conservan y no se promedian.</p>
+                <input type="hidden" name="subjectName" value="@pending.Subject" />
+                <input type="hidden" name="trimester" value="@pending.Trimester" />
+                <input name="officialGrade" class="form-control d-inline w-auto" placeholder="Nota oficial" required />
+                <input name="reason" class="form-control d-inline w-auto" placeholder="Motivo, con los dos grupos consultados" required />
+                <button class="btn btn-sm btn-outline-primary">Guardar nota oficial</button>
+            </form>
+        }
     }
     @foreach (var subject in item.Subjects)
     {

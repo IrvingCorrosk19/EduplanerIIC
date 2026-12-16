@@ -207,13 +207,94 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
         var bulletin = rehabCase.Transferred
             ? await DescribeBulletinAsync(schoolId, rehabCase.AcademicYearId, rehabCase.StudentId)
             : new BulletinReading(false, null);
+        var evidence = rehabCase.Transferred ? await EvidenceAsync(rehabCase) : [];
+        var validations = rehabCase.Transferred ? await ValidationRowsAsync(rehabCase) : [];
         return new RehabCaseView
         {
             Case = rehabCase,
             StudentName = rehabCase.Student == null ? "" : $"{rehabCase.Student.LastName}, {rehabCase.Student.Name}",
             BulletinBlocked = bulletin.Blocked,
-            BulletinDetail = bulletin.Detail
+            BulletinDetail = bulletin.Detail,
+            Evidence = evidence,
+            Validations = validations,
+            Pending = PendingOf(evidence, validations)
         };
+    }
+
+    private async Task<IReadOnlyList<BulletinEvidenceRow>> EvidenceAsync(RehabilitationCase item)
+    {
+        var rows = await ScoresOf(item.SchoolId, item.AcademicYearId, item.StudentId);
+        return rows
+            .Where(row => row.SubjectId != null)
+            .GroupBy(row => new
+            {
+                Subject = row.SubjectName ?? "Materia",
+                Trimester = row.Trimester ?? "",
+                Group = string.IsNullOrWhiteSpace(row.GroupName) ? "sin grupo" : row.GroupName!
+            })
+            .Select(group => new BulletinEvidenceRow
+            {
+                Subject = group.Key.Subject,
+                Trimester = group.Key.Trimester,
+                Group = group.Key.Group,
+                Grade = RehabRosterMath.BulletinSlots(group).Select(slot => slot.Final).FirstOrDefault()?.ToString("0.0") ?? "sin nota",
+                ActivityTypes = string.Join(", ", group.Select(row => row.ActivityType).Where(type => !string.IsNullOrWhiteSpace(type)).Distinct())
+            })
+            .OrderBy(row => row.Subject).ThenBy(row => row.Trimester).ThenBy(row => row.Group)
+            .ToList();
+    }
+
+    private async Task<IReadOnlyList<BulletinValidationRow>> ValidationRowsAsync(RehabilitationCase item)
+    {
+        var rows = await _context.TrimesterOfficialValidations.AsNoTracking()
+            .Where(row => row.SchoolId == item.SchoolId && row.AcademicYearId == item.AcademicYearId && row.StudentId == item.StudentId)
+            .OrderBy(row => row.SubjectName).ThenBy(row => row.Trimester)
+            .ToListAsync();
+        var actorIds = rows.Select(row => row.ActorId).Distinct().ToList();
+        var actors = await _context.Users.AsNoTracking()
+            .Where(user => actorIds.Contains(user.Id))
+            .Select(user => new { user.Id, user.Name, user.LastName, user.Role })
+            .ToListAsync();
+        return rows.Select(row =>
+        {
+            var actor = actors.FirstOrDefault(user => user.Id == row.ActorId);
+            return new BulletinValidationRow
+            {
+                Subject = row.SubjectName,
+                Trimester = row.Trimester,
+                OriginGroup = row.OriginGroupName ?? "",
+                DestinationGroup = row.DestinationGroupName ?? "",
+                OriginGrade = row.OriginGrade?.ToString("0.0") ?? "sin nota",
+                DestinationGrade = row.DestinationGrade?.ToString("0.0") ?? "sin nota",
+                OfficialGrade = row.OfficialGrade.ToString("0.0"),
+                Actor = actor == null ? row.ActorId.ToString() : $"{actor.Name} {actor.LastName} ({actor.Role})".Trim(),
+                ValidatedAt = row.ValidatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"),
+                Reason = row.Reason
+            };
+        }).ToList();
+    }
+
+    private static IReadOnlyList<BulletinPendingRow> PendingOf(
+        IReadOnlyList<BulletinEvidenceRow> evidence, IReadOnlyList<BulletinValidationRow> validations)
+    {
+        return evidence
+            .GroupBy(row => RehabRosterMath.ValidationKey(row.Subject, row.Trimester))
+            .Where(group => group.Select(row => row.Group).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+            .Where(group => !validations.Any(row => RehabRosterMath.ValidationKey(row.Subject, row.Trimester) == group.Key))
+            .Select(group =>
+            {
+                var ordered = group.OrderBy(row => row.Group, StringComparer.OrdinalIgnoreCase).ToList();
+                return new BulletinPendingRow
+                {
+                    Subject = ordered[0].Subject,
+                    Trimester = ordered[0].Trimester,
+                    OriginGroup = ordered[0].Group,
+                    DestinationGroup = ordered[^1].Group,
+                    OriginGrade = ordered[0].Grade,
+                    DestinationGrade = ordered[^1].Grade
+                };
+            })
+            .ToList();
     }
 
     public async Task ValidateTrimesterAsync(
@@ -718,7 +799,17 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
                 blocked.Add(reading.Reason);
         }
         if (blocked.Count == 0)
-            return new BulletinReading(false, "Cada trimestre oficial usa un solo grupo, o Dirección ya validó la nota. No se promediaron parciales.");
+        {
+            var saved = await _context.TrimesterOfficialValidations.AsNoTracking()
+                .Where(row => row.SchoolId == schoolId && row.AcademicYearId == academicYearId && row.StudentId == studentId)
+                .OrderBy(row => row.SubjectName).ThenBy(row => row.Trimester)
+                .Select(row => row.SubjectName + " " + row.Trimester + ": nota oficial " + row.OfficialGrade.ToString("0.0"))
+                .ToListAsync();
+            var detail = "Cada trimestre oficial usa un solo grupo, o Dirección ya validó la nota. No se promediaron parciales.";
+            if (saved.Count > 0)
+                detail += " " + string.Join(". ", saved) + ".";
+            return new BulletinReading(false, detail);
+        }
         return new BulletinReading(true, string.Join(" ", blocked.Distinct()));
     }
 
