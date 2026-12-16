@@ -353,6 +353,92 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
         await Audit(schoolId, actorId, rehabCase.PolicyId, rehabCase.Id, "Validar trimestre",
             $"{row.SubjectName} {row.Trimester}: origen {row.OriginGroupName} {row.OriginGrade:0.0}, destino {row.DestinationGroupName} {row.DestinationGrade:0.0}, oficial {truncated:0.0}. {row.Reason}");
         await _context.SaveChangesAsync();
+        if (rehabCase.Status == RehabilitationRules.Review)
+            await ApplyOfficialYearAsync(schoolId, actorId, rehabCase, requireComplete: false);
+    }
+
+    public async Task RecordOfficialYearAsync(Guid schoolId, Guid actorId, Guid caseId, int expectedVersion)
+    {
+        var rehabCase = await _context.RehabilitationCases
+            .FirstOrDefaultAsync(c => c.Id == caseId && c.SchoolId == schoolId)
+            ?? throw new InvalidOperationException("El expediente no pertenece a este colegio.");
+        if (rehabCase.StateVersion != expectedVersion)
+            throw new InvalidOperationException("Otro usuario ya modificó este expediente. Recargue antes de registrar la nota anual.");
+        if (rehabCase.Status != RehabilitationRules.Review)
+            throw new InvalidOperationException("El expediente ya tiene un resultado.");
+        await ApplyOfficialYearAsync(schoolId, actorId, rehabCase, requireComplete: true);
+    }
+
+    private async Task ApplyOfficialYearAsync(Guid schoolId, Guid actorId, RehabilitationCase rehabCase, bool requireComplete)
+    {
+        var policy = await _context.RehabilitationPolicies
+            .FirstOrDefaultAsync(p => p.Id == rehabCase.PolicyId && p.SchoolId == schoolId);
+        if (policy?.AnnualBasis != RehabilitationRules.AnnualOfficial)
+        {
+            if (requireComplete)
+                throw new InvalidOperationException("La política del expediente no calcula la nota anual con tres trimestres oficiales.");
+            return;
+        }
+        var bulletin = await DescribeBulletinAsync(schoolId, rehabCase.AcademicYearId, rehabCase.StudentId);
+        if (bulletin.Blocked)
+        {
+            if (requireComplete)
+                throw new InvalidOperationException(bulletin.Detail ?? RehabilitationRules.BulletinBlockedReason);
+            return;
+        }
+        var roster = (await LoadRoster(schoolId, rehabCase.AcademicYearId, [rehabCase.StudentId]))
+            .FirstOrDefault(student => student.StudentId == rehabCase.StudentId);
+        if (roster == null)
+            throw new InvalidOperationException("El estudiante no tiene matrícula en este colegio y año.");
+        var opening = RehabilitationRules.Open(ToRule(policy, true), roster.Grade, roster.Shift, roster.Subjects, roster.Transferred);
+        if (opening.Outcome == RehabilitationRules.Review)
+        {
+            rehabCase.Reason = opening.Reason;
+            rehabCase.StateVersion++;
+            await Audit(schoolId, actorId, policy.Id, rehabCase.Id, "Cierre anual detenido", opening.Reason);
+            await _context.SaveChangesAsync();
+            if (requireComplete)
+                throw new InvalidOperationException(opening.Reason);
+            return;
+        }
+        var lines = await _context.RehabilitationSubjectLines.Where(line => line.CaseId == rehabCase.Id).ToListAsync();
+        var annuals = new List<string>();
+        foreach (var subject in roster.Subjects.Where(subject => subject.Annual is not null && string.IsNullOrWhiteSpace(subject.Gap)))
+        {
+            var line = lines.FirstOrDefault(item =>
+                item.SubjectName.Equals(subject.Name, StringComparison.OrdinalIgnoreCase)
+                || item.SubjectName.StartsWith(subject.Name + " ·", StringComparison.OrdinalIgnoreCase));
+            if (line == null)
+            {
+                line = new RehabilitationSubjectLine
+                {
+                    Id = Guid.NewGuid(),
+                    CaseId = rehabCase.Id,
+                    SubjectName = subject.Name
+                };
+                _context.RehabilitationSubjectLines.Add(line);
+                lines.Add(line);
+            }
+            line.OfficialGrade = subject.Annual;
+            line.Passed = subject.Annual >= policy.PassingGrade;
+            annuals.Add($"{subject.Name} {subject.Annual:0.0}");
+        }
+        rehabCase.Status = opening.Outcome;
+        rehabCase.FailedCount = opening.FailedCount;
+        rehabCase.Reason = $"Nota anual {string.Join(", ", annuals)}. {opening.Reason} Los parciales de ambos grupos se conservan.";
+        if (opening.Outcome == RehabilitationRules.Pending)
+        {
+            rehabCase.ClosedAt = null;
+            rehabCase.ClosedBy = null;
+        }
+        else
+        {
+            rehabCase.ClosedAt = DateTime.UtcNow;
+            rehabCase.ClosedBy = actorId;
+        }
+        rehabCase.StateVersion++;
+        await Audit(schoolId, actorId, policy.Id, rehabCase.Id, "Registrar nota anual", rehabCase.Reason);
+        await _context.SaveChangesAsync();
     }
 
     public async Task RecordAttemptAsync(Guid schoolId, Guid actorId, Guid subjectLineId, decimal score, int expectedVersion)
@@ -791,12 +877,20 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
             .Select(v => new TransferBulletinRules.Validation(v.Trimester, v.OfficialGrade))
             .ToListAsync();
         var blocked = new List<string>();
+        var annuals = new List<string>();
         foreach (var subject in rows.Where(s => s.SubjectId != null).GroupBy(s => s.SubjectId))
         {
             var name = subject.Select(s => s.SubjectName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? "Materia";
             var reading = TransferBulletinRules.Resolve(name, RehabRosterMath.BulletinSlots(subject), validations);
             if (reading.Blocked && reading.Reason != null)
                 blocked.Add(reading.Reason);
+            else if (reading.Officials.Count == 3)
+            {
+                var annual = RehabilitationRules.AnnualFromThreeOfficial(
+                    reading.Officials[0], reading.Officials[1], reading.Officials[2], out _);
+                if (annual is decimal value)
+                    annuals.Add($"{name} {value:0.0}");
+            }
         }
         if (blocked.Count == 0)
         {
@@ -808,6 +902,8 @@ public class RehabilitationService : IRehabilitationService, IRehabilitationGate
             var detail = "Cada trimestre oficial usa un solo grupo, o Dirección ya validó la nota. No se promediaron parciales.";
             if (saved.Count > 0)
                 detail += " " + string.Join(". ", saved) + ".";
+            if (annuals.Count > 0)
+                detail += " Nota anual " + string.Join(", ", annuals) + ".";
             return new BulletinReading(false, detail);
         }
         return new BulletinReading(true, string.Join(" ", blocked.Distinct()));

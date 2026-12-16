@@ -409,7 +409,7 @@ app.MapGet("/health", () =>
         status = "ok",
         app = "kronoschool",
         env = "qa",
-        version = "qa-validacion-direccion-20261215",
+        version = "qa-cierre-anual-direccion-20261215",
         commit
     });
 });

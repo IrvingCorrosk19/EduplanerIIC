@@ -16,6 +16,7 @@ public interface IRehabilitationService
     Task CorrectAttemptAsync(Guid schoolId, Guid actorId, Guid attemptId, decimal score, string reason, int expectedVersion);
     Task CloseAsync(Guid schoolId, Guid actorId, Guid caseId, int expectedVersion);
     Task ValidateTrimesterAsync(Guid schoolId, Guid actorId, Guid caseId, string subjectName, string trimester, decimal officialGrade, string reason);
+    Task RecordOfficialYearAsync(Guid schoolId, Guid actorId, Guid caseId, int expectedVersion);
     Task<IReadOnlyList<RehabGradeReportRow>> GradeReportAsync(Guid schoolId, Guid academicYearId);
 }
 

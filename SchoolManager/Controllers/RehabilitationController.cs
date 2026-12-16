@@ -167,6 +167,18 @@ public class RehabilitationController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RecordOfficialYear(Guid caseId, int expectedVersion)
+    {
+        if (!CanValidate())
+            return Forbid();
+        var actor = await Actor();
+        if (actor == null)
+            return Json(new { success = false, message = "Sesión sin colegio." });
+        return await Run(() => _service.RecordOfficialYearAsync(actor.Value.SchoolId, actor.Value.UserId, caseId, expectedVersion));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Close(Guid caseId, int expectedVersion)
     {
         if (!CanEdit())

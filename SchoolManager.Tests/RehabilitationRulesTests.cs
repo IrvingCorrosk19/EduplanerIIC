@@ -386,6 +386,26 @@ public class RehabilitationRulesTests
             new Dictionary<string, decimal>());
         Assert.Null(missing[0].Annual);
         Assert.Contains("II", missing[0].Gap);
+
+        var dirSyn = RehabRosterMath.BuildOfficialSubjects(
+            [
+                Row("I", origin, "A Salon", 4.0m, "notas de apreciación"),
+                Row("II", origin, "A Salon", 3.2m, "notas de apreciación"),
+                Row("II", destination, "B Salon", 4.8m),
+                Row("III", destination, "B Salon", 5.0m)
+            ],
+            ["I", "II", "III"],
+            new Dictionary<string, decimal> { [RehabRosterMath.ValidationKey("Matemática", "II")] = 3.2m });
+        Assert.Equal(4.0m, dirSyn[0].Annual);
+        Assert.Null(dirSyn[0].Gap);
+        var policy = RehabilitationRules.PremediaMedia2026();
+        var closed = RehabilitationRules.Open(policy, "8°", "Mañana", dirSyn, true);
+        Assert.Equal(RehabilitationRules.Regular, closed.Outcome);
+
+        var stillMissing = RehabilitationRules.Open(policy, "8°", "Mañana", missing, false);
+        Assert.Equal(RehabilitationRules.Review, stillMissing.Outcome);
+        Assert.Contains("II", stillMissing.Reason);
+        Assert.Contains("No se calcula la nota anual", stillMissing.Reason);
     }
 
     private static RehabSubjectProgress Progress(string name, decimal original, params decimal[] attempts) => new()

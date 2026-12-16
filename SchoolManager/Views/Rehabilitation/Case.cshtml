@@ -47,6 +47,10 @@
             </tbody>
         </table>
     }
+    @if (Model.CanValidate && item.Status == "Revisión académica" && !Model.BulletinBlocked)
+    {
+        <button type="button" class="btn btn-primary mb-3" id="btnYear">Registrar nota anual</button>
+    }
     @if (Model.CanValidate)
     {
         foreach (var pending in Model.Pending)
@@ -140,6 +144,9 @@
     }));
     document.getElementById('btnClose')?.addEventListener('click', function () {
         post('@Url.Action("Close")', { caseId: '@item.Id' });
+    });
+    document.getElementById('btnYear')?.addEventListener('click', function () {
+        post('@Url.Action("RecordOfficialYear")', { caseId: '@item.Id' });
     });
 })();
 </script>
