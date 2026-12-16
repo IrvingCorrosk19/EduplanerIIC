@@ -328,6 +328,12 @@ public class RehabilitationRulesTests
             []);
         Assert.False(between.Blocked);
         Assert.Equal([4.0m, 4.0m, 3.5m], between.Officials);
+
+        var unsupported = TransferBulletinRules.Resolve("Matemática", [new("III", "B Salon", null)], []);
+        Assert.True(unsupported.Blocked);
+        Assert.Contains("III", unsupported.Reason);
+        Assert.Contains("B Salon", unsupported.Reason);
+        Assert.Contains("sin nota", unsupported.Reason);
     }
 
     [Fact]

@@ -21,6 +21,8 @@ public static class TransferBulletinRules
                 var final = trimester.Select(s => s.Final).FirstOrDefault(v => v.HasValue);
                 if (final is decimal value)
                     officials.Add(value);
+                else
+                    blocks.Add($"{subject} {trimester.Key}: {groups.FirstOrDefault() ?? "sin grupo"} sin nota. No hay nota trimestral oficial respaldada.");
                 continue;
             }
 
